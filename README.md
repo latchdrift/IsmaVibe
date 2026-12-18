@@ -1,7 +1,7 @@
 # VibeDeck for Sonos
 
 **A DJ-style "now playing" deck for Sonos, with next-song suggestions that follow the vibe of what's playing.**
-Built for a tablet on the wall at a house party. Works with TIDAL.
+Runs on your PC or an Android tablet, and you use it from any browser on your home network: a tablet, a phone or the PC itself. Works with TIDAL.
 
 *[Español abajo](#español)*
 
@@ -17,12 +17,12 @@ I play music at home through Sonos and TIDAL. At parties I wanted a big screen w
 
 - **Now playing, big.** Album art, title, artist, progress, play/pause/skip and volume, read live from your Sonos system.
 - **"What's next" cards.** TIDAL's similar tracks for the current song, each with its cover art.
-- **Vibe match.** Every suggestion gets a score from 0 to 100 based on **BPM** (half and double time count), **harmonic key** on the Camelot wheel that DJs use, TIDAL's tone tags and popularity. TIDAL's own similarity ranking is also part of the score.
+- **Vibe match.** Every suggestion gets a score from 0 to 100. Today it comes from TIDAL's own similarity ranking and each track's popularity. The scoring engine already handles **BPM** (half and double time count) and **harmonic key** on the Camelot wheel that DJs use, but TIDAL's public catalog API doesn't return those values, so they kick in once a BPM/key source is added (see the roadmap).
 - **Energy filter.** *Keep* (same energy), *Raise ⇧*, *Lower ⇩* or *All*, so you can steer the party.
 - **One tap to queue.** *Play next*, *Play now* or *Add to end* of the Sonos queue.
 - **Up next.** Shows the next songs in the Sonos queue.
-- **Auto-DJ.** A switch at the top with three settings. *Off* only shows suggestions. *At end of queue* (the default) respects your queue and adds the best match only when it is about to run out, so the music never stops. *Always* puts the best match right after every song. It never repeats the current artist or songs already in the queue, and it runs in the server, so it keeps going with the tablet screen off.
-- **Any screen.** Landscape layout for tablets, single column for phones, full screen, and you can add it to the Android home screen.
+- **Auto-DJ.** A switch at the top with three settings. *Off* only shows suggestions. *At end of queue* (the default) respects your queue and adds the best match only when it is about to run out, so the music never stops. *Always* puts the best match right after every song. It never repeats the current artist or songs already in the queue, and it runs in the server, so it keeps going even if the screen you're using turns off.
+- **Any screen, any browser.** Landscape layout for tablets and PCs, single column for phones, full screen, and you can add it to the Android home screen.
 - **Demo mode.** Try the whole UI with no speakers and no API keys.
 
 ## How it works
@@ -30,7 +30,7 @@ I play music at home through Sonos and TIDAL. At parties I wanted a big screen w
 ```
  Tablet / phone browser  ──HTTP──►  VibeDeck (Python)  ──UPnP/SoCo──►  Sonos speakers (your LAN)
                                          │
-                                         └──HTTPS──►  TIDAL catalog API (similar tracks, BPM, key, art)
+                                         └──HTTPS──►  TIDAL catalog API (similar tracks, popularity, cover art)
                                                       Last.fm (optional fallback)
 ```
 
@@ -49,7 +49,7 @@ python -m vibedeck --demo
 1. Get a free TIDAL developer app at [developer.tidal.com](https://developer.tidal.com): Dashboard → *Create app* → copy the Client ID and Client Secret.
 2. `cp config.example.json config.json` and fill in `tidal_client_id`, `tidal_client_secret` and `country`. Optionally fill in `room` or `speaker_ip`.
 3. Play any TIDAL song on Sonos from the Sonos app, so the queue has one TIDAL track for VibeDeck to copy the format from.
-4. `python -m vibedeck`, then open the address it prints on your tablet.
+4. `python -m vibedeck`, then open the address it prints in any browser on your network (tablet, phone or the PC itself).
 
 Step-by-step guides: **[Android (Termux)](docs/INSTALL-android.md)** · **[Windows](docs/INSTALL-windows.md)**
 
@@ -74,7 +74,7 @@ Each key can also be set with an environment variable, e.g. `VIBEDECK_SPEAKER_IP
 - Reading what's playing, the controls and the queue use SoCo, a mature open-source Sonos library. That part is solid.
 - **Queueing a TIDAL track is not a public Sonos API.** VibeDeck copies the URI format of a TIDAL track that is already in your queue and swaps in the new track ID. This keeps your own account values. If Sonos changes that format, the deck keeps working and only the queue buttons fail.
 - If you're casting from the TIDAL app, Sonos isn't using its own queue. *Play next* will warn you, and *Play now* switches playback to the Sonos queue.
-- The vibe score uses the BPM and key data TIDAL provides. Some tracks don't have it, and then the TIDAL ranking takes over.
+- TIDAL's public catalog API doesn't return BPM or key, so for now the vibe score is TIDAL's similarity ranking plus popularity, and the energy filter (*Raise/Lower*) has nothing to work with. Adding a BPM/key source is next on the roadmap.
 - Not affiliated with Sonos or TIDAL. Sonos® and TIDAL® are trademarks of their owners.
 
 ## Roadmap
@@ -89,16 +89,16 @@ MIT © 2026 latchdrift
 
 ## Español
 
-**VibeDeck es una consola tipo DJ para Sonos.** En pantalla grande muestra la canción que está sonando y te sugiere las siguientes según la vibra. Con un toque las metes en la cola. Funciona con TIDAL y está pensado para dejar una tablet en la fiesta.
+**VibeDeck es una consola tipo DJ para Sonos.** En pantalla grande muestra la canción que está sonando y te sugiere las siguientes según la vibra. Con un toque las metes en la cola. Funciona con TIDAL. Corre en tu PC o en una tablet Android, y lo usas desde cualquier navegador de tu red de la casa: una tablet, un celular o el mismo PC.
 
 **Qué hace**
 - Muestra lo que suena en Sonos: carátula, título, artista, progreso, controles y volumen.
 - Sugiere canciones parecidas usando la API oficial de TIDAL, cada una con su carátula.
-- Les da un puntaje de **vibra** de 0 a 100 según el **BPM**, la **tonalidad** (rueda Camelot), las etiquetas de tono y la popularidad.
+- Les da un puntaje de **vibra** de 0 a 100. Hoy sale del ranking de similitud de TIDAL y de la popularidad de cada canción. El motor ya sabe usar **BPM** y **tonalidad** (rueda Camelot), pero la API pública de TIDAL no entrega esos datos; entran cuando se agregue una fuente de BPM y tonalidad.
 - Tiene un filtro de energía: **Mantener**, **Subir ⇧**, **Bajar ⇩** o **Todo**.
 - Tiene tres botones: **Poner después de esta**, **Sonar ya** y **Al final de la cola**.
 - **Auto-DJ** con un switch arriba. *Apagado* solo sugiere. *Al final de la cola* (por defecto) respeta tu cola y, cuando se va a acabar, agrega la mejor sugerencia para que la música no pare. *Siempre* pone la mejor sugerencia después de cada canción. Nunca repite el artista que está sonando ni canciones que ya están en la cola.
-- Funciona en tablet horizontal o en celular, en pantalla completa, y se puede agregar al inicio de Android.
+- Funciona desde cualquier navegador: tablet o PC en horizontal, o celular, en pantalla completa, y se puede agregar al inicio de Android.
 
 **Cómo arrancar**
 - Guía paso a paso en Android con Termux: [docs/INSTALL-android.md](docs/INSTALL-android.md)
