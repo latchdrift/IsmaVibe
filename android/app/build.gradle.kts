@@ -13,6 +13,8 @@ val syncVibedeck by tasks.registering(Sync::class) {
     into(layout.buildDirectory.dir("vdpy/vibedeck"))
 }
 tasks.named("preBuild") { dependsOn(syncVibedeck) }
+// Chaquopy's Python tasks read build/vdpy, so they must run after the sync.
+tasks.matching { it.name.contains("Python") }.configureEach { dependsOn(syncVibedeck) }
 
 android {
     namespace = "io.github.latchdrift.vibedeck"
