@@ -1,0 +1,13 @@
+{
+  "room": "",
+  "speaker_ip": "",
+  "tidal_client_id": "",
+  "tidal_client_secret": "",
+  "country": "CO",
+  "lastfm_api_key": "",
+  "suggestions": 8,
+  "autodj": "end",
+  "autodj_lead_seconds": 25,
+  "host": "0.0.0.0",
+  "port": 5000
+}

@@ -1,0 +1,323 @@
+"""VibeDeck HTTP server: serves the tablet UI and a small JSON API."""
+
+from __future__ import annotations
+
+import ipaddress
+import json
+import logging
+import mimetypes
+import os
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, quote, urlparse
+
+import requests
+
+from . import __version__
+from .autodj import AutoDJ
+from .vibe import annotate, camelot
+
+log = logging.getLogger("vibedeck")
+STATIC = Path(__file__).parent / "static"
+
+
+class LastFm:
+    URL = "https://ws.audioscrobbler.com/2.0/"
+
+    def __init__(self, api_key: str):
+        self.api_key = api_key or ""
+
+    @property
+    def enabled(self):
+        return bool(self.api_key)
+
+    def similar(self, artist: str, title: str, limit: int = 20) -> list[dict]:
+        r = requests.get(self.URL, params={
+            "method": "track.getsimilar", "artist": artist, "track": title,
+            "autocorrect": 1, "limit": limit, "api_key": self.api_key,
+            "format": "json"}, timeout=8)
+        r.raise_for_status()
+        out = []
+        for t in ((r.json().get("similartracks") or {}).get("track") or []):
+            imgs = [i.get("#text") for i in t.get("image", []) if i.get("#text")]
+            out.append({"title": t.get("name", ""),
+                        "artist": (t.get("artist") or {}).get("name", ""),
+                        "cover": imgs[-1] if imgs else None,
+                        "match_lfm": float(t.get("match") or 0)})
+        return out
+
+
+class Engine:
+    """Glue between Sonos, TIDAL and the vibe scoring."""
+
+    def __init__(self, bridge, tidal, lastfm, n_suggestions=8):
+        self.bridge = bridge
+        self.tidal = tidal
+        self.lastfm = lastfm
+        self.n = n_suggestions
+        self._cache: dict[str, dict] = {}
+        self._lock = threading.Lock()
+        self.history: list[str] = []  # TIDAL ids played this session
+        self._pool = ThreadPoolExecutor(max_workers=6)
+        self.autodj = None
+
+    def note_played(self, tidal_id):
+        if tidal_id and (not self.history or self.history[-1] != tidal_id):
+            self.history.append(tidal_id)
+            self.history = self.history[-200:]
+
+    def forget(self, track_id):
+        """Drop a queued track from every cached suggestion list."""
+        with self._lock:
+            for res in self._cache.values():
+                res["items"] = [i for i in res.get("items", []) if i.get("id") != track_id]
+
+    def _key(self, st):
+        return st.get("tidal_id") or f"{st.get('artist','')}|{st.get('title','')}"
+
+    def suggestions(self, st: dict, refresh=False) -> dict:
+        key = self._key(st)
+        with self._lock:
+            if not refresh and key in self._cache:
+                return self._cache[key]
+        res = self._build(st)
+        if res.get("source") == "error":
+            return res  # don't cache failures, the next request retries
+        with self._lock:
+            self._cache[key] = res
+            if len(self._cache) > 100:
+                self._cache.pop(next(iter(self._cache)))
+        return res
+
+    def _exclude(self, st, items):
+        played = set(self.history)
+        try:  # never suggest something that is already in the Sonos queue
+            played |= set(self.bridge.queue_ids())
+        except Exception as e:  # noqa: BLE001
+            log.debug("queue ids unavailable: %s", e)
+        upcoming = {(n.get("title", "").lower(), n.get("artist", "").lower())
+                    for n in st.get("next") or []}
+        cur = (st.get("title", "").lower(), st.get("artist", "").lower())
+        out = []
+        for it in items:
+            sig = (it.get("title", "").lower(), it.get("artist", "").lower())
+            if it.get("id") in played or sig in upcoming or sig == cur:
+                continue
+            out.append(it)
+        return out
+
+    def _build(self, st: dict) -> dict:
+        tid = st.get("tidal_id")
+        current = {"title": st.get("title"), "artist": st.get("artist")}
+        try:
+            if tid and self.tidal.enabled:
+                info = self.tidal.get_track(tid) or {}
+                current.update({k: info.get(k) for k in ("bpm", "key", "key_scale", "tags", "cover")})
+                items = self._exclude(st, self.tidal.similar(tid, limit=self.n * 3))
+                items = annotate(current, items)[: self.n]
+                src = "tidal"
+            elif self.lastfm.enabled and st.get("title"):
+                lf = self.lastfm.similar(st.get("artist", ""), st.get("title", ""), self.n * 2)
+                if self.tidal.enabled:
+                    found = list(self._pool.map(
+                        lambda t: self.tidal.search_track(t["artist"], t["title"]), lf[: self.n * 2]))
+                    items = [f for f in found if f]
+                    cur_t = self.tidal.search_track(st.get("artist", ""), st.get("title", ""))
+                    if cur_t:
+                        current.update({k: cur_t.get(k) for k in ("bpm", "key", "key_scale", "tags")})
+                    items = annotate(current, self._exclude(st, items))[: self.n]
+                else:
+                    items = [dict(t, id=None, match=int(t["match_lfm"] * 100), energy="same")
+                             for t in lf][: self.n]
+                src = "lastfm"
+            else:
+                return {"source": "none", "items": [], "current": current,
+                        "message": "Configure TIDAL (or Last.fm) in config.json to get suggestions."}
+        except Exception as e:  # noqa: BLE001
+            log.exception("suggestions failed")
+            return {"source": "error", "items": [], "current": current, "message": str(e)}
+        current["camelot"] = camelot(current.get("key"), current.get("key_scale"))
+        return {"source": src, "items": items, "current": current, "message": ""}
+
+
+def proxy_art(url: str) -> str:
+    """Route Sonos speaker artwork (http://<lan-ip>:1400/...) through VibeDeck
+    so any browser can show it; leave other URLs untouched."""
+    if url and _sonos_art_ok(url):
+        return "/art?u=" + quote(url, safe="")
+    return url
+
+
+def _sonos_art_ok(url: str) -> bool:
+    u = urlparse(url)
+    if u.scheme != "http" or u.port != 1400 or not u.hostname:
+        return False
+    try:
+        return ipaddress.ip_address(u.hostname).is_private
+    except ValueError:
+        return False
+
+
+def make_handler(engine: Engine):
+    class Handler(BaseHTTPRequestHandler):
+        server_version = f"VibeDeck/{__version__}"
+
+        def log_message(self, fmt, *args):  # quieter console
+            log.debug("%s - %s", self.address_string(), fmt % args)
+
+        # ---------------------------------------------------------- helpers
+        def _json(self, obj, code=200):
+            body = json.dumps(obj).encode()
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _body(self):
+            n = int(self.headers.get("Content-Length") or 0)
+            if not n:
+                return {}
+            return json.loads(self.rfile.read(n) or b"{}")
+
+        def _static(self, rel):
+            p = (STATIC / rel).resolve()
+            if STATIC.resolve() not in p.parents and p != STATIC.resolve():
+                return self._json({"error": "not found"}, 404)
+            if not p.is_file():
+                return self._json({"error": "not found"}, 404)
+            data = p.read_bytes()
+            self.send_response(200)
+            ctype = mimetypes.guess_type(str(p))[0] or "application/octet-stream"
+            if p.suffix == ".webmanifest":
+                ctype = "application/manifest+json"
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        # ----------------------------------------------------------- routes
+        def do_GET(self):
+            u = urlparse(self.path)
+            q = parse_qs(u.query)
+            try:
+                if u.path in ("/", "/index.html"):
+                    return self._static("index.html")
+                if u.path.startswith("/static/"):
+                    return self._static(u.path[len("/static/"):])
+                if u.path == "/api/state":
+                    st = engine.bridge.state()
+                    engine.note_played(st.get("tidal_id"))
+                    st = dict(st, art=proxy_art(st.get("art", "")),
+                              next=[dict(n, art=proxy_art(n.get("art", ""))) for n in st.get("next", [])],
+                              autodj=engine.autodj.status() if engine.autodj else None)
+                    return self._json(st)
+                if u.path == "/api/suggest":
+                    st = engine.bridge.state()
+                    return self._json(engine.suggestions(st, refresh="refresh" in q))
+                if u.path == "/api/rooms":
+                    return self._json({"rooms": engine.bridge.rooms(),
+                                       "current": engine.bridge.room})
+                if u.path == "/art":
+                    url = (q.get("u") or [""])[0]
+                    if not _sonos_art_ok(url):
+                        return self._json({"error": "not allowed"}, 400)
+                    r = requests.get(url, timeout=6)
+                    self.send_response(r.status_code)
+                    self.send_header("Content-Type", r.headers.get("Content-Type", "image/jpeg"))
+                    self.send_header("Cache-Control", "max-age=3600")
+                    self.send_header("Content-Length", str(len(r.content)))
+                    self.end_headers()
+                    self.wfile.write(r.content)
+                    return
+                if u.path == "/api/debug/tidal":
+                    tid = (q.get("id") or [""])[0]
+                    if not tid.isdigit() or not engine.tidal.enabled or not hasattr(engine.tidal, "_get"):
+                        return self._json({"error": "need ?id=<tidal track id> and TIDAL configured"}, 400)
+                    return self._json(engine.tidal._get(f"/tracks/{tid}", {}))
+                if u.path == "/api/autodj":
+                    return self._json(engine.autodj.status())
+                if u.path == "/api/health":
+                    return self._json({"ok": True, "version": __version__})
+                return self._json({"error": "not found"}, 404)
+            except Exception as e:  # noqa: BLE001
+                log.warning("GET %s failed: %s", u.path, e)
+                return self._json({"error": str(e)}, 503)
+
+        def do_POST(self):
+            u = urlparse(self.path)
+            try:
+                b = self._body()
+                if u.path == "/api/control":
+                    engine.bridge.control(b.get("action", ""), b.get("value"))
+                    return self._json({"ok": True})
+                if u.path == "/api/enqueue":
+                    res = engine.bridge.enqueue_tidal(
+                        str(b.get("id", "")), b.get("mode", "next"),
+                        title=b.get("title", ""), artist=b.get("artist", ""),
+                        album=b.get("album", ""), art=b.get("cover") or "")
+                    engine.forget(str(b.get("id", "")))
+                    return self._json(res)
+                if u.path == "/api/autodj":
+                    engine.autodj.set_mode(str(b.get("mode", "")))
+                    return self._json(engine.autodj.status())
+                if u.path == "/api/room":
+                    engine.bridge.set_room(b.get("name", ""))
+                    return self._json({"ok": True})
+                return self._json({"error": "not found"}, 404)
+            except Exception as e:  # noqa: BLE001
+                log.warning("POST %s failed: %s", u.path, e)
+                return self._json({"ok": False, "error": str(e)}, 400)
+
+    return Handler
+
+
+def load_config(path: Path) -> dict:
+    cfg = {"host": "0.0.0.0", "port": 5000, "room": "", "speaker_ip": "",
+           "tidal_client_id": "", "tidal_client_secret": "", "country": "CO",
+           "lastfm_api_key": "", "suggestions": 8,
+           "autodj": "end", "autodj_lead_seconds": 25}
+    if path.is_file():
+        cfg.update(json.loads(path.read_text(encoding="utf-8")))
+    for k in list(cfg):
+        env = os.environ.get("VIBEDECK_" + k.upper())
+        if env:
+            cfg[k] = env
+    return cfg
+
+
+def run(cfg: dict, demo: bool = False):
+    if demo:
+        from .demo import DemoBridge, DemoTidal
+        bridge, tidal = DemoBridge(), DemoTidal()
+    else:
+        from .sonos_bridge import SonosBridge
+        from .tidal_client import TidalClient
+        bridge = SonosBridge(cfg["room"], cfg["speaker_ip"])
+        tidal = TidalClient(cfg["tidal_client_id"], cfg["tidal_client_secret"], cfg["country"])
+    engine = Engine(bridge, tidal, LastFm(cfg.get("lastfm_api_key", "")), int(cfg["suggestions"]))
+    engine.autodj = AutoDJ(engine, str(cfg.get("autodj", "end")), int(cfg.get("autodj_lead_seconds", 25)))
+    engine.autodj.start()
+    srv = ThreadingHTTPServer((cfg["host"], int(cfg["port"])), make_handler(engine))
+    url = f"http://localhost:{cfg['port']}"
+    print(f"\n  VibeDeck {__version__}{' (DEMO)' if demo else ''} running")
+    print(f"  On this device: {url}")
+    try:
+        import socket
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80))
+        print(f"  From the tablet: http://{s.getsockname()[0]}:{cfg['port']}")
+        s.close()
+    except OSError:
+        pass
+    print(f"  Auto-DJ: {engine.autodj.mode}")
+    print("  Ctrl+C to stop\n")
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        srv.server_close()
