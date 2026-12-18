@@ -10,6 +10,9 @@ Polishing it step by step. ✅ = done.
 - ✅ Queue preview, tablet + phone layouts, full screen, add to home screen
 - ✅ Demo mode, offline tests, Android (Termux) and Windows guides
 
+## v0.3.0 — turntable UI
+- ✅ Center LP with progress ring and tonearm, suggestions as orbiting records
+
 ## Next ideas
 - ✅ Tested on the real system (Sonos + TIDAL), Dec 18 2026
 - [ ] BPM and key from another source (TIDAL's catalog API does not return them), so the vibe score and energy filter can use tempo and key

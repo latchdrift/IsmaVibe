@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0 — 2026-12-18
+- New turntable UI. The song that's playing is a big spinning LP in the middle, with its cover as the record label, a progress ring and a tonearm that drops when it plays and lifts on pause.
+- Suggestions orbit around it as smaller spinning records, each with its vibe score and energy arrow, best match on top. They fly in when the song changes.
+- Bottom transport bar (title, progress, controls, volume) and a compact queue row. Phones get the same layout with 6 orbiting discs.
+
 ## 0.2.0 — 2026-12-18
 - **Auto-DJ.** Three modes with a switch in the UI: off, at end of queue (default) and always. It runs in the server, avoids the current artist and the last artists it picked, and never re-adds songs that are already in the queue.
 - Suggestions skip every song already in the Sonos queue, not only the upcoming ones.
