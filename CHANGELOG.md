@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0 — 2026-12-18
+- **Android app.** VibeDeck now runs as an Android app: the same Python server runs inside the app (via Chaquopy) and the deck opens full screen. A background service with a notification keeps Auto-DJ going with the screen off.
+- **Setup screen** (`/setup`, gear button): Sonos speaker IP and room, TIDAL Client ID/Secret, country, Last.fm key and demo mode, saved on the device. First launch opens it automatically. Secrets are never sent back to the browser.
+- **Automatic builds.** GitHub Actions builds the APK; tagged versions are signed and attached to a GitHub Release. `scripts/make_signing_key.py` creates the signing key.
+
 ## 0.3.0 — 2026-12-18
 - New turntable UI. The song that's playing is a big spinning LP in the middle, with its cover as the record label, a progress ring and a tonearm that drops when it plays and lifts on pause.
 - Suggestions orbit around it as smaller spinning records, each with its vibe score and energy arrow, best match on top. They fly in when the song changes.

@@ -63,6 +63,26 @@ class Engine:
         self._pool = ThreadPoolExecutor(max_workers=6)
         self.autodj = None
 
+    def apply_config(self, cfg: dict, force_demo: bool = False):
+        """(Re)build the Sonos bridge and TIDAL client from a config dict.
+        Used at start-up and whenever the setup page saves new values."""
+        self.cfg = cfg
+        if force_demo or str(cfg.get("demo", "")).lower() in ("1", "true", "yes"):
+            from .demo import DemoBridge, DemoTidal
+            self.bridge, self.tidal = DemoBridge(), DemoTidal()
+            self.demo = True
+        else:
+            from .sonos_bridge import SonosBridge
+            from .tidal_client import TidalClient
+            self.bridge = SonosBridge(cfg.get("room", ""), cfg.get("speaker_ip", ""))
+            self.tidal = TidalClient(cfg.get("tidal_client_id", ""),
+                                     cfg.get("tidal_client_secret", ""), cfg.get("country", "CO"))
+            self.demo = False
+        self.lastfm = LastFm(cfg.get("lastfm_api_key", ""))
+        self.n = int(cfg.get("suggestions", 8))
+        with self._lock:
+            self._cache.clear()
+
     def note_played(self, tidal_id):
         if tidal_id and (not self.history or self.history[-1] != tidal_id):
             self.history.append(tidal_id)
@@ -206,6 +226,10 @@ def make_handler(engine: Engine):
             try:
                 if u.path in ("/", "/index.html"):
                     return self._static("index.html")
+                if u.path == "/setup":
+                    return self._static("setup.html")
+                if u.path == "/api/config":
+                    return self._json(public_config(engine))
                 if u.path.startswith("/static/"):
                     return self._static(u.path[len("/static/"):])
                 if u.path == "/api/state":
@@ -267,6 +291,8 @@ def make_handler(engine: Engine):
                 if u.path == "/api/room":
                     engine.bridge.set_room(b.get("name", ""))
                     return self._json({"ok": True})
+                if u.path == "/api/config":
+                    return self._json(save_config(engine, b))
                 return self._json({"error": "not found"}, 404)
             except Exception as e:  # noqa: BLE001
                 log.warning("POST %s failed: %s", u.path, e)
@@ -275,11 +301,45 @@ def make_handler(engine: Engine):
     return Handler
 
 
+EDITABLE = ("room", "speaker_ip", "tidal_client_id", "tidal_client_secret",
+            "country", "lastfm_api_key", "demo")
+SECRETS = ("tidal_client_secret", "lastfm_api_key")
+
+
+def public_config(engine) -> dict:
+    """Config for the setup page. Secrets are never sent back, only
+    whether they are set."""
+    cfg = getattr(engine, "cfg", {}) or {}
+    out = {k: cfg.get(k, "") for k in EDITABLE if k not in SECRETS}
+    for k in SECRETS:
+        out[k + "_set"] = bool(cfg.get(k))
+    out["demo"] = bool(getattr(engine, "demo", False))
+    out["configured"] = bool(cfg.get("tidal_client_id") and cfg.get("tidal_client_secret")) or out["demo"]
+    out["version"] = __version__
+    return out
+
+
+def save_config(engine, body: dict) -> dict:
+    cfg = dict(getattr(engine, "cfg", {}) or {})
+    for k in EDITABLE:
+        if k not in body:
+            continue
+        v = body[k]
+        if k in SECRETS and (v is None or v == ""):
+            continue  # empty secret field = keep the current one
+        cfg[k] = v.strip() if isinstance(v, str) else v
+    path = getattr(engine, "cfg_path", None)
+    if path:
+        Path(path).write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+    engine.apply_config(cfg)
+    return dict(public_config(engine), ok=True)
+
+
 def load_config(path: Path) -> dict:
     cfg = {"host": "0.0.0.0", "port": 5000, "room": "", "speaker_ip": "",
            "tidal_client_id": "", "tidal_client_secret": "", "country": "CO",
            "lastfm_api_key": "", "suggestions": 8,
-           "autodj": "end", "autodj_lead_seconds": 25}
+           "autodj": "end", "autodj_lead_seconds": 25, "demo": False}
     if path.is_file():
         cfg.update(json.loads(path.read_text(encoding="utf-8")))
     for k in list(cfg):
@@ -289,21 +349,22 @@ def load_config(path: Path) -> dict:
     return cfg
 
 
-def run(cfg: dict, demo: bool = False):
-    if demo:
-        from .demo import DemoBridge, DemoTidal
-        bridge, tidal = DemoBridge(), DemoTidal()
-    else:
-        from .sonos_bridge import SonosBridge
-        from .tidal_client import TidalClient
-        bridge = SonosBridge(cfg["room"], cfg["speaker_ip"])
-        tidal = TidalClient(cfg["tidal_client_id"], cfg["tidal_client_secret"], cfg["country"])
-    engine = Engine(bridge, tidal, LastFm(cfg.get("lastfm_api_key", "")), int(cfg["suggestions"]))
+def build(cfg: dict, demo: bool = False, cfg_path: Path | None = None):
+    """Create the engine, Auto-DJ and HTTP server (not started)."""
+    engine = Engine(None, None, LastFm(""), int(cfg.get("suggestions", 8)))
+    engine.cfg_path = str(cfg_path) if cfg_path else None
+    engine.apply_config(cfg, force_demo=demo)
     engine.autodj = AutoDJ(engine, str(cfg.get("autodj", "end")), int(cfg.get("autodj_lead_seconds", 25)))
     engine.autodj.start()
     srv = ThreadingHTTPServer((cfg["host"], int(cfg["port"])), make_handler(engine))
+    srv.daemon_threads = True
+    return engine, srv
+
+
+def run(cfg: dict, demo: bool = False, cfg_path: Path | None = None):
+    engine, srv = build(cfg, demo, cfg_path)
     url = f"http://localhost:{cfg['port']}"
-    print(f"\n  VibeDeck {__version__}{' (DEMO)' if demo else ''} running")
+    print(f"\n  VibeDeck {__version__}{' (DEMO)' if engine.demo else ''} running")
     print(f"  On this device: {url}")
     try:
         import socket

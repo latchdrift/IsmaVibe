@@ -13,7 +13,13 @@ Polishing it step by step. ✅ = done.
 ## v0.3.0 — turntable UI
 - ✅ Center LP with progress ring and tonearm, suggestions as orbiting records
 
+## v0.4.0 — Android app
+- ✅ Android app with the server inside, setup screen, background service
+- ✅ APK built by GitHub Actions and published on GitHub Releases (install/update with Obtainium)
+
 ## Next ideas
+- [ ] "Sign in with TIDAL" button (official TIDAL login, so users don't need developer keys)
+- [ ] Submit to F-Droid once the app is mature
 - ✅ Tested on the real system (Sonos + TIDAL), Dec 18 2026
 - [ ] BPM and key from another source (TIDAL's catalog API does not return them), so the vibe score and energy filter can use tempo and key
 - [ ] "Party mode" for guests: they suggest from their phone, the host approves

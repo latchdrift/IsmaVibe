@@ -20,7 +20,7 @@ def main():
         cfg["port"] = a.port
     if a.host:
         cfg["host"] = a.host
-    run(cfg, demo=a.demo)
+    run(cfg, demo=a.demo, cfg_path=Path(a.config))
 
 
 if __name__ == "__main__":

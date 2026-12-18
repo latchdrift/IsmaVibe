@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b10">
+<link rel="icon" href="/static/icon.svg">
+<title>VibeDeck · Configuración</title>
+<style>
+:root{--bg:#0b0b10;--panel:rgba(22,22,30,.9);--line:rgba(255,255,255,.09);--txt:#f4f4f7;--mut:#9a9aab;--acc:#ff3d7f;--acc2:#7c5cff}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#2a1430,#0b0b10 60%);color:var(--txt);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:max(16px,env(safe-area-inset-top)) 16px 40px}
+.wrap{max-width:640px;margin:0 auto}
+h1{font-size:24px;margin:8px 0 4px}
+h1 b{background:linear-gradient(90deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--mut);margin:0 0 18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px}
+.card h2{font-size:16px;margin:0 0 4px}
+.card p{color:var(--mut);font-size:14px;margin:0 0 12px;line-height:1.45}
+label{display:block;font-size:13px;font-weight:600;margin:12px 0 6px}
+input[type=text],input[type=password]{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);
+  background:rgba(255,255,255,.06);color:var(--txt);font:inherit;font-size:16px}
+input:focus{outline:2px solid var(--acc2);outline-offset:1px}
+.row{display:flex;gap:10px}.row>div{flex:1}
+.toggle{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.switch{position:relative;width:52px;height:30px;flex:none}
+.switch input{opacity:0;width:0;height:0}
+.slider{position:absolute;inset:0;background:rgba(255,255,255,.15);border-radius:30px;transition:.2s;cursor:pointer}
+.slider:before{content:"";position:absolute;width:24px;height:24px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+.switch input:checked+.slider{background:linear-gradient(90deg,var(--acc),var(--acc2))}
+.switch input:checked+.slider:before{transform:translateX(22px)}
+ol{color:var(--mut);font-size:14px;padding-left:20px;line-height:1.6;margin:0}
+a{color:#c9b8ff}
+.btns{display:flex;gap:10px;margin-top:6px}
+button{flex:1;padding:15px;border-radius:14px;border:0;font:inherit;font-weight:700;font-size:16px;cursor:pointer}
+.pri{background:linear-gradient(90deg,var(--acc),var(--acc2));color:#fff}
+.sec{background:rgba(255,255,255,.08);color:var(--txt)}
+#msg{margin-top:12px;font-size:14px;color:var(--mut);min-height:20px}
+.dim{opacity:.45;pointer-events:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Vibe<b>Deck</b> · Configuración</h1>
+  <p class="sub">Se guarda solo en este dispositivo.</p>
+
+  <div class="card">
+    <div class="toggle">
+      <div><h2>Modo demo</h2><p style="margin:0">Pruébalo sin parlantes ni cuentas, con música de mentiras.</p></div>
+      <label class="switch"><input type="checkbox" id="demo"><span class="slider"></span></label>
+    </div>
+  </div>
+
+  <div id="real">
+    <div class="card">
+      <h2>Sonos</h2>
+      <p>Normalmente VibeDeck encuentra tus parlantes solo. Si no los encuentra, escribe la IP de cualquiera de ellos (app de Sonos → Configuración → Sistema → Acerca de mi sistema).</p>
+      <div class="row">
+        <div><label for="speaker_ip">IP de un parlante (opcional)</label><input type="text" id="speaker_ip" inputmode="decimal" placeholder="192.168.1.50"></div>
+        <div><label for="room">Zona (opcional)</label><input type="text" id="room" placeholder="Sala"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>TIDAL</h2>
+      <p>Las sugerencias usan el catálogo de TIDAL. Necesitas tus propias llaves de desarrollador (gratis, toma 2 minutos). No es tu contraseña de TIDAL.</p>
+      <ol>
+        <li>Entra a <a href="https://developer.tidal.com/dashboard" target="_blank" rel="noopener">developer.tidal.com/dashboard</a> con tu cuenta de TIDAL (Google, Apple o correo).</li>
+        <li>Toca <b>Create New App</b>, ponle un nombre (por ejemplo "VibeDeck") y créala.</li>
+        <li>Copia el <b>Client ID</b> y el <b>Client Secret</b> aquí abajo.</li>
+      </ol>
+      <label for="tidal_client_id">Client ID</label><input type="text" id="tidal_client_id" autocomplete="off" spellcheck="false">
+      <label for="tidal_client_secret">Client Secret</label><input type="password" id="tidal_client_secret" autocomplete="off" spellcheck="false">
+      <div class="row">
+        <div><label for="country">País (código de 2 letras)</label><input type="text" id="country" maxlength="2" placeholder="CO"></div>
+        <div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Last.fm (opcional)</h2>
+      <p>Solo para sugerir cuando la canción no viene de TIDAL.</p>
+      <label for="lastfm_api_key">API key de Last.fm</label><input type="password" id="lastfm_api_key" autocomplete="off" spellcheck="false">
+    </div>
+  </div>
+
+  <div class="btns">
+    <button class="sec" id="back">Volver</button>
+    <button class="pri" id="save">Guardar</button>
+  </div>
+  <div id="msg"></div>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+const F = ["speaker_ip","room","tidal_client_id","country"];
+function syncDemo(){ $("#real").classList.toggle("dim", $("#demo").checked); }
+async function load(){
+  try{
+    const c = await (await fetch("/api/config")).json();
+    F.forEach(k => $("#"+k).value = c[k] || "");
+    $("#demo").checked = !!c.demo;
+    $("#tidal_client_secret").placeholder = c.tidal_client_secret_set ? "•••••• guardado (déjalo vacío para no cambiarlo)" : "";
+    $("#lastfm_api_key").placeholder = c.lastfm_api_key_set ? "•••••• guardado" : "";
+    if (!$("#country").value) $("#country").value = "CO";
+  }catch(e){ $("#msg").textContent = "No se pudo leer la configuración: " + e.message; }
+  syncDemo();
+}
+$("#demo").onchange = syncDemo;
+$("#back").onclick = () => location.href = "/";
+$("#save").onclick = async () => {
+  const body = {demo: $("#demo").checked};
+  F.forEach(k => body[k] = $("#"+k).value.trim());
+  body.country = (body.country || "CO").toUpperCase();
+  body.tidal_client_secret = $("#tidal_client_secret").value.trim();
+  body.lastfm_api_key = $("#lastfm_api_key").value.trim();
+  $("#msg").textContent = "Guardando…";
+  try{
+    const r = await (await fetch("/api/config", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)})).json();
+    if (r.ok === false) throw new Error(r.error || "error");
+    if (!r.configured){ $("#msg").textContent = "Guardado. Faltan las llaves de TIDAL para tener sugerencias (o activa el modo demo)."; return; }
+    $("#msg").textContent = "¡Listo! Abriendo VibeDeck…";
+    setTimeout(() => location.href = "/", 600);
+  }catch(e){ $("#msg").textContent = "No se pudo guardar: " + e.message; }
+};
+load();
+</script>
+</body>
+</html>

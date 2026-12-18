@@ -36,7 +36,17 @@ I play music at home through Sonos and TIDAL. At parties I wanted a big screen w
 
 VibeDeck is a small Python server that runs on any device on your home network: an Android tablet or phone (with Termux), or a Windows/Mac/Linux PC. Sonos speakers only accept control from inside the local network, so it has to run at home. More detail in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-## Quick start
+## Android app
+
+The easiest way: install the **VibeDeck app** on your Android tablet or phone. The server runs inside the app, so you don't need a PC.
+
+1. Install [Obtainium](https://github.com/ImranR98/Obtainium) (it installs and updates apps straight from GitHub Releases).
+2. In Obtainium tap **Add app** and paste `https://github.com/latchdrift/Sonos-VibeDeck`.
+3. Install VibeDeck, open it and fill in the setup screen (or turn on demo mode to try it).
+
+You can also download the `.apk` directly from the [Releases](https://github.com/latchdrift/Sonos-VibeDeck/releases) page. Android 8.0+ on a 64-bit (arm64) device.
+
+## Quick start (PC or Termux)
 
 **Just try it (demo):**
 ```bash
@@ -49,6 +59,8 @@ python -m vibedeck --demo
 1. Get a free TIDAL developer app at [developer.tidal.com](https://developer.tidal.com): Dashboard → *Create app* → copy the Client ID and Client Secret.
 2. `cp config.example.json config.json` and fill in `tidal_client_id`, `tidal_client_secret` and `country`. Optionally fill in `room` or `speaker_ip`.
 3. Play any TIDAL song on Sonos from the Sonos app, so the queue has one TIDAL track for VibeDeck to copy the format from.
+
+You can also fill in these values from the **setup screen** (gear button, or `/setup`).
 4. `python -m vibedeck`, then open the address it prints in any browser on your network (tablet, phone or the PC itself).
 
 Step-by-step guides: **[Android (Termux)](docs/INSTALL-android.md)** · **[Windows](docs/INSTALL-windows.md)**
@@ -99,6 +111,8 @@ MIT © 2026 latchdrift
 - Tiene tres botones: **Poner después de esta**, **Sonar ya** y **Al final de la cola**.
 - **Auto-DJ** con un switch arriba. *Apagado* solo sugiere. *Al final de la cola* (por defecto) respeta tu cola y, cuando se va a acabar, agrega la mejor sugerencia para que la música no pare. *Siempre* pone la mejor sugerencia después de cada canción. Nunca repite el artista que está sonando ni canciones que ya están en la cola.
 - Funciona desde cualquier navegador: tablet o PC en horizontal, o celular, en pantalla completa, y se puede agregar al inicio de Android.
+
+**App Android:** instala [Obtainium](https://github.com/ImranR98/Obtainium), toca *Add app*, pega `https://github.com/latchdrift/Sonos-VibeDeck` e instala VibeDeck. Al abrirla te pide la configuración (o activa el modo demo). También puedes bajar el `.apk` desde *Releases*.
 
 **Cómo arrancar**
 - Guía paso a paso en Android con Termux: [docs/INSTALL-android.md](docs/INSTALL-android.md)
