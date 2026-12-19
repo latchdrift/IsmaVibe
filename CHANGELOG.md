@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1 — 2026-12-19
+- **"unmatched" tag.** When neither Deezer nor GetSongBPM knows a song's BPM or key, a small dashed *unmatched* chip shows under the title (and in the record's action sheet), with a tooltip explaining why. No more guessing whether it's a bug.
+- Docs: updated Windows setup guide.
+
 ## 0.5.0 — 2026-12-19
 - **Real vibe: BPM and key.** VibeDeck now looks up each track's BPM on Deezer (matched by ISRC, no setup) and its key on GetSongBPM (free API key, new field in the setup screen). The vibe score finally uses tempo and the Camelot wheel, and the *Raise/Lower* energy filter works. Lookups are cached on the device, so each song is checked once.
 - **Remembers your zone.** The zone you pick in the deck is kept for the next start.
