@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.0 — 2026-12-19
+- **Queue panel.** Tap **EN COLA** (it shows how many songs are left) or the queue row to open the whole Sonos queue: what already played, what's playing and what comes next. The song you just added is highlighted.
+- **Move through the song.** Drag or tap the progress bar to jump to any part of the song (a time bubble shows where you land).
+- **Know where your song went.** After queueing you see "✓ Plays after this one" or "✓ Added at #5 (3 before) · plays in ~12 min".
+- **Auto-DJ respects people.** In *Always* mode, if someone queued a song during the current one, Auto-DJ lets it play first and doesn't add its own pick. Right before acting it reads the Sonos queue again.
+- **Friendly connection warning.** The big red error banner is gone. When the WiFi or Sonos drops, a small "Reconnecting…" pill shows (details on tap), the deck dims and keeps its place, and you get "✓ Connected again" when it's back.
+- **No more suggesting the song that's playing**, even when TIDAL lists it under another release or artist spelling ("Jorge Ben" vs "Jorge Ben Jor", "(Remastered)").
+- **Layout for phones and big TVs.** The orbiting records never overlap each other or the center LP, the LP grows to use the free space, and big screens get larger text.
+
 ## 0.6.0 — 2026-12-19
 - **Manual matching.** When a song is *unmatched*, a **manual matching** button appears next to it. Turn it on and VibeDeck listens to the song's 30-second Deezer preview and estimates its BPM and key (shown with a ~, like *~128 BPM*). It also estimates the unmatched suggestions. It switches itself off when the next song already has data in Deezer / GetSongBPM, and keeps listening while songs stay unmatched.
 - On Android the analysis is native Kotlin (Android's own decoder), so the app barely grows. On a PC it uses numpy + miniaudio, installed by `start-windows.bat`.

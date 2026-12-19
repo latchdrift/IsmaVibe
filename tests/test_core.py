@@ -216,3 +216,44 @@ def test_manual_matching_turns_itself_off():
     assert e.match_status()["on"]
     e.suggestions(st("2"))                 # databases know it -> off
     assert not e.match_status()["on"]
+
+
+def test_autodj_always_lets_people_go_first():
+    import time
+    from vibedeck.autodj import AutoDJ
+    from vibedeck.demo import DemoBridge, DemoTidal, TRACKS
+    from vibedeck.server import Engine, LastFm
+
+    b = DemoBridge()
+    eng = Engine(b, DemoTidal(), LastFm(""))
+    dj = AutoDJ(eng, "always")
+    eng.autodj = dj
+    b.pos = 1
+    b.started = time.time() - 5            # song just started: snapshot is taken
+    dj.tick()
+    b.queue.insert(1, "1008")              # someone queues a song during this one
+    dur = TRACKS[b.queue[0]]["duration"]
+    b.started = time.time() - (dur - 10)
+    n = len(b.queue); dj.tick()
+    assert len(b.queue) == n and dj.last is None and dj.skipped_for_people == 1
+
+
+def test_same_song_signature_and_queue_view():
+    from vibedeck.server import _sig
+    from vibedeck.demo import DemoBridge
+    assert _sig("Bebete Vãobora (Remastered)", "Jorge Ben Jor") == _sig("Bebete Vãobora", "Jorge Ben")
+    assert _sig("Song - 2011 Remaster", "A, B") == _sig("song", "A")
+    q = DemoBridge().queue_list()
+    assert q["items"] and q["current"] == 1 and {"n", "title", "artist"} <= set(q["items"][0])
+
+
+def test_seek():
+    from vibedeck.demo import DemoBridge
+    seen = []
+    br = SonosBridge.__new__(SonosBridge)
+    br.coordinator = lambda: SimpleNamespace(seek=seen.append)
+    br.control("seek", 3725.6)
+    assert seen == ["1:02:05"]
+    d = DemoBridge()
+    d.control("seek", 90)
+    assert 89 <= d.state()["position"] <= 91

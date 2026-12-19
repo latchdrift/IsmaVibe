@@ -95,10 +95,21 @@ class DemoBridge:
                 "art": t["cover"], "position": el, "duration": t["duration"],
                 "uri": f"x-sonos-http:track%2f{t['id']}.flac?sid=174",
                 "tidal_id": t["id"], "from_queue": True, "queue_pos": self.pos,
-                "next": nxt, "volume": self.volume, "speaker_ip": "demo"}
+                "next": nxt, "queue_left": len(self.queue) - self.pos,
+                "volume": self.volume, "speaker_ip": "demo"}
 
     def queue_ids(self):
         return set(self.queue)
+
+    def queue_list(self, max_items=300):
+        items = [{"n": i + 1, "title": TRACKS[t]["title"], "artist": TRACKS[t]["artist"],
+                  "art": TRACKS[t]["cover"], "duration": TRACKS[t]["duration"], "tidal_id": t}
+                 for i, t in enumerate(self.queue)]
+        return {"from_queue": True, "current": self.pos, "position": self._elapsed(),
+                "duration": TRACKS[self.queue[self.pos - 1]]["duration"], "items": items}
+
+    def upcoming_ids(self):
+        return list(self.queue[self.pos:])
 
     def control(self, action, value=None):
         if action in ("toggle", "play", "pause"):
@@ -112,6 +123,12 @@ class DemoBridge:
             if self.pos > 1:
                 self.pos -= 1
             self.started = time.time()
+        elif action == "seek":
+            s = max(0.0, float(value))
+            if self.playing:
+                self.started = time.time() - s
+            else:
+                self.paused_at = s
         elif action == "volume":
             self.volume = max(0, min(100, int(value)))
 
@@ -122,7 +139,13 @@ class DemoBridge:
             self.queue.insert(self.pos, track_id); at = self.pos + 1
             if mode == "now":
                 self._advance()
-        return {"ok": True, "position": at, "mode": mode, "note": ""}
+        cur = self.pos if mode != "now" else at
+        eta = None
+        if mode != "now":
+            left = TRACKS[self.queue[self.pos - 1]]["duration"] - self._elapsed()
+            eta = left + sum(TRACKS[t]["duration"] for t in self.queue[self.pos:at - 1])
+        return {"ok": True, "position": at, "mode": mode, "note": "", "current": cur,
+                "ahead": max(0, at - cur - 1), "eta": eta}
 
 
 class DemoTidal:

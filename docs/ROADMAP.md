@@ -25,14 +25,16 @@ Polishing it step by step. ✅ = done.
 ## v0.6.0 — manual matching
 - ✅ Estimate BPM and key by listening to the 30 s preview when the databases have no data (native on Android, numpy on PC)
 
+## v0.7.0 — the queue and the room
+- ✅ Queue panel with count badge, current song and your new song highlighted, "plays in ~X min" after queueing
+- ✅ Auto-DJ "Always" lets songs people queued play first (re-reads the queue before acting)
+- ✅ Friendly "reconnecting…" pill instead of the red banner
+- ✅ Doesn't suggest the song that's playing under another release or artist spelling
+- ✅ Phone and TV layouts: no overlapping records, bigger LP and text on big screens
+
 ## Next ideas
-- [ ] Friendly connection warning: when the phone/tablet loses WiFi or can't reach Sonos, show a small "reconnecting…" pill (raw error only on tap) and keep the deck as it was, instead of the big red technical banner
-- [ ] One Auto-DJ per zone: decks announce themselves on the home network; a second deck keeps its Auto-DJ off and shows "Auto-DJ active on: <device>". Safety net: before queueing, Auto-DJ re-reads the Sonos queue and skips if someone already added a song during the current one
-- [ ] TV mode (big 16:9 screens): bigger center LP and labels (10-foot UI), records spread without overlapping, remote/D-pad focus, and Android TV support (TV launcher banner) so the APK runs natively on the TV
-- [ ] Don't suggest the song that's playing when TIDAL lists it under another release or artist spelling (e.g. "Jorge Ben" vs "Jorge Ben Jor")
-- [ ] Queue panel: tap "En cola" (with a count badge) to open the full Sonos queue, current song highlighted and the song you just added marked; after queueing, a confirmation like "✓ Added at #5 · plays in ~12 min"
-- [ ] Auto-DJ "Always" shouldn't jump ahead of songs a person just queued with "Play next"
-- [ ] Phone layout: keep the orbiting records from overlapping each other and the center LP on narrow screens
+- [ ] One Auto-DJ per zone: decks announce themselves on the home network; a second deck keeps its Auto-DJ off and shows "Auto-DJ active on: <device>" (the queue safety net is already in v0.7.0)
+- [ ] Android TV: remote/D-pad focus and a TV launcher banner so the APK runs natively on the TV (the big-screen layout is already in v0.7.0)
 - [ ] "Sign in with TIDAL" button (official TIDAL login, so users don't need developer keys)
 - [ ] Submit to F-Droid once the app is mature
 - ✅ Tested on the real system (Sonos + TIDAL), Dec 18 2026

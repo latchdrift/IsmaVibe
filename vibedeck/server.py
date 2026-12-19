@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import re
 import logging
 import mimetypes
 import os
@@ -48,6 +49,18 @@ class LastFm:
                         "cover": imgs[-1] if imgs else None,
                         "match_lfm": float(t.get("match") or 0)})
         return out
+
+
+def _sig(title: str, artist: str) -> tuple[str, str]:
+    """Same song even across releases and artist spellings:
+    'Bebete Vãobora (Remastered)' / 'Jorge Ben Jor' == 'Bebete Vãobora' / 'Jorge Ben'."""
+    import unicodedata
+    def norm(s):
+        s = unicodedata.normalize("NFKD", s or "").encode("ascii", "ignore").decode().lower()
+        return re.sub(r"[^a-z0-9]", "", s)
+    t = re.split(r"\s+-\s+", re.sub(r"\s*[\(\[].*?[\)\]]", "", title or ""))[0]
+    a = re.split(r",|&| feat\.? | ft\.? ", artist or "", maxsplit=1)[0].split()
+    return norm(t), norm(" ".join(a[:2]))
 
 
 class Engine:
@@ -196,13 +209,13 @@ class Engine:
             played |= set(self.bridge.queue_ids())
         except Exception as e:  # noqa: BLE001
             log.debug("queue ids unavailable: %s", e)
-        upcoming = {(n.get("title", "").lower(), n.get("artist", "").lower())
-                    for n in st.get("next") or []}
-        cur = (st.get("title", "").lower(), st.get("artist", "").lower())
+        upcoming = {_sig(n.get("title", ""), n.get("artist", "")) for n in st.get("next") or []}
+        cur = _sig(st.get("title", ""), st.get("artist", ""))
         out = []
         for it in items:
-            sig = (it.get("title", "").lower(), it.get("artist", "").lower())
-            if it.get("id") in played or sig in upcoming or sig == cur:
+            sig = _sig(it.get("title", ""), it.get("artist", ""))
+            if (it.get("id") in played or it.get("id") == st.get("tidal_id")
+                    or sig in upcoming or sig == cur):
                 continue
             out.append(it)
         return out
@@ -325,6 +338,10 @@ def make_handler(engine: Engine):
                 if u.path == "/api/suggest":
                     st = engine.bridge.state()
                     return self._json(engine.suggestions(st, refresh="refresh" in q))
+                if u.path == "/api/queue":
+                    q = engine.bridge.queue_list()
+                    q["items"] = [dict(i, art=proxy_art(i.get("art", ""))) for i in q["items"]]
+                    return self._json(q)
                 if u.path == "/api/rooms":
                     return self._json({"rooms": engine.bridge.rooms(),
                                        "current": engine.bridge.room})

@@ -31,13 +31,13 @@ I play music at home through Sonos and TIDAL. At parties I wanted a big screen w
 
 ## What it does
 
-- **Now playing, big.** Album art, title, artist, progress, play/pause/skip and volume, read live from your Sonos system.
+- **Now playing, big.** Album art, title, artist, progress (drag it to move through the song), play/pause/skip and volume, read live from your Sonos system.
 - **"What's next" cards.** TIDAL's similar tracks for the current song, each with its cover art.
 - **Vibe match.** Every suggestion gets a score from 0 to 100 that weighs **BPM** (half and double time count), **harmonic key** on the Camelot wheel that DJs use, popularity and TIDAL's own similarity ranking. BPM comes from Deezer (matched by ISRC, no setup) and key from [GetSongBPM](https://getsongbpm.com) (free API key). Without a GetSongBPM key it still works, just with BPM only. When neither database knows a song, it's tagged *unmatched*, and **manual matching** can estimate BPM and key by listening to its 30-second preview.
 - **Energy filter.** *Keep* (same energy), *Raise ⇧*, *Lower ⇩* or *All*, so you can steer the party.
 - **One tap to queue.** *Play next*, *Play now* or *Add to end* of the Sonos queue.
-- **Up next.** Shows the next songs in the Sonos queue.
-- **Auto-DJ.** A switch at the top with three settings. *Off* only shows suggestions. *At end of queue* (the default) respects your queue and adds the best match only when it is about to run out, so the music never stops. *Always* puts the best match right after every song. It never repeats the current artist or songs already in the queue, and it runs in the server, so it keeps going even if the screen you're using turns off.
+- **Queue.** Shows the next songs, and a tap on *EN COLA* opens the whole Sonos queue. After queueing it tells you where your song landed and when it plays.
+- **Auto-DJ.** A switch at the top with three settings. *Off* only shows suggestions. *At end of queue* (the default) respects your queue and adds the best match only when it is about to run out, so the music never stops. *Always* puts the best match right after every song. In *Always* it lets songs people queued play first. It never repeats the current artist or songs already in the queue, and it runs in the server, so it keeps going even if the screen you're using turns off.
 - **Any screen, any browser.** Landscape layout for tablets and PCs, single column for phones, full screen, and you can add it to the Android home screen.
 - **Demo mode.** Try the whole UI with no speakers and no API keys.
 
@@ -130,12 +130,12 @@ VibeDeck is free software: anyone can use it, study it, share it and improve it.
 **VibeDeck es una consola tipo DJ para Sonos.** En pantalla grande muestra la canción que está sonando y te sugiere las siguientes según la vibra. Con un toque las metes en la cola. Funciona con TIDAL. Corre en tu PC o en una tablet Android, y lo usas desde cualquier navegador de tu red de la casa: una tablet, un celular o el mismo PC.
 
 **Qué hace**
-- Muestra lo que suena en Sonos: carátula, título, artista, progreso, controles y volumen.
+- Muestra lo que suena en Sonos: carátula, título, artista, progreso (puedes arrastrarlo para moverte en la canción), controles y volumen.
 - Sugiere canciones parecidas usando la API oficial de TIDAL, cada una con su carátula.
 - Les da un puntaje de **vibra** de 0 a 100 que combina **BPM** (cuenta mitad y doble tiempo), **tonalidad** en la rueda Camelot que usan los DJs, popularidad y el ranking de similitud de TIDAL. El BPM llega de Deezer (sin configurar nada) y la tonalidad de [GetSongBPM](https://getsongbpm.com) (llave gratuita). Sin la llave de GetSongBPM funciona igual, solo con BPM. Si ninguna base conoce la canción, aparece como *unmatched* y el botón **manual matching** puede estimar el BPM y la tonalidad escuchando su muestra de 30 segundos.
 - Tiene un filtro de energía: **Mantener**, **Subir ⇧**, **Bajar ⇩** o **Todo**.
-- Tiene tres botones: **Poner después de esta**, **Sonar ya** y **Al final de la cola**.
-- **Auto-DJ** con un switch arriba. *Apagado* solo sugiere. *Al final de la cola* (por defecto) respeta tu cola y, cuando se va a acabar, agrega la mejor sugerencia para que la música no pare. *Siempre* pone la mejor sugerencia después de cada canción. Nunca repite el artista que está sonando ni canciones que ya están en la cola.
+- Tiene tres botones: **Poner después de esta**, **Sonar ya** y **Al final de la cola**, y te dice en qué puesto quedó tu canción y en cuánto suena. Tocando *EN COLA* ves la cola completa del Sonos.
+- **Auto-DJ** con un switch arriba. *Apagado* solo sugiere. *Al final de la cola* (por defecto) respeta tu cola y, cuando se va a acabar, agrega la mejor sugerencia para que la música no pare. *Siempre* pone la mejor sugerencia después de cada canción, pero si alguien ya encoló algo, deja que suene primero lo suyo. Nunca repite el artista que está sonando ni canciones que ya están en la cola.
 - Funciona desde cualquier navegador: tablet o PC en horizontal, o celular, en pantalla completa, y se puede agregar al inicio de Android.
 
 **App Android:** instala [Obtainium](https://github.com/ImranR98/Obtainium), toca *Add app*, pega `https://github.com/latchdrift/Sonos-VibeDeck` e instala VibeDeck. Al abrirla te pide la configuración (o activa el modo demo). También puedes bajar el `.apk` desde *Releases*.

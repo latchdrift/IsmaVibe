@@ -5,7 +5,8 @@ Modes
   end     - (default) waits until the Sonos queue is about to run out,
             then adds the best match, so your own queue is respected
   always  - near the end of every song, puts the best match right after
-            it, ahead of whatever else is in the queue
+            it, unless someone (a person or another VibeDeck) already
+            queued something during this song: people go first
 
 Runs in the server, not in the browser, so it keeps working when the
 tablet screen turns off.
@@ -33,6 +34,9 @@ class AutoDJ:
         self.last_error = ""
         self._done_for: set[str] = set()   # track keys we already acted on
         self._recent_artists: list[str] = []
+        self._snap_key = None              # song the queue snapshot belongs to
+        self._snap: list[str] = []         # upcoming queue when that song started
+        self.skipped_for_people = 0
         self._stop = threading.Event()
         self._thread = None
 
@@ -77,15 +81,34 @@ class AutoDJ:
         dur, pos = st.get("duration") or 0, st.get("position") or 0
         if not playing or not dur:
             return
+        key = self._key(st)
+        if key != self._snap_key:          # new song: remember what was queued
+            self._snap_key = key
+            try:
+                self._snap = self.engine.bridge.upcoming_ids()
+            except Exception as e:  # noqa: BLE001
+                log.debug("queue snapshot failed: %s", e)
+                self._snap = []
         remaining = dur - pos
         if remaining > self.lead:
             return
-        key = self._key(st)
         if key in self._done_for:
             return
-        queue_ends_here = not st.get("next")
+        try:  # read the queue again right before acting
+            upcoming = self.engine.bridge.upcoming_ids()
+        except Exception:  # noqa: BLE001
+            upcoming = None
+        queue_ends_here = not upcoming if upcoming is not None else not st.get("next")
         if self.mode == "end" and not queue_ends_here:
             return
+        if self.mode == "always" and upcoming is not None:
+            before = set(self._snap)
+            if any(u not in before for u in upcoming):
+                # someone queued during this song: let their pick play first
+                self._done_for.add(key)
+                self.skipped_for_people += 1
+                log.info("Auto-DJ: someone already queued during this song, skipping")
+                return
 
         pick = self._pick(st)
         self._done_for.add(key)

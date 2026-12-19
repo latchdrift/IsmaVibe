@@ -166,6 +166,13 @@ class SonosBridge:
             except Exception as e:  # noqa: BLE001
                 log.debug("queue preview failed: %s", e)
 
+        left = None
+        if from_queue:
+            try:
+                left = max(0, int(c.queue_size) - pos)
+            except Exception as e:  # noqa: BLE001
+                log.debug("queue size unavailable: %s", e)
+
         try:
             vol = c.group.volume if c.group else c.volume
         except Exception:  # noqa: BLE001
@@ -185,9 +192,40 @@ class SonosBridge:
             "from_queue": bool(from_queue),
             "queue_pos": pos,
             "next": nxt,
+            "queue_left": left,
             "volume": vol,
             "speaker_ip": c.ip_address,
         }
+
+    def queue_list(self, max_items: int = 300) -> dict:
+        """The whole Sonos queue (for the queue panel): position (1-based),
+        title, artist, art, duration (s) and TIDAL id of every track."""
+        c = self.coordinator()
+        st = self.state(queue_preview=0)
+        items, start = [], 0
+        while start < max_items:
+            q = c.get_queue(start=start, max_items=100, full_album_art_uri=True)
+            for i, it in enumerate(q):
+                res = (getattr(it, "resources", None) or [None])[0]
+                items.append({
+                    "n": start + i + 1,
+                    "title": getattr(it, "title", ""),
+                    "artist": getattr(it, "creator", ""),
+                    "art": getattr(it, "album_art_uri", "") or "",
+                    "duration": hms_to_s(getattr(res, "duration", None) if res else None),
+                    "tidal_id": tidal_id_from_uri(getattr(res, "uri", "") if res else ""),
+                })
+            if len(q) < 100:
+                break
+            start += 100
+        return {"from_queue": st["from_queue"], "current": st["queue_pos"],
+                "position": st["position"], "duration": st["duration"], "items": items}
+
+    def upcoming_ids(self) -> list[str]:
+        """TIDAL ids (or titles) queued after the current song, in order."""
+        q = self.queue_list()
+        cur = q["current"] or 0
+        return [i["tidal_id"] or i["title"] for i in q["items"] if i["n"] > cur]
 
     def queue_ids(self, max_items: int = 1000) -> set[str]:
         """TIDAL ids of every track in the Sonos queue (played or upcoming)."""
@@ -220,6 +258,9 @@ class SonosBridge:
             c.next()
         elif action == "previous":
             c.previous()
+        elif action == "seek":
+            s = max(0, int(float(value)))
+            c.seek(f"{s // 3600}:{s % 3600 // 60:02d}:{s % 60:02d}")
         elif action == "volume":
             v = max(0, min(100, int(value)))
             if c.group and len(c.group.members) > 1:
@@ -316,4 +357,13 @@ class SonosBridge:
             note = ("Added to the Sonos queue, but Sonos is not playing from its "
                     "queue right now (for example the TIDAL app is casting). "
                     "Use 'Play now' to switch.")
-        return {"ok": True, "position": added_at, "mode": mode, "note": note}
+        eta = None
+        if mode != "now" and from_queue and cur and added_at > cur:
+            try:
+                q = self.queue_list()
+                left = max(0, (q["duration"] or 0) - (q["position"] or 0))
+                eta = left + sum(i["duration"] for i in q["items"] if cur < i["n"] < added_at)
+            except Exception as e:  # noqa: BLE001
+                log.debug("eta unavailable: %s", e)
+        return {"ok": True, "position": added_at, "mode": mode, "note": note,
+                "current": cur, "ahead": max(0, added_at - cur - 1) if cur else None, "eta": eta}

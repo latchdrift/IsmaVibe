@@ -19,13 +19,13 @@ tests/              offline unit tests (pytest)
 2. When the track changes, the UI calls `GET /api/suggest`.
    - **TIDAL path.** The TIDAL track ID is parsed from the Sonos track URI (`x-sonos-http:track%2f<ID>.flac?sid=174…`). Then `GET /tracks/{id}/relationships/similarTracks` returns similar track IDs, and `GET /tracks?filter[id]=…&include=artists,albums,albums.coverArt` returns titles, artists, cover art, ISRC and `popularity`. TIDAL's public API leaves `bpm` and `key` empty, so `audio_features.py` fills them in: BPM from Deezer (`/track/isrc:<ISRC>`) and key from GetSongBPM (`/search/`, artist + title, Open Key converted to Camelot). Results are cached in `vibedeck-features.json` next to the config; lookups wait at most ~4 s and finish in the background otherwise.
    - **Last.fm path.** Used when the song isn't from TIDAL: `track.getSimilar`, then each result is looked up on TIDAL so it can be queued.
-   - Songs already played this session, songs already in the queue and the current song are filtered out. `vibe.annotate` scores and sorts the rest.
-3. Tapping a card calls `POST /api/enqueue` with `{id, mode: next|now|end}`.
+   - Songs already played this session, songs already in the queue and the current song are filtered out. The current song is also matched by a loose title/artist signature, so another release or artist spelling of it doesn't show up. `vibe.annotate` scores and sorts the rest.
+3. Tapping a card calls `POST /api/enqueue` with `{id, mode: next|now|end}`. The answer says where the song landed (`ahead`, `eta` in seconds). `GET /api/queue` returns the whole Sonos queue for the queue panel.
 
 ## Auto-DJ
 `autodj.py` runs a background thread that reads the Sonos state every 3 s. When the current song has `autodj_lead_seconds` or less left (25 by default):
 - `end` (default): it acts only if nothing comes after the current song in the queue, and then appends the best match.
-- `always`: it puts the best match right after the current song (`EnqueueAsNext`).
+- `always`: it puts the best match right after the current song (`EnqueueAsNext`). It snapshots the upcoming queue when each song starts and reads it again right before acting; if a person queued something in between, it skips that song so theirs plays first.
 
 It acts once per song. The best match is the highest vibe score among the suggestions, skipping songs already in the queue and the current or last 3 artists it picked, and it prefers the same energy. Set it with `POST /api/autodj {mode}`; its status comes with `/api/state`.
 
