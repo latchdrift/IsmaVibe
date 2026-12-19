@@ -1,5 +1,17 @@
 # VibeDeck for Sonos
 
+```
+        |       |
+    |   |   |   |       |
+    |   | | |   |   |   |
+  | | | | | | | | | | | |
+ =========================
+```
+
+> **A note before we start.** I've always been a DJ in silence, and VibeDeck was born from that. I believe in free software: free of charge, reusable, and made to add value to great hardware. I'm very grateful to Sonos for the quality of their sound and for the hardware they build. That's why VibeDeck is not, and won't be, a paid product. It's my contribution to the experience of having Sonos and TIDAL, for everyone who loves music.
+>
+> **Una nota antes de empezar.** Siempre fui un DJ en silencio, y VibeDeck nació de eso. Creo en el software libre: gratis, reutilizable y hecho para sumarle a grandes productos de hardware. Le estoy muy agradecido a Sonos por la calidad de su sonido y por el hardware que construyen. Por eso VibeDeck no es ni será un producto de pago. Es mi aporte a la experiencia de tener Sonos y TIDAL, para todos los que amamos la música.
+
 **A DJ-style "now playing" deck for Sonos, with next-song suggestions that follow the vibe of what's playing.**
 Runs on your PC or an Android tablet, and you use it from any browser on your home network: a tablet, a phone or the PC itself. Works with TIDAL.
 
