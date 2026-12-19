@@ -109,6 +109,11 @@ Each key can also be set with an environment variable, e.g. `VIBEDECK_SPEAKER_IP
 
 See [docs/ROADMAP.md](docs/ROADMAP.md). Ideas, issues and pull requests are welcome.
 
+## Credits
+
+- Music catalog and similar tracks: [TIDAL](https://developer.tidal.com).
+- BPM and key data: [GetSongBPM](https://getsongbpm.com) and [Deezer](https://www.deezer.com).
+
 ## License
 
 **GPL-3.0-or-later** © 2026 latchdrift — see [LICENSE](LICENSE).
