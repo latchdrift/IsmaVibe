@@ -7,9 +7,9 @@ name: Android APK
 #    a GitHub Release (that's where Obtainium picks up updates).
 #
 # Signing uses three repository secrets (Settings → Secrets and variables → Actions):
-#   VD_KEYSTORE_B64       the keystore file, base64 (made by scripts/make_signing_key.py)
-#   VD_KEYSTORE_PASSWORD  the password you chose for it
-#   VD_KEY_ALIAS          optional, defaults to "vibedeck"
+#   VD_KEYSTORE_B64
+#   VD_KEYSTORE_PASSWORD
+#   VD_KEY_ALIAS
 
 on:
   workflow_dispatch:
