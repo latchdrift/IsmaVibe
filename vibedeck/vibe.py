@@ -1,8 +1,8 @@
 """Vibe scoring: how well a candidate track follows the one that is playing.
 
-Uses what TIDAL gives us per track (BPM, key, key scale, tone tags,
-popularity) and maps keys to the Camelot wheel that DJs use for
-harmonic mixing.
+Combines BPM and key (looked up by audio_features: Deezer + GetSongBPM),
+tone tags and popularity, maps keys to the Camelot wheel that DJs use for
+harmonic mixing, and blends in TIDAL's own similarity ranking.
 """
 
 from __future__ import annotations

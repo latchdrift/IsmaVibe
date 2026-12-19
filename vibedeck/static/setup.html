@@ -79,6 +79,18 @@ button{flex:1;padding:15px;border-radius:14px;border:0;font:inherit;font-weight:
     </div>
 
     <div class="card">
+      <h2>BPM y tonalidad (recomendado)</h2>
+      <p>Para que la vibra use el tempo y la tonalidad (rueda Camelot). El BPM llega de Deezer sin hacer nada; la tonalidad necesita una llave gratuita de <a href="https://getsongbpm.com" target="_blank" rel="noopener">GetSongBPM.com</a>.</p>
+      <ol>
+        <li>Entra a <a href="https://getsongbpm.com/api" target="_blank" rel="noopener">getsongbpm.com/api</a> y pide tu llave con tu correo.</li>
+        <li>Como enlace de vuelta (backlink) puedes usar la página del proyecto: <b>github.com/latchdrift/Sonos-VibeDeck#credits</b>.</li>
+        <li>Activa la llave desde el correo y pégala aquí.</li>
+      </ol>
+      <label for="getsongbpm_api_key">API key de GetSongBPM</label><input type="password" id="getsongbpm_api_key" autocomplete="off" spellcheck="false">
+      <p style="margin:10px 0 0;font-size:12px">Datos de BPM y tonalidad: <a href="https://getsongbpm.com" target="_blank" rel="noopener">GetSongBPM.com</a> y Deezer.</p>
+    </div>
+
+    <div class="card">
       <h2>Last.fm (opcional)</h2>
       <p>Solo para sugerir cuando la canción no viene de TIDAL.</p>
       <label for="lastfm_api_key">API key de Last.fm</label><input type="password" id="lastfm_api_key" autocomplete="off" spellcheck="false">
@@ -102,6 +114,7 @@ async function load(){
     $("#demo").checked = !!c.demo;
     $("#tidal_client_secret").placeholder = c.tidal_client_secret_set ? "•••••• guardado (déjalo vacío para no cambiarlo)" : "";
     $("#lastfm_api_key").placeholder = c.lastfm_api_key_set ? "•••••• guardado" : "";
+    $("#getsongbpm_api_key").placeholder = c.getsongbpm_api_key_set ? "•••••• guardado (déjalo vacío para no cambiarlo)" : "";
     if (!$("#country").value) $("#country").value = "CO";
   }catch(e){ $("#msg").textContent = "No se pudo leer la configuración: " + e.message; }
   syncDemo();
@@ -114,6 +127,7 @@ $("#save").onclick = async () => {
   body.country = (body.country || "CO").toUpperCase();
   body.tidal_client_secret = $("#tidal_client_secret").value.trim();
   body.lastfm_api_key = $("#lastfm_api_key").value.trim();
+  body.getsongbpm_api_key = $("#getsongbpm_api_key").value.trim();
   $("#msg").textContent = "Guardando…";
   try{
     const r = await (await fetch("/api/config", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)})).json();

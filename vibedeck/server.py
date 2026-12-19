@@ -16,6 +16,7 @@ from urllib.parse import parse_qs, quote, urlparse
 import requests
 
 from . import __version__
+from .audio_features import AudioFeatures
 from .autodj import AutoDJ
 from .vibe import annotate, camelot
 
@@ -79,6 +80,9 @@ class Engine:
                                      cfg.get("tidal_client_secret", ""), cfg.get("country", "CO"))
             self.demo = False
         self.lastfm = LastFm(cfg.get("lastfm_api_key", ""))
+        base = Path(self.cfg_path).parent if getattr(self, "cfg_path", None) else Path.home()
+        self.features = None if self.demo else AudioFeatures(
+            cfg.get("getsongbpm_api_key", ""), base / "vibedeck-features.json")
         self.n = int(cfg.get("suggestions", 8))
         with self._lock:
             self._cache.clear()
@@ -93,6 +97,15 @@ class Engine:
         with self._lock:
             for res in self._cache.values():
                 res["items"] = [i for i in res.get("items", []) if i.get("id") != track_id]
+
+    def _enrich(self, tracks):
+        """Add BPM / key from Deezer + GetSongBPM (never fails the request)."""
+        if not getattr(self, "features", None):
+            return
+        try:
+            self.features.enrich(tracks)
+        except Exception as e:  # noqa: BLE001
+            log.warning("BPM/key lookup failed: %s", e)
 
     def _key(self, st):
         return st.get("tidal_id") or f"{st.get('artist','')}|{st.get('title','')}"
@@ -134,8 +147,9 @@ class Engine:
         try:
             if tid and self.tidal.enabled:
                 info = self.tidal.get_track(tid) or {}
-                current.update({k: info.get(k) for k in ("bpm", "key", "key_scale", "tags", "cover")})
+                current.update({k: info.get(k) for k in ("bpm", "key", "key_scale", "tags", "cover", "isrc")})
                 items = self._exclude(st, self.tidal.similar(tid, limit=self.n * 3))
+                self._enrich([current] + items)
                 items = annotate(current, items)[: self.n]
                 src = "tidal"
             elif self.lastfm.enabled and st.get("title"):
@@ -146,8 +160,10 @@ class Engine:
                     items = [f for f in found if f]
                     cur_t = self.tidal.search_track(st.get("artist", ""), st.get("title", ""))
                     if cur_t:
-                        current.update({k: cur_t.get(k) for k in ("bpm", "key", "key_scale", "tags")})
-                    items = annotate(current, self._exclude(st, items))[: self.n]
+                        current.update({k: cur_t.get(k) for k in ("bpm", "key", "key_scale", "tags", "isrc")})
+                    items = self._exclude(st, items)
+                    self._enrich([current] + items)
+                    items = annotate(current, items)[: self.n]
                 else:
                     items = [dict(t, id=None, match=int(t["match_lfm"] * 100), energy="same")
                              for t in lf][: self.n]
@@ -158,7 +174,7 @@ class Engine:
         except Exception as e:  # noqa: BLE001
             log.exception("suggestions failed")
             return {"source": "error", "items": [], "current": current, "message": str(e)}
-        current["camelot"] = camelot(current.get("key"), current.get("key_scale"))
+        current["camelot"] = current.get("camelot") or camelot(current.get("key"), current.get("key_scale"))
         return {"source": src, "items": items, "current": current, "message": ""}
 
 
@@ -290,6 +306,7 @@ def make_handler(engine: Engine):
                     return self._json(engine.autodj.status())
                 if u.path == "/api/room":
                     engine.bridge.set_room(b.get("name", ""))
+                    remember_room(engine, b.get("name", ""))
                     return self._json({"ok": True})
                 if u.path == "/api/config":
                     return self._json(save_config(engine, b))
@@ -302,8 +319,8 @@ def make_handler(engine: Engine):
 
 
 EDITABLE = ("room", "speaker_ip", "tidal_client_id", "tidal_client_secret",
-            "country", "lastfm_api_key", "demo")
-SECRETS = ("tidal_client_secret", "lastfm_api_key")
+            "country", "lastfm_api_key", "getsongbpm_api_key", "demo")
+SECRETS = ("tidal_client_secret", "lastfm_api_key", "getsongbpm_api_key")
 
 
 def public_config(engine) -> dict:
@@ -335,10 +352,24 @@ def save_config(engine, body: dict) -> dict:
     return dict(public_config(engine), ok=True)
 
 
+def remember_room(engine, name: str):
+    """Keep the zone picked in the deck for the next start (no rebuild)."""
+    cfg = getattr(engine, "cfg", None)
+    if cfg is None or cfg.get("room") == name:
+        return
+    cfg["room"] = name
+    path = getattr(engine, "cfg_path", None)
+    if path:
+        try:
+            Path(path).write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+        except OSError as e:
+            log.warning("could not save the zone: %s", e)
+
+
 def load_config(path: Path) -> dict:
     cfg = {"host": "0.0.0.0", "port": 5000, "room": "", "speaker_ip": "",
            "tidal_client_id": "", "tidal_client_secret": "", "country": "CO",
-           "lastfm_api_key": "", "suggestions": 8,
+           "lastfm_api_key": "", "getsongbpm_api_key": "", "suggestions": 8,
            "autodj": "end", "autodj_lead_seconds": 25, "demo": False}
     if path.is_file():
         cfg.update(json.loads(path.read_text(encoding="utf-8")))

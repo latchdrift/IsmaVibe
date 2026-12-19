@@ -149,6 +149,7 @@ class TidalClient:
             "key_scale": a.get("keyScale"),
             "tags": list(a.get("toneTags") or []),
             "popularity": pop,
+            "isrc": a.get("isrc"),
             "explicit": bool(a.get("explicit")),
             "duration": _iso_duration(a.get("duration")),
             "source": "tidal",

@@ -111,3 +111,50 @@ def test_autodj_modes():
     assert b.queue[1] == dj.last["id"]
     assert dj.last["artist"] != "Midnight Ferry"  # current song's artist
     assert len(set(b.queue)) == len(b.queue)      # no duplicates in the queue
+
+
+def test_audio_features(tmp_path):
+    from vibedeck.audio_features import (AudioFeatures, openkey_to_camelot,
+                                         keyof_to_camelot, _clean_title)
+    assert openkey_to_camelot("1m") == "8A"      # A minor
+    assert openkey_to_camelot("2m") == "9A"      # E minor
+    assert openkey_to_camelot("1d") == "8B"      # C major
+    assert keyof_to_camelot("Em") == "9A"
+    assert keyof_to_camelot("C♯m") == "12A"
+    assert keyof_to_camelot("B♭") == "6B"
+    assert _clean_title("Paranoid (Remastered 2009)") == "Paranoid"
+
+    class Resp:
+        def __init__(self, body): self.body = body
+        def raise_for_status(self): pass
+        def json(self): return self.body
+
+    calls = []
+
+    def fake_get(url, params=None, timeout=None):
+        calls.append(url)
+        if "deezer" in url:
+            return Resp({"bpm": 0} if "ZERO" in url else {"bpm": 103.4})
+        return Resp({"search": [
+            {"title": "Master of Puppets", "tempo": "220", "key_of": "Em", "open_key": "2m",
+             "artist": {"name": "Metallica"}}]})
+
+    af = AudioFeatures("k", tmp_path / "cache.json", budget=2)
+    af._s.get = fake_get
+    tracks = [{"isrc": "USX1", "artist": "Metallica", "title": "Master of Puppets (Remastered)"},
+              {"isrc": "ZERO", "artist": "Nobody", "title": "Unknown"}]
+    assert af.enrich(tracks) == 1
+    assert tracks[0]["bpm"] == 103.4 and tracks[0]["camelot"] == "9A"
+    assert "bpm" not in tracks[1]
+    n = len(calls)
+    again = [{"isrc": "USX1", "artist": "Metallica", "title": "Master of Puppets"}]
+    af2 = AudioFeatures("k", tmp_path / "cache.json")   # cache survives restarts
+    af2._s.get = fake_get
+    af2.enrich(again)
+    assert again[0]["camelot"] == "9A" and len(calls) == n
+
+    # scores now use tempo + key
+    cur = {"bpm": 104, "camelot": "9A"}
+    good = vibe.score(cur, {"bpm": 103, "camelot": "9A", "_rank_score": 70})
+    bad = vibe.score(cur, {"bpm": 150, "camelot": "3B", "_rank_score": 100})
+    assert good > bad

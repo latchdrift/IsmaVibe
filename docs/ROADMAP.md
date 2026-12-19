@@ -17,11 +17,15 @@ Polishing it step by step. ✅ = done.
 - ✅ Android app with the server inside, setup screen, background service
 - ✅ APK built by GitHub Actions and published on GitHub Releases (install/update with Obtainium)
 
+## v0.5.0 — real vibe
+- ✅ BPM from Deezer (by ISRC) and key from GetSongBPM, cached on the device, feeding the Camelot/BPM score and the energy filter
+- ✅ The deck remembers the last zone you picked
+- ✅ License changed to GPL-3.0
+
 ## Next ideas
 - [ ] "Sign in with TIDAL" button (official TIDAL login, so users don't need developer keys)
 - [ ] Submit to F-Droid once the app is mature
 - ✅ Tested on the real system (Sonos + TIDAL), Dec 18 2026
-- [ ] BPM and key from another source (TIDAL's catalog API does not return them), so the vibe score and energy filter can use tempo and key
 - [ ] "Party mode" for guests: they suggest from their phone, the host approves
 - [ ] Energy curve of the night (BPM chart of what has played)
 - ✅ Auto-DJ (v0.2.0): off / at end of queue (default) / always, switch in the UI

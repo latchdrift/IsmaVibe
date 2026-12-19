@@ -7,6 +7,7 @@ vibedeck/
   sonos_bridge.py   SoCo: discovery, state, controls, TIDAL queueing
   tidal_client.py   TIDAL catalog API (openapi.tidal.com/v2), client-credentials auth
   vibe.py           Camelot keys, BPM/key compatibility, energy direction, match score
+  audio_features.py BPM (Deezer, by ISRC) and key (GetSongBPM) lookups with an on-disk cache
   demo.py           fake Sonos + fake TIDAL for demo mode
   static/           single-page UI (index.html), manifest, icon
 tests/              offline unit tests (pytest)
@@ -15,7 +16,7 @@ tests/              offline unit tests (pytest)
 ## Data flow
 1. The UI polls `GET /api/state` every 2 s. The server reads the group coordinator with SoCo (`GetPositionInfo`, transport and media info, a short preview of the queue) and returns JSON. Between polls the UI interpolates the progress bar.
 2. When the track changes, the UI calls `GET /api/suggest`.
-   - **TIDAL path.** The TIDAL track ID is parsed from the Sonos track URI (`x-sonos-http:track%2f<ID>.flac?sid=174…`). Then `GET /tracks/{id}/relationships/similarTracks` returns similar track IDs, and `GET /tracks?filter[id]=…&include=artists,albums,albums.coverArt` returns titles, artists, cover art, `bpm`, `key`, `keyScale`, `toneTags` and `popularity`.
+   - **TIDAL path.** The TIDAL track ID is parsed from the Sonos track URI (`x-sonos-http:track%2f<ID>.flac?sid=174…`). Then `GET /tracks/{id}/relationships/similarTracks` returns similar track IDs, and `GET /tracks?filter[id]=…&include=artists,albums,albums.coverArt` returns titles, artists, cover art, ISRC and `popularity`. TIDAL's public API leaves `bpm` and `key` empty, so `audio_features.py` fills them in: BPM from Deezer (`/track/isrc:<ISRC>`) and key from GetSongBPM (`/search/`, artist + title, Open Key converted to Camelot). Results are cached in `vibedeck-features.json` next to the config; lookups wait at most ~4 s and finish in the background otherwise.
    - **Last.fm path.** Used when the song isn't from TIDAL: `track.getSimilar`, then each result is looked up on TIDAL so it can be queued.
    - Songs already played this session, songs already in the queue and the current song are filtered out. `vibe.annotate` scores and sorts the rest.
 3. Tapping a card calls `POST /api/enqueue` with `{id, mode: next|now|end}`.

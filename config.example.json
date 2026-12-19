@@ -5,6 +5,7 @@
   "tidal_client_secret": "",
   "country": "CO",
   "lastfm_api_key": "",
+  "getsongbpm_api_key": "",
   "suggestions": 8,
   "autodj": "end",
   "autodj_lead_seconds": 25,

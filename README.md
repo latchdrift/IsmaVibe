@@ -33,7 +33,7 @@ I play music at home through Sonos and TIDAL. At parties I wanted a big screen w
 
 - **Now playing, big.** Album art, title, artist, progress, play/pause/skip and volume, read live from your Sonos system.
 - **"What's next" cards.** TIDAL's similar tracks for the current song, each with its cover art.
-- **Vibe match.** Every suggestion gets a score from 0 to 100. Today it comes from TIDAL's own similarity ranking and each track's popularity. The scoring engine already handles **BPM** (half and double time count) and **harmonic key** on the Camelot wheel that DJs use, but TIDAL's public catalog API doesn't return those values, so they kick in once a BPM/key source is added (see the roadmap).
+- **Vibe match.** Every suggestion gets a score from 0 to 100 that weighs **BPM** (half and double time count), **harmonic key** on the Camelot wheel that DJs use, popularity and TIDAL's own similarity ranking. BPM comes from Deezer (matched by ISRC, no setup) and key from [GetSongBPM](https://getsongbpm.com) (free API key). Without a GetSongBPM key it still works, just with BPM only.
 - **Energy filter.** *Keep* (same energy), *Raise ⇧*, *Lower ⇩* or *All*, so you can steer the party.
 - **One tap to queue.** *Play next*, *Play now* or *Add to end* of the Sonos queue.
 - **Up next.** Shows the next songs in the Sonos queue.
@@ -46,7 +46,8 @@ I play music at home through Sonos and TIDAL. At parties I wanted a big screen w
 ```
  Tablet / phone browser  ──HTTP──►  VibeDeck (Python)  ──UPnP/SoCo──►  Sonos speakers (your LAN)
                                          │
-                                         └──HTTPS──►  TIDAL catalog API (similar tracks, popularity, cover art)
+                                         ├──HTTPS──►  TIDAL catalog API (similar tracks, popularity, cover art)
+                                         └──HTTPS──►  Deezer + GetSongBPM (BPM and key, cached)
                                                       Last.fm (optional fallback)
 ```
 
@@ -102,7 +103,7 @@ Each key can also be set with an environment variable, e.g. `VIBEDECK_SPEAKER_IP
 - Reading what's playing, the controls and the queue use SoCo, a mature open-source Sonos library. That part is solid.
 - **Queueing a TIDAL track is not a public Sonos API.** VibeDeck copies the URI format of a TIDAL track that is already in your queue and swaps in the new track ID. This keeps your own account values. If Sonos changes that format, the deck keeps working and only the queue buttons fail.
 - If you're casting from the TIDAL app, Sonos isn't using its own queue. *Play next* will warn you, and *Play now* switches playback to the Sonos queue.
-- TIDAL's public catalog API doesn't return BPM or key, so for now the vibe score is TIDAL's similarity ranking plus popularity, and the energy filter (*Raise/Lower*) has nothing to work with. Adding a BPM/key source is next on the roadmap.
+- TIDAL's public catalog API doesn't return BPM or key, so VibeDeck looks them up on Deezer and GetSongBPM and caches them. A few tracks aren't in those databases; they fall back to TIDAL similarity and popularity.
 - Not affiliated with Sonos or TIDAL. Sonos® and TIDAL® are trademarks of their owners.
 
 ## Roadmap
@@ -131,7 +132,7 @@ VibeDeck is free software: anyone can use it, study it, share it and improve it.
 **Qué hace**
 - Muestra lo que suena en Sonos: carátula, título, artista, progreso, controles y volumen.
 - Sugiere canciones parecidas usando la API oficial de TIDAL, cada una con su carátula.
-- Les da un puntaje de **vibra** de 0 a 100. Hoy sale del ranking de similitud de TIDAL y de la popularidad de cada canción. El motor ya sabe usar **BPM** y **tonalidad** (rueda Camelot), pero la API pública de TIDAL no entrega esos datos; entran cuando se agregue una fuente de BPM y tonalidad.
+- Les da un puntaje de **vibra** de 0 a 100 que combina **BPM** (cuenta mitad y doble tiempo), **tonalidad** en la rueda Camelot que usan los DJs, popularidad y el ranking de similitud de TIDAL. El BPM llega de Deezer (sin configurar nada) y la tonalidad de [GetSongBPM](https://getsongbpm.com) (llave gratuita). Sin la llave de GetSongBPM funciona igual, solo con BPM.
 - Tiene un filtro de energía: **Mantener**, **Subir ⇧**, **Bajar ⇩** o **Todo**.
 - Tiene tres botones: **Poner después de esta**, **Sonar ya** y **Al final de la cola**.
 - **Auto-DJ** con un switch arriba. *Apagado* solo sugiere. *Al final de la cola* (por defecto) respeta tu cola y, cuando se va a acabar, agrega la mejor sugerencia para que la música no pare. *Siempre* pone la mejor sugerencia después de cada canción. Nunca repite el artista que está sonando ni canciones que ya están en la cola.

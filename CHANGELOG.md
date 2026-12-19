@@ -1,7 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 — 2026-12-19
+- **Real vibe: BPM and key.** VibeDeck now looks up each track's BPM on Deezer (matched by ISRC, no setup) and its key on GetSongBPM (free API key, new field in the setup screen). The vibe score finally uses tempo and the Camelot wheel, and the *Raise/Lower* energy filter works. Lookups are cached on the device, so each song is checked once.
+- **Remembers your zone.** The zone you pick in the deck is kept for the next start.
 - **License changed to GPL-3.0-or-later.** VibeDeck stays free and open, and copies or modified versions must stay open too. v0.4.0 and earlier were released under MIT.
+- README: a note before we start, why Sonos + TIDAL, and credits.
 
 ## 0.4.0 — 2026-12-18
 - **Android app.** VibeDeck now runs as an Android app: the same Python server runs inside the app (via Chaquopy) and the deck opens full screen. A background service with a notification keeps Auto-DJ going with the screen off.
