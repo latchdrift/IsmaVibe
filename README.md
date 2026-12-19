@@ -95,7 +95,11 @@ See [docs/ROADMAP.md](docs/ROADMAP.md). Ideas, issues and pull requests are welc
 
 ## License
 
-MIT © 2026 latchdrift
+**GPL-3.0-or-later** © 2026 latchdrift — see [LICENSE](LICENSE).
+
+VibeDeck is free software: anyone can use it, study it, share it and improve it. If you distribute VibeDeck or a modified version, it must stay open source under the same license and keep the original credits — it can't be turned into a closed-source product. Versions up to v0.4.0 were published under the MIT license.
+
+**Licencia (español):** VibeDeck es software libre bajo GPL-3.0. Cualquiera puede usarlo, estudiarlo, compartirlo y mejorarlo, pero si lo distribuye, o una versión modificada, debe seguir siendo código abierto con la misma licencia y conservar los créditos originales. Nadie puede convertirlo en un producto de código cerrado.
 
 ---
 
