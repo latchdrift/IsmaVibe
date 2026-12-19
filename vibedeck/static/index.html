@@ -119,6 +119,7 @@ select{background:var(--panel);color:var(--txt);border:1px solid var(--line);bor
 .chip.up{background:rgba(40,209,124,.18);color:var(--up)}
 .chip.down{background:rgba(74,168,255,.18);color:var(--down)}
 .chip.same{background:rgba(255,176,32,.16);color:var(--same)}
+.chip.nd{background:transparent;border:1px dashed rgba(255,255,255,.22);color:var(--mut);font-weight:600}
 #curchips{margin-top:4px}
 .mid{display:flex;flex-direction:column;align-items:center;gap:6px}
 .ctrls{display:flex;align-items:center;gap:26px}
@@ -273,6 +274,8 @@ function chips(t, withEnergy){
   const out = [];
   if (t.bpm) out.push(`<span class="chip">${Math.round(t.bpm)} BPM</span>`);
   if (t.camelot) out.push(`<span class="chip k">${esc(t.camelot)}</span>`);
+  if (t.title && !t.bpm && !t.camelot)
+    out.push(`<span class="chip nd" title="Sin BPM ni tonalidad en Deezer / GetSongBPM para esta canción">unmatched</span>`);
   if (withEnergy && t.energy) out.push(`<span class="chip ${t.energy}">${arrow(t.energy)}</span>`);
   return out.join("");
 }
