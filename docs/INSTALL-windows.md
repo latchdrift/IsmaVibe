@@ -1,19 +1,37 @@
 # VibeDeck en Windows · Windows setup
 
-En este modo el PC hace de servidor y la tablet o el celular abren la consola por WiFi.
+En Windows no hay instalador: el PC hace de servidor y la consola se abre desde cualquier navegador de la casa (el mismo PC, la tablet o el celular).
 
-1. Instala **Python 3.10 o superior** desde python.org y marca *Add python.exe to PATH*.
-2. Descomprime o clona el proyecto, por ejemplo en `I:\Driving wheel classics\GitHub\Sonos-VibeDeck`.
-3. Para probar sin parlantes, doble clic en `scripts\demo-windows.bat`.
-4. Copia `config.example.json` a `config.json` y llena las credenciales de TIDAL. `country` va en `CO`.
-5. En la app de Sonos, pon cualquier canción de TIDAL.
-6. Doble clic en `scripts\start-windows.bat`. La consola muestra la línea **From the tablet: http://192.168.x.x:5000**: abre esa dirección en la tablet.
-7. La primera vez, Windows pregunta por el firewall. Permite el acceso en **redes privadas**.
+## Una sola vez
+1. Instala **Python 3.10 o superior** desde [python.org](https://www.python.org/downloads/). Al instalarlo, marca **Add python.exe to PATH**.
+2. Descarga el proyecto: en GitHub, botón verde **Code → Download ZIP**, y descomprímelo en una carpeta, por ejemplo `C:\VibeDeck`.
 
-**Notas**
-- El PC tiene que quedar encendido durante la fiesta.
-- Si la tablet no abre la página, revisa que la red WiFi de Windows esté marcada como *Privada* y que los dos equipos estén en la misma red.
+## Cada vez que lo uses
+3. Doble clic en `scripts\start-windows.bat`. El archivo:
+   - crea `config.json` si no existe;
+   - instala o actualiza las librerías que necesita (la primera vez tarda un poco);
+   - arranca el servidor.
+4. La ventana muestra la línea **From the tablet: http://192.168.x.x:5000**. Abre esa dirección en la tablet o el celular, o `http://localhost:5000` en el mismo PC.
+5. La primera vez:
+   - Windows pregunta por el firewall: permite el acceso en **redes privadas**.
+   - VibeDeck abre sola la pantalla de configuración (⚙️). Ahí pones las llaves de TIDAL, la llave de GetSongBPM (opcional, para la tonalidad) y la zona de Sonos. No hace falta editar archivos.
+
+Para probar sin Sonos ni llaves: doble clic en `scripts\demo-windows.bat`.
+
+## Notas
+- El PC tiene que quedar encendido y con la ventana abierta mientras lo usas. Para cerrarlo: Ctrl+C en la ventana y luego **S**.
+- El PC y la tablet deben estar en la misma red WiFi, y esa red debe estar marcada como **Privada** en Windows.
+- Para actualizar a una versión nueva, descarga el ZIP otra vez y reemplaza la carpeta, pero conserva tu `config.json` (tiene tus llaves y nunca se sube a GitHub).
 
 ---
 
-*English:* install Python 3.10+, copy `config.example.json` to `config.json` and fill in TIDAL credentials, play a TIDAL song on Sonos once, run `scripts\start-windows.bat` and open the printed "From the tablet" address. Allow Python through the firewall on private networks.
+## English
+Windows has no installer: the PC runs the server and you open the deck from any browser on your home network.
+
+1. Install **Python 3.10+** from [python.org](https://www.python.org/downloads/) and tick **Add python.exe to PATH**.
+2. Download the project (**Code → Download ZIP** on GitHub) and unzip it, e.g. to `C:\VibeDeck`.
+3. Double-click `scripts\start-windows.bat`. It creates `config.json` if needed, installs the Python packages and starts the server.
+4. Open the printed **From the tablet** address on your tablet or phone, or `http://localhost:5000` on the PC.
+5. First run: allow Python through the firewall on **private networks**. The setup screen (⚙️) opens on its own; enter your TIDAL keys, the optional GetSongBPM key and your Sonos room there.
+
+To try it without Sonos or keys, run `scripts\demo-windows.bat`. Keep the PC on and the window open while you use it (Ctrl+C, then **Y**, to stop). When updating, keep your `config.json`.
