@@ -24,8 +24,8 @@ android {
         applicationId = "io.github.latchdrift.vibedeck"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.5.0"
+        versionCode = 6
+        versionName = "0.5.1"
         ndk {
             // Python 3.12+ on Android is 64-bit only; arm64 covers real tablets/phones
             abiFilters += listOf("arm64-v8a")
