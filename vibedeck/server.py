@@ -63,6 +63,12 @@ class Engine:
         self.history: list[str] = []  # TIDAL ids played this session
         self._pool = ThreadPoolExecutor(max_workers=6)
         self.autodj = None
+        # manual matching: listen to previews when the databases have no BPM/key
+        self.match_on = False
+        self.match_rev = 0          # bumps when new estimates are ready
+        self._match_busy = 0
+        self._match_pool = ThreadPoolExecutor(max_workers=2)
+        self._last_built = {}
 
     def apply_config(self, cfg: dict, force_demo: bool = False):
         """(Re)build the Sonos bridge and TIDAL client from a config dict.
@@ -107,6 +113,65 @@ class Engine:
         except Exception as e:  # noqa: BLE001
             log.warning("BPM/key lookup failed: %s", e)
 
+    # ---------------------------------------------------- manual matching
+    def match_status(self) -> dict:
+        f = getattr(self, "features", None)
+        return {"on": self.match_on, "busy": self._match_busy > 0, "rev": self.match_rev,
+                "available": bool(f and f.can_estimate)}
+
+    def set_match(self, on: bool) -> dict:
+        f = getattr(self, "features", None)
+        self.match_on = bool(on) and bool(f and f.can_estimate)
+        if self.match_on and self._last_built:
+            self._schedule_estimates(dict(self._last_built))
+        return self.match_status()
+
+    @staticmethod
+    def _unmatched(t: dict) -> bool:
+        return not t.get("bpm") and not t.get("camelot")
+
+    def _schedule_estimates(self, built: dict):
+        """Listen to previews of the current song first, then unmatched picks."""
+        f = getattr(self, "features", None)
+        if not f:
+            return
+        cur = built.get("current") or {}
+        todo = [cur] if (self._unmatched(cur) and not f.has_estimate(cur)) else []
+        todo += [i for i in built.get("items") or [] if self._unmatched(i) and not f.has_estimate(i)]
+        if not todo:
+            return
+        key = built.get("_key")
+
+        def run(tracks):
+            try:
+                for t in tracks:
+                    f.estimate(t)
+            finally:
+                with self._lock:
+                    self._match_busy -= 1
+                    self._cache.pop(key, None)   # rebuild with the estimates
+                self.match_rev += 1
+
+        with self._lock:
+            self._match_busy += 1
+        self._match_pool.submit(run, todo)
+
+    def _after_build(self, key, res):
+        """Manual matching turns itself off when the databases know the new
+        song, and keeps listening when they don't."""
+        cur = res.get("current") or {}
+        res["_key"] = key
+        if not self.match_on or res.get("source") not in ("tidal", "lastfm"):
+            self._last_built = res
+            return
+        new_track = self._last_built.get("_key") != key
+        self._last_built = res
+        if new_track and not self._unmatched(cur) and not cur.get("est"):
+            self.match_on = False
+            self.match_rev += 1
+            return
+        self._schedule_estimates(res)
+
     def _key(self, st):
         return st.get("tidal_id") or f"{st.get('artist','')}|{st.get('title','')}"
 
@@ -118,6 +183,7 @@ class Engine:
         res = self._build(st)
         if res.get("source") == "error":
             return res  # don't cache failures, the next request retries
+        self._after_build(key, res)
         with self._lock:
             self._cache[key] = res
             if len(self._cache) > 100:
@@ -253,7 +319,8 @@ def make_handler(engine: Engine):
                     engine.note_played(st.get("tidal_id"))
                     st = dict(st, art=proxy_art(st.get("art", "")),
                               next=[dict(n, art=proxy_art(n.get("art", ""))) for n in st.get("next", [])],
-                              autodj=engine.autodj.status() if engine.autodj else None)
+                              autodj=engine.autodj.status() if engine.autodj else None,
+                              match=engine.match_status())
                     return self._json(st)
                 if u.path == "/api/suggest":
                     st = engine.bridge.state()
@@ -304,6 +371,8 @@ def make_handler(engine: Engine):
                 if u.path == "/api/autodj":
                     engine.autodj.set_mode(str(b.get("mode", "")))
                     return self._json(engine.autodj.status())
+                if u.path == "/api/match":
+                    return self._json(engine.set_match(bool(b.get("on"))))
                 if u.path == "/api/room":
                     engine.bridge.set_room(b.get("name", ""))
                     remember_room(engine, b.get("name", ""))

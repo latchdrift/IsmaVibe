@@ -158,3 +158,61 @@ def test_audio_features(tmp_path):
     good = vibe.score(cur, {"bpm": 103, "camelot": "9A", "_rank_score": 70})
     bad = vibe.score(cur, {"bpm": 150, "camelot": "3B", "_rank_score": 100})
     assert good > bad
+
+
+def test_preview_analysis():
+    import pytest
+    np = pytest.importorskip("numpy")
+    from vibedeck.audio_analysis import analyze_samples, SR
+    rng = np.random.default_rng(0)
+    t = np.arange(30 * SR) / SR
+    y = np.zeros_like(t)
+    beat = 60 / 120
+    for k in range(int(30 / beat)):
+        s, n = int(k * beat * SR), int(0.08 * SR)
+        env = np.exp(-np.arange(n) / (0.015 * SR))
+        y[s:s + n] += (np.sin(2 * np.pi * 60 * np.arange(n) / SR) + 0.5 * rng.standard_normal(n)) * env
+    for f in (220, 261.63, 329.63, 392):       # A minor
+        y += 0.12 * np.sin(2 * np.pi * f * t)
+    r = analyze_samples(y)
+    assert abs(r["bpm"] - 120) < 2 and (r["note"], r["scale"]) == ("A", "MINOR")
+
+
+def test_manual_matching_turns_itself_off():
+    import time
+    from vibedeck.server import Engine, LastFm
+
+    class Tidal:
+        enabled = True
+        def get_track(self, t): return {"isrc": "I" + t}
+        def similar(self, t, limit): return []
+
+    class Bridge:
+        def queue_ids(self): return []
+
+    class Feats:
+        can_estimate = True
+        def __init__(self): self.est = set()
+        def enrich(self, tracks):
+            for t in tracks:
+                if t.get("isrc") == "I2":
+                    t["bpm"] = 120
+                elif t.get("isrc") in self.est:
+                    t["bpm"], t["est"] = 99, True
+        def has_estimate(self, t): return t.get("isrc") in self.est
+        def estimate(self, t): self.est.add(t["isrc"])
+
+    e = Engine(Bridge(), Tidal(), LastFm(""), 8)
+    e.features = Feats()
+    st = lambda i: {"tidal_id": i, "title": "T" + i, "artist": "A", "next": []}
+    e.suggestions(st("1"))
+    assert e.set_match(True)["on"]
+    for _ in range(50):
+        if not e.match_status()["busy"]:
+            break
+        time.sleep(0.02)
+    assert e.suggestions(st("1"))["current"]["est"] is True
+    e.suggestions(st("3"))                 # still unmatched -> stays on
+    assert e.match_status()["on"]
+    e.suggestions(st("2"))                 # databases know it -> off
+    assert not e.match_status()["on"]

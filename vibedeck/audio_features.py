@@ -22,6 +22,7 @@ from pathlib import Path
 
 import requests
 
+from .audio_analysis import Analyzer
 from .vibe import camelot
 
 log = logging.getLogger("vibedeck.features")
@@ -91,6 +92,7 @@ class AudioFeatures:
         self._pending: set[str] = set()
         self._pool = ThreadPoolExecutor(max_workers=4)
         self._s = requests.Session()
+        self.analyzer = Analyzer(self._s)
         self._load()
 
     # ------------------------------------------------------------ cache
@@ -191,6 +193,52 @@ class AudioFeatures:
             with self._lock:
                 self._pending.discard(key)
 
+    # ------------------------------------------------- manual matching
+    @property
+    def can_estimate(self) -> bool:
+        return self.analyzer.available
+
+    def deezer_preview(self, t: dict) -> str | None:
+        if t.get("isrc"):
+            r = self._s.get(DEEZER_ISRC.format(t["isrc"]), timeout=self.timeout)
+            r.raise_for_status()
+            body = r.json()
+            if not body.get("error") and body.get("preview"):
+                return body["preview"]
+        q = f'artist:"{_first_artist(t.get("artist", ""))}" track:"{_clean_title(t.get("title", ""))}"'
+        r = self._s.get("https://api.deezer.com/search", params={"q": q, "limit": 1}, timeout=self.timeout)
+        r.raise_for_status()
+        data = r.json().get("data") or []
+        return data[0].get("preview") if data else None
+
+    def has_estimate(self, t: dict) -> bool:
+        key = self._key(t)
+        return bool(key and ("est:" + key) in self._cache)
+
+    def estimate(self, t: dict) -> dict | None:
+        """Listen to the 30 s preview and cache an estimated BPM + key."""
+        key = self._key(t)
+        if not key or not self.can_estimate:
+            return None
+        hit = self._cache.get("est:" + key)
+        if hit is not None:
+            return hit
+        res = {"bpm": None, "camelot": None, "t": time.time()}
+        try:
+            url = self.deezer_preview(t)
+            if url:
+                a = self.analyzer.analyze_url(url)
+                if a:
+                    res["bpm"] = _bpm(a.get("bpm"))
+                    res["camelot"] = camelot(a.get("note"), a.get("scale"))
+        except Exception as e:  # noqa: BLE001
+            log.info("could not analyze %s - %s: %s", t.get("artist"), t.get("title"), e)
+        with self._lock:
+            self._cache["est:" + key] = res
+            self._dirty = True
+        self._save()
+        return res
+
     # -------------------------------------------------------------- api
     def enrich(self, tracks: list[dict]) -> int:
         """Fill in 'bpm' and 'camelot' on tracks that lack them, in place.
@@ -222,4 +270,8 @@ class AudioFeatures:
                 t["camelot"] = hit["camelot"]
             if t.get("bpm") or t.get("camelot"):
                 filled += 1
+                continue
+            est = self._cache.get("est:" + key) or {}
+            if est.get("bpm") or est.get("camelot"):  # estimated by listening
+                t["bpm"], t["camelot"], t["est"] = est.get("bpm"), est.get("camelot"), True
         return filled

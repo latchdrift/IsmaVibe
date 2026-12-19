@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0 — 2026-12-19
+- **Manual matching.** When a song is *unmatched*, a **manual matching** button appears next to it. Turn it on and VibeDeck listens to the song's 30-second Deezer preview and estimates its BPM and key (shown with a ~, like *~128 BPM*). It also estimates the unmatched suggestions. It switches itself off when the next song already has data in Deezer / GetSongBPM, and keeps listening while songs stay unmatched.
+- On Android the analysis is native Kotlin (Android's own decoder), so the app barely grows. On a PC it uses numpy + miniaudio, installed by `start-windows.bat`.
+- Estimates are cached, so each song is listened to only once.
+
 ## 0.5.1 — 2026-12-19
 - **"unmatched" tag.** When neither Deezer nor GetSongBPM knows a song's BPM or key, a small dashed *unmatched* chip shows under the title (and in the record's action sheet), with a tooltip explaining why. No more guessing whether it's a bug.
 - Docs: updated Windows setup guide.

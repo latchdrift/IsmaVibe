@@ -120,7 +120,14 @@ select{background:var(--panel);color:var(--txt);border:1px solid var(--line);bor
 .chip.down{background:rgba(74,168,255,.18);color:var(--down)}
 .chip.same{background:rgba(255,176,32,.16);color:var(--same)}
 .chip.nd{background:transparent;border:1px dashed rgba(255,255,255,.22);color:var(--mut);font-weight:600}
-#curchips{margin-top:4px}
+#curchips{margin-top:4px;align-items:center}
+.chip.est{border:1px dashed rgba(207,196,255,.45)}
+.mm{font:inherit;font-size:11px;font-weight:700;padding:2px 9px;border-radius:999px;cursor:pointer;
+  border:1px solid rgba(124,92,255,.55);background:transparent;color:#cfc4ff;white-space:nowrap}
+.mm.on{background:linear-gradient(90deg,var(--acc2,#7c5cff),var(--acc,#ff2d8a));border-color:transparent;color:#fff}
+.mm.busy::after{content:" …";animation:mmb 1s steps(3) infinite}
+@keyframes mmb{0%{opacity:.3}100%{opacity:1}}
+.mmnote{font-size:10.5px;color:var(--mut);white-space:nowrap}
 .mid{display:flex;flex-direction:column;align-items:center;gap:6px}
 .ctrls{display:flex;align-items:center;gap:26px}
 .ctrls svg{width:26px;height:26px}
@@ -272,8 +279,9 @@ async function api(path, body){
 
 function chips(t, withEnergy){
   const out = [];
-  if (t.bpm) out.push(`<span class="chip">${Math.round(t.bpm)} BPM</span>`);
-  if (t.camelot) out.push(`<span class="chip k">${esc(t.camelot)}</span>`);
+  const est = t.est ? " est" : "", tip = t.est ? ` title="Estimado escuchando la muestra de 30 s de Deezer (manual matching)"` : "";
+  if (t.bpm) out.push(`<span class="chip${est}"${tip}>${t.est ? "~" : ""}${Math.round(t.bpm)} BPM</span>`);
+  if (t.camelot) out.push(`<span class="chip k${est}"${tip}>${t.est ? "~" : ""}${esc(t.camelot)}</span>`);
   if (t.title && !t.bpm && !t.camelot)
     out.push(`<span class="chip nd" title="Sin BPM ni tonalidad en Deezer / GetSongBPM para esta canción">unmatched</span>`);
   if (withEnergy && t.energy) out.push(`<span class="chip ${t.energy}">${arrow(t.energy)}</span>`);
@@ -365,8 +373,30 @@ function satHTML(t, idx){
   </button>`;
 }
 
+let matchRev = null;
+function renderCur(){
+  const c = sugg.current || {}, m = (S && S.match) || {};
+  let h = chips(c, false);
+  const unmatched = c.title && !c.bpm && !c.camelot;
+  if (m.available && (unmatched || c.est || m.on)){
+    const cls = "mm" + (m.on ? " on" : "") + (m.on && m.busy ? " busy" : "");
+    const tip = m.on ? "Escuchando las muestras de Deezer para estimar BPM y tonalidad. Se apaga solo cuando la siguiente canción ya tenga datos."
+                     : "Estimar BPM y tonalidad escuchando la muestra de 30 s de Deezer";
+    h += `<button class="${cls}" id="mmbtn" title="${tip}">manual matching</button>`;
+    if (unmatched || c.est) h += `<span class="mmnote">(unmatched - manual matching)</span>`;
+  }
+  $("#curchips").innerHTML = h;
+  const b = $("#mmbtn");
+  if (b) b.onclick = async () => {
+    try { const r = await api("/api/match", {on: !m.on}); if (S) S.match = r; renderCur(); } catch(e){ toast(e.message); }
+  };
+}
+async function softReload(){
+  try { const r = await api("/api/suggest"); if (r && r.source !== "error"){ r._key = lastKey; sugg = r; renderSugg(); } } catch(e){}
+}
+
 function renderSugg(){
-  $("#curchips").innerHTML = chips(sugg.current || {}, false);
+  renderCur();
   let items = (sugg.items || []).slice();
   if (filter === "keep") items = items.filter(i => i.energy === "same" || !i.energy).concat(items.filter(i => i.energy && i.energy !== "same"));
   if (filter === "up") items = items.filter(i => i.energy === "up");
@@ -407,6 +437,10 @@ async function poll(){
     posBase = S.position; posAt = performance.now();
     $("#dot").className = "dot on"; $("#banner").classList.remove("on");
     renderState(); renderAdj(S.autodj);
+    if (S.match){
+      if (matchRev !== null && S.match.rev !== matchRev) softReload(); else renderCur();
+      matchRev = S.match.rev;
+    }
     const key = S.tidal_id || (S.artist + "|" + S.title);
     if (key !== lastKey && S.title){ lastKey = key; loadSugg(false); }
   }catch(e){

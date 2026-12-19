@@ -33,7 +33,7 @@ I play music at home through Sonos and TIDAL. At parties I wanted a big screen w
 
 - **Now playing, big.** Album art, title, artist, progress, play/pause/skip and volume, read live from your Sonos system.
 - **"What's next" cards.** TIDAL's similar tracks for the current song, each with its cover art.
-- **Vibe match.** Every suggestion gets a score from 0 to 100 that weighs **BPM** (half and double time count), **harmonic key** on the Camelot wheel that DJs use, popularity and TIDAL's own similarity ranking. BPM comes from Deezer (matched by ISRC, no setup) and key from [GetSongBPM](https://getsongbpm.com) (free API key). Without a GetSongBPM key it still works, just with BPM only.
+- **Vibe match.** Every suggestion gets a score from 0 to 100 that weighs **BPM** (half and double time count), **harmonic key** on the Camelot wheel that DJs use, popularity and TIDAL's own similarity ranking. BPM comes from Deezer (matched by ISRC, no setup) and key from [GetSongBPM](https://getsongbpm.com) (free API key). Without a GetSongBPM key it still works, just with BPM only. When neither database knows a song, it's tagged *unmatched*, and **manual matching** can estimate BPM and key by listening to its 30-second preview.
 - **Energy filter.** *Keep* (same energy), *Raise ⇧*, *Lower ⇩* or *All*, so you can steer the party.
 - **One tap to queue.** *Play next*, *Play now* or *Add to end* of the Sonos queue.
 - **Up next.** Shows the next songs in the Sonos queue.
@@ -132,7 +132,7 @@ VibeDeck is free software: anyone can use it, study it, share it and improve it.
 **Qué hace**
 - Muestra lo que suena en Sonos: carátula, título, artista, progreso, controles y volumen.
 - Sugiere canciones parecidas usando la API oficial de TIDAL, cada una con su carátula.
-- Les da un puntaje de **vibra** de 0 a 100 que combina **BPM** (cuenta mitad y doble tiempo), **tonalidad** en la rueda Camelot que usan los DJs, popularidad y el ranking de similitud de TIDAL. El BPM llega de Deezer (sin configurar nada) y la tonalidad de [GetSongBPM](https://getsongbpm.com) (llave gratuita). Sin la llave de GetSongBPM funciona igual, solo con BPM.
+- Les da un puntaje de **vibra** de 0 a 100 que combina **BPM** (cuenta mitad y doble tiempo), **tonalidad** en la rueda Camelot que usan los DJs, popularidad y el ranking de similitud de TIDAL. El BPM llega de Deezer (sin configurar nada) y la tonalidad de [GetSongBPM](https://getsongbpm.com) (llave gratuita). Sin la llave de GetSongBPM funciona igual, solo con BPM. Si ninguna base conoce la canción, aparece como *unmatched* y el botón **manual matching** puede estimar el BPM y la tonalidad escuchando su muestra de 30 segundos.
 - Tiene un filtro de energía: **Mantener**, **Subir ⇧**, **Bajar ⇩** o **Todo**.
 - Tiene tres botones: **Poner después de esta**, **Sonar ya** y **Al final de la cola**.
 - **Auto-DJ** con un switch arriba. *Apagado* solo sugiere. *Al final de la cola* (por defecto) respeta tu cola y, cuando se va a acabar, agrega la mejor sugerencia para que la música no pare. *Siempre* pone la mejor sugerencia después de cada canción. Nunca repite el artista que está sonando ni canciones que ya están en la cola.
