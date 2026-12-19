@@ -30,10 +30,10 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      # Chaquopy needs a Python on the build machine matching the app's Python (3.12)
+      # Chaquopy needs a Python on the build machine matching the app's Python (3.11)
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.11"
 
       - uses: gradle/actions/setup-gradle@v4
         with:
