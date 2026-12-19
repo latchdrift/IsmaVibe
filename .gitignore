@@ -3,3 +3,16 @@ __pycache__/
 *.pyc
 .pytest_cache/
 *.log
+# Android build + signing key (never commit the key!)
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.p12
+*.jks
+*.keystore
+scripts/vibedeck-signing.*
+
+# BPM/key lookup cache
+vibedeck-features.json
+vibedeck-features.tmp
