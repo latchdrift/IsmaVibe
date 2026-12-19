@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- **License changed to GPL-3.0-or-later.** VibeDeck stays free and open, and copies or modified versions must stay open too. v0.4.0 and earlier were released under MIT.
+
 ## 0.4.0 — 2026-12-18
 - **Android app.** VibeDeck now runs as an Android app: the same Python server runs inside the app (via Chaquopy) and the deck opens full screen. A background service with a notification keeps Auto-DJ going with the screen off.
 - **Setup screen** (`/setup`, gear button): Sonos speaker IP and room, TIDAL Client ID/Secret, country, Last.fm key and demo mode, saved on the device. First launch opens it automatically. Secrets are never sent back to the browser.
