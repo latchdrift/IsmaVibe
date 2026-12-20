@@ -220,13 +220,13 @@ object AudioAnalyzer {
         }
         // One octave (78-156 BPM), each tempo scored with its half and double,
         // so a 92 BPM song isn't read as 184 (same as audio_analysis.py).
-        var bpm = 78.0; var best = -1e18
-        var t = 78.0
-        while (t < 156.0) {
-            val l1 = 60.0 * fps / t
+        var bpm = 78.0; var tempoScore = -1e18
+        var cand = 78.0
+        while (cand < 156.0) {
+            val l1 = 60.0 * fps / cand
             val sc = at(l1) + 0.5 * at(l1 * 2) + 0.5 * at(l1 / 2) + 0.25 * at(l1 * 4)
-            if (sc > best) { best = sc; bpm = t }
-            t += 0.1
+            if (sc > tempoScore) { tempoScore = sc; bpm = cand }
+            cand += 0.1
         }
 
         // key: chroma + Krumhansl-Kessler profiles
