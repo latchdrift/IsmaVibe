@@ -19,3 +19,6 @@ vibedeck-features.tmp
 
 # lyrics cache
 vibedeck-lyrics.json
+
+# genre cache
+vibedeck-genres.json
