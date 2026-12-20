@@ -348,3 +348,50 @@ def test_lyrics_lookup_and_cache(tmp_path):
     s3 = S(lambda url, p: R(200, {"plainLyrics": "a\nb", "syncedLyrics": None}) if url.endswith("/get") else R(200, []))
     out = Lyrics(None, session=s3).get("Song", "Band", "", 100)
     assert out["status"] == "plain" and out["plain"] == "a\nb"
+
+
+def test_genres_deezer_plus_musicbrainz(tmp_path, monkeypatch):
+    from vibedeck import genres as G
+
+    class R:
+        def __init__(self, code, body=None): self.status_code, self._b = code, body
+        def json(self): return self._b
+        def raise_for_status(self):
+            if self.status_code >= 400: raise RuntimeError(self.status_code)
+
+    class S:
+        def __init__(self, routes): self.routes, self.calls, self.headers = routes, [], {}
+        def get(self, url, params=None, timeout=None):
+            self.calls.append(url)
+            for frag, resp in self.routes:
+                if frag in url:
+                    return resp
+            return R(404)
+
+    monkeypatch.setattr(G.time, "sleep", lambda s: None)   # don't really wait between MusicBrainz calls
+    # recording has no genres -> artist genres; the main genre isn't repeated as a sub-genre
+    s = S([("/track/isrc:", R(200, {"album": {"id": 7}})),
+           ("/album/7", R(200, {"genres": {"data": [{"name": "Rock"}]}})),
+           ("/isrc/", R(200, {"recordings": [{"genres": [], "artist-credit": [{"artist": {"id": "A1"}}]}]})),
+           ("/artist/A1", R(200, {"genres": [{"name": "rock", "count": 9}, {"name": "hard rock", "count": 7},
+                                            {"name": "glam metal", "count": 4}, {"name": "blues rock", "count": 1}]}))])
+    g = G.Genres(tmp_path / "g.json", session=s)
+    assert "VibeDeck/" in s.headers["User-Agent"]
+    out = g.get("USGF18700001", "Sweet Child O' Mine", "Guns N' Roses")
+    assert out["main"] == "Rock" and out["subs"] == ["Hard rock", "Glam metal"] and out["from"] == "artist"
+    n = len(s.calls)
+    assert g.get("USGF18700001", "x", "y")["subs"] == ["Hard rock", "Glam metal"] and len(s.calls) == n
+
+    # recording genres win over the artist's
+    s2 = S([("/track/isrc:", R(200, {"album": {"id": 8}})),
+            ("/album/8", R(200, {"genres": {"data": [{"name": "Latin Music"}]}})),
+            ("/isrc/", R(200, {"recordings": [{"genres": [{"name": "salsa", "count": 3}, {"name": "salsa dura", "count": 2}],
+                                               "artist-credit": [{"artist": {"id": "B"}}]}]}))])
+    out = G.Genres(None, session=s2).get("CO123", "Song", "Band")
+    assert out == {"main": "Latin Music", "subs": ["Salsa", "Salsa dura"], "from": "recording", "at": out["at"]}
+
+    # MusicBrainz busy: keep the Deezer genre, don't cache, flag partial
+    s3 = S([("/track/isrc:", R(200, {"album": {"id": 9}})), ("/album/9", R(200, {"genres": {"data": [{"name": "Pop"}]}})),
+            ("musicbrainz", R(503))])
+    out = G.Genres(None, session=s3).get("X1", "S", "A")
+    assert out["main"] == "Pop" and out["partial"]

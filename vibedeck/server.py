@@ -19,6 +19,7 @@ import requests
 from . import __version__
 from .audio_features import AudioFeatures
 from .lyrics import DemoLyrics, Lyrics
+from .genres import DemoGenres, Genres
 from .autodj import AutoDJ
 from .vibe import annotate, camelot
 
@@ -105,6 +106,12 @@ class Engine:
         self.features = None if self.demo else AudioFeatures(
             cfg.get("getsongbpm_api_key", ""), base / "vibedeck-features.json")
         self.lyrics = DemoLyrics() if self.demo else Lyrics(base / "vibedeck-lyrics.json")
+        if self.demo:
+            from .demo import TRACKS
+            self.genres = DemoGenres(lambda title: next((t.get("tags") for t in TRACKS.values()
+                                                         if t["title"] == title), []))
+        else:
+            self.genres = Genres(base / "vibedeck-genres.json")
         self.n = int(cfg.get("suggestions", 8))
         self.auto_match = bool(cfg.get("auto_match", True))
         with self._lock:
@@ -355,6 +362,11 @@ def make_handler(engine: Engine):
                                             st.get("album", ""), st.get("duration", 0))
                     return self._json(dict(res, title=st.get("title", ""), artist=st.get("artist", ""),
                                            key=st.get("tidal_id") or f"{st.get('artist','')}|{st.get('title','')}"))
+                if u.path == "/api/genre":
+                    st = engine.bridge.state()
+                    cur = (engine.suggestions(st) or {}).get("current") or {}
+                    res = engine.genres.get(cur.get("isrc") or "", st.get("title", ""), st.get("artist", ""))
+                    return self._json(dict(res, key=st.get("tidal_id") or f"{st.get('artist','')}|{st.get('title','')}"))
                 if u.path == "/api/queue":
                     q = engine.bridge.queue_list()
                     q["items"] = [dict(i, art=proxy_art(i.get("art", ""))) for i in q["items"]]

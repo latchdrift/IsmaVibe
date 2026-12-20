@@ -8,6 +8,7 @@ vibedeck/
   tidal_client.py   TIDAL catalog API (openapi.tidal.com/v2), client-credentials auth
   vibe.py           Camelot keys, BPM/key compatibility, energy direction, match score
   audio_features.py BPM (Deezer, by ISRC) and key (GetSongBPM) lookups with an on-disk cache
+  genres.py         genre line: Deezer album genre + MusicBrainz sub-genres (recording, else artist), 1 req/s, disk cache
   lyrics.py         lyrics panel: LRCLIB lookup (exact match, then search by duration), LRC parsing, disk cache
   audio_analysis.py manual matching: tempo + key from a 30 s preview (numpy on PC, AudioAnalyzer.kt on Android)
   demo.py           fake Sonos + fake TIDAL for demo mode

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.1 — 2026-12-20
+- **Genre and sub-genres.** A new line under the song shows the main genre in the accent color and up to two sub-genres, like *ROCK · Hard rock · Glam metal*; it also shows under the record in lyrics mode. The main genre comes from Deezer (the album's genre, matched by ISRC) and the sub-genres from MusicBrainz community genres for the recording, or the artist's when the recording has none (hover to see which). MusicBrainz is queried at most once per second with VibeDeck's own User-Agent, and everything is cached on disk.
+- Title and artist lines are a bit smaller to make room.
+- **Night mode.** A new moon button turns everything to grayscale: covers, rings, arrows, buttons, lyrics. It swaps the color palette instead of filtering the whole screen, so it adds no work per frame (safe on TVs). Remembered per screen.
+- **Compact Auto-DJ.** The three Auto-DJ options are now icons (⏻ off, end of queue, ∞ always) with their full name on hover, which frees room in the header; on phones it shares the second row with the settings buttons, so the records get more space.
+
 ## 0.8.0 — 2026-12-20
 - **Lyrics mode.** A new lyrics button turns the deck into a sing-along screen: the record spins on the left with the Auto-DJ status and the BPM and key chips under it, and the lyrics scroll on the right, with the line being sung lit up. Synced lyrics follow the song to the line (seeking moves them too); songs with only plain lyrics scroll smoothly with the progress; instrumentals and songs without lyrics say so. Works with the TV remote (Back closes it) and remembers per screen if it was open. Lyrics come from [LRCLIB](https://lrclib.net) (no key needed), matched by title, artist, album and duration, cached on disk, and VibeDeck backs off if LRCLIB asks it to wait.
 - **Quick guide.** The first time VibeDeck opens on a screen, a short guide explains every symbol: the vibe score ring, the green ⇧ / yellow ⇔ / blue ⇩ energy arrows, BPM and Camelot key chips, estimated values with ~, *unmatched* and manual matching, the filters, Auto-DJ modes, the queue, progress ring and needle, and the status dot. Open it again any time with the new **?** button. Works with the TV remote (OK closes it, Back too).

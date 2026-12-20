@@ -44,6 +44,8 @@ select{background:var(--panel);color:var(--txt);border:1px solid var(--line);bor
 .adj>span{font-size:13px;font-weight:700;color:var(--mut);white-space:nowrap}
 .adj.on>span{color:var(--txt)}
 .adj .seg{background:none;padding:0}
+.seg.ic button{padding:6px 10px;display:grid;place-items:center}
+.seg.ic svg{width:20px;height:20px;display:block}
 .adj.on .seg button.on{background:linear-gradient(90deg,var(--acc),var(--acc2));color:#fff}
 
 
@@ -114,8 +116,8 @@ select{background:var(--panel);color:var(--txt);border:1px solid var(--line);bor
   align-items:center;gap:18px;padding:12px 18px;border-radius:var(--r);background:var(--panel);border:1px solid var(--line);
   backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
 .now{min-width:0}
-#title{margin:0;font-size:clamp(17px,1.8vw,22px);font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#sub{color:var(--mut);font-size:14px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#title{margin:0;font-size:clamp(16px,1.6vw,20px);font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sub{color:var(--mut);font-size:13px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .chip{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.1);color:#ddd;white-space:nowrap}
 .chip.k{background:rgba(124,92,255,.25);color:#cfc4ff}
@@ -177,9 +179,15 @@ input[type=range]{width:min(200px,100%);accent-color:var(--acc);height:28px}
 .kb #seek:focus .knob{opacity:1}
 #qcount{font-size:11px;font-weight:800;min-width:20px;padding:2px 7px;border-radius:999px;text-align:center;
   background:linear-gradient(90deg,var(--acc),var(--acc2));color:#fff}
+/* genre line under the song: MAIN GENRE · sub-genre · sub-genre */
+.genre{margin-top:5px;font-size:12.5px;color:#c9c3d6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:1.2em}
+.genre b{color:var(--acc);font-weight:800;letter-spacing:1.2px;text-transform:uppercase;font-size:.88em}
+.genre i{font-style:normal;color:var(--mut);margin:0 .45em}
+#lyrinfo .genre{max-width:100%}
 /* lyrics mode: LP on the left, lyrics scrolling on the right */
 #lyrbox,#lyrinfo{display:none}
 .lyrics .sat,.lyrics .qbar,.lyrics #msg{display:none!important}
+#night.on{background:linear-gradient(90deg,var(--acc),var(--acc2));color:#111;border-color:transparent}
 .lyrics #lyrbox{display:flex;flex-direction:column;position:absolute;top:0;bottom:0;right:0;left:50%;padding:0 2% 0 3%}
 .lyrics #lyrinfo{display:flex;position:absolute;flex-direction:column;align-items:center;gap:8px;text-align:center}
 #lyrinfo .ladj{font-size:13px;color:var(--mut);font-weight:600}
@@ -259,8 +267,9 @@ input[type=range]{width:min(200px,100%);accent-color:var(--acc);height:28px}
 
 /* big screens (TV across the room) */
 @media (min-width:1500px) and (min-height:760px){
-  .transport h1,#title{font-size:clamp(24px,2vw,40px)}
-  #sub{font-size:clamp(15px,1.2vw,22px)}
+  .transport h1,#title{font-size:clamp(22px,1.8vw,36px)}
+  #sub{font-size:clamp(14px,1.05vw,20px)}
+  .genre{font-size:clamp(12px,.9vw,17px)}
   .qbar h3,#adjlast{font-size:clamp(12px,.9vw,16px)}
   .qi .t{font-size:clamp(12px,.9vw,16px)} .qi .a{font-size:clamp(11px,.8vw,14px)}
   .qi img{width:40px;height:40px} .qi{max-width:300px}
@@ -269,7 +278,7 @@ input[type=range]{width:min(200px,100%);accent-color:var(--acc);height:28px}
 
 /* phones / portrait */
 @media (max-width:820px){
-  .adj{order:5;width:100%;justify-content:space-between}
+  .adj{order:5;margin-left:auto}
   .adj .lg{display:none}
   select{max-width:none;flex:1;min-width:0;width:0}
   .sp{display:none}
@@ -279,6 +288,29 @@ input[type=range]{width:min(200px,100%);accent-color:var(--acc);height:28px}
   .vol{justify-content:center}
   .qbar .vibe{display:none}
 }
+/* night mode: no color at all. Swaps the palette and greys the covers; nothing
+   extra is redrawn per frame (no full-screen filter), so it costs nothing on TVs. */
+html.night{--acc:#e6e6ea;--acc2:#8d8d98;--up:#d0d0d6;--down:#9a9aa6;--same:#b8b8c2}
+html.night img,html.night .sdisc .vinyl,html.night .qi img{filter:grayscale(1)}
+html.night #bg{filter:blur(70px) grayscale(1) brightness(.38)}
+html.night body,html.night.lite body{background:radial-gradient(ellipse at 50% 42%,#1c1c20 0%,#111114 45%,#0b0b0d 80%)}
+html.night #ring .g1{stop-color:#f0f0f3} html.night #ring .g2{stop-color:#8d8d98}
+html.night #arm .stylus{fill:#bbb}
+html.night .chip.k{background:rgba(255,255,255,.12);color:#ddd}
+html.night .chip.up,html.night .chip.down,html.night .chip.same{background:rgba(255,255,255,.1)}
+html.night .chip.est{border-color:rgba(255,255,255,.35)}
+html.night .mm{border-color:rgba(255,255,255,.4);color:#ddd}
+html.night .mm.on,html.night .adj.on .seg button.on,html.night #lyr.on,html.night #night.on,html.night .gok{background:#e6e6ea;color:#111}
+html.night #pp{box-shadow:0 8px 30px rgba(255,255,255,.12)}
+html.night .kb :focus,html.night.kb :focus{box-shadow:0 0 0 7px rgba(255,255,255,.25)}
+html.night .kb .sat:focus .vinyl{box-shadow:0 0 0 4px #fff,0 0 0 9px rgba(255,255,255,.35)}
+html.night #lyrlines p.now{text-shadow:0 0 24px rgba(255,255,255,.25)}
+html.night .ql.cur{background:rgba(255,255,255,.1)}
+html.night .ql.new{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.5)}
+html.night #conn{color:#ddd;background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2)}
+html.night #conn i,html.night .dot.warn{background:#aaa}
+html.night .dot.err{background:#777}
+html.night .vibedeck-logo b,html.night .logo b,html.night #guide h2 b{background:none;color:#cfcfd6;-webkit-text-fill-color:currentColor}
 /* lite mode (Android TV and other low-power screens): same look, far less GPU work.
    Blurs and drop shadows are redrawn every frame behind spinning records, which
    makes weak TV chips stutter and draw dark boxes. */
@@ -315,6 +347,7 @@ html.lite #app.offline #stage,html.lite #app.offline .transport{filter:none;opac
       else { mode = "probe"; why = "midiendo…"; }
     } else { why = "navegador"; }
     window.VD_FX = {fx: fx, mode: mode, why: why};
+    if (get("vdNight") === "1") document.documentElement.classList.add("night");
     if (mode === "lite") document.documentElement.classList.add("lite");
   })();
 </script>
@@ -329,13 +362,14 @@ html.lite #app.offline #stage,html.lite #app.offline .transport{filter:none;opac
     <div class="sp"></div>
     <div class="adj" id="adj" title="Auto-DJ: agrega solo la canción con mejor vibra">
       <span>Auto-DJ</span>
-      <div class="seg" id="adjseg">
-        <button data-m="off">Apagado</button>
-        <button data-m="end" class="on">Al final<span class="lg"> de la cola</span></button>
-        <button data-m="always">Siempre</button>
+      <div class="seg ic" id="adjseg">
+        <button data-m="off" title="Apagado" aria-label="Auto-DJ apagado"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v9"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg></button>
+        <button data-m="end" class="on" title="Al final de la cola: agrega la mejor cuando la cola se acaba" aria-label="Auto-DJ al final de la cola"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h11M4 11h11M4 16h6"/><path d="M18 9v10M14.5 15.5 18 19l3.5-3.5"/></svg></button>
+        <button data-m="always" title="Siempre: elige la siguiente de cada canción (lo que encola la gente va primero)" aria-label="Auto-DJ siempre"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12c-2-2.7-3.5-4-5.5-4a4 4 0 0 0 0 8c2 0 3.5-1.3 5.5-4zm0 0c2 2.7 3.5 4 5.5 4a4 4 0 0 0 0-8c-2 0-3.5 1.3-5.5 4z"/></svg></button>
       </div>
     </div>
     <button class="ib" id="lyr" title="Letra de la canción"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h10M4 11h10M4 16h6"/><path d="M18 17.5V5l3 1.2"/><circle cx="16" cy="17.5" r="2.5"/></svg></button>
+    <button class="ib" id="night" title="Modo noche: todo en escala de grises"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
     <button class="ib" id="help" title="Guía rápida: qué significa cada símbolo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.4-2.7 4"/><circle cx="12" cy="17.4" r=".6" fill="currentColor"/></svg></button>
     <button class="ib" id="refresh" title="Nuevas sugerencias"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
     <a class="ib" id="cfg" href="/setup" title="Configuración"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a>
@@ -347,7 +381,7 @@ html.lite #app.offline #stage,html.lite #app.offline .transport{filter:none;opac
   <div id="stage">
     <div id="lp">
       <svg id="ring" viewBox="0 0 100 100">
-        <defs><linearGradient id="grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff3d7f"/><stop offset="1" stop-color="#7c5cff"/></linearGradient></defs>
+        <defs><linearGradient id="grad" x1="0" y1="0" x2="1" y2="1"><stop class="g1" offset="0" stop-color="#ff3d7f"/><stop class="g2" offset="1" stop-color="#7c5cff"/></linearGradient></defs>
         <circle class="tr" cx="50" cy="50" r="48.5"/>
         <circle class="pg" id="ringpg" cx="50" cy="50" r="48.5" stroke-dasharray="304.7" stroke-dashoffset="304.7"/>
       </svg>
@@ -358,11 +392,11 @@ html.lite #app.offline #stage,html.lite #app.offline .transport{filter:none;opac
         <circle cx="20" cy="13" r="4" fill="#888"/>
         <path d="M20 13 L22 118" stroke="#c9c9d3" stroke-width="3.2" stroke-linecap="round" fill="none"/>
         <rect x="14" y="114" width="14" height="24" rx="3" fill="#d9d9e2" transform="rotate(-8 21 126)"/>
-        <rect x="18" y="136" width="5" height="6" rx="1" fill="#ff3d7f"/>
+        <rect class="stylus" x="18" y="136" width="5" height="6" rx="1" fill="#ff3d7f"/>
       </svg>
     </div>
     <div id="msg">Esperando la canción actual…</div>
-    <div id="lyrinfo"><div class="ladj" id="lyradj"></div><div class="chips" id="lyrchips"></div></div>
+    <div id="lyrinfo"><div class="ladj" id="lyradj"></div><div class="chips" id="lyrchips"></div><div class="genre" id="lyrgenre"></div></div>
     <div id="lyrbox">
       <div id="lyrhead">Letra</div>
       <div id="lyrscroll"><div id="lyrlines"></div><div id="lyrnote"></div></div>
@@ -386,6 +420,7 @@ html.lite #app.offline #stage,html.lite #app.offline .transport{filter:none;opac
       <h1 id="title">Conectando…</h1>
       <div id="sub"></div>
       <div class="chips" id="curchips"></div>
+      <div class="genre" id="genre"></div>
     </div>
     <div class="mid">
       <div class="ctrls">
@@ -427,6 +462,8 @@ html.lite #app.offline #stage,html.lite #app.offline .transport{filter:none;opac
       <p><b>Tempo</b> en pulsos por minuto (de Deezer).</p></div>
     <div class="gi"><div class="sym"><span class="chip k">8A</span></div>
       <p><b>Tonalidad</b> en la rueda Camelot de los DJs. Números vecinos (7A, 8A, 9A) o la misma letra cambiada (8A↔8B) mezclan bien.</p></div>
+    <div class="gi"><div class="sym"><span class="genre" style="margin:0"><b>Rock</b></span></div>
+      <p><b>Género</b> (Deezer) y hasta dos <b>subgéneros</b> (MusicBrainz). Si la canción no tiene los suyos, se usan los del artista.</p></div>
     <div class="gi"><div class="sym"><span class="chip est">~113</span></div>
       <p><b>Valor con ~</b>: estimado por VibeDeck escuchando la muestra de 30 s, porque ninguna base de datos lo tenía.</p></div>
     <div class="gi"><div class="sym"><span class="chip nd">unmatched</span></div>
@@ -438,7 +475,7 @@ html.lite #app.offline #stage,html.lite #app.offline .transport{filter:none;opac
     <div class="gi"><div class="sym"><span class="chip">Subir ⇧</span></div>
       <p><b>Todo / Mantener / Subir / Bajar</b> resalta los discos con esa energía y apaga los demás, sin moverlos de su sitio.</p></div>
     <div class="gi"><div class="sym"><span class="chip" style="background:linear-gradient(90deg,var(--acc),var(--acc2));color:#fff">Auto-DJ</span></div>
-      <p><b>Auto-DJ</b>: <b>Apagado</b>, <b>Al final de la cola</b> (agrega la mejor cuando la cola se acaba) o <b>Siempre</b> (una después de cada canción, pero lo que encola la gente va primero).</p></div>
+      <p><b>Auto-DJ</b>: ⏻ <b>apagado</b>, ☰↓ <b>al final de la cola</b> (agrega la mejor cuando la cola se acaba) o ∞ <b>siempre</b> (una después de cada canción, pero lo que encola la gente va primero).</p></div>
     <div class="gi"><div class="sym"><span class="chip">EN COLA</span></div>
       <p><b>En cola</b>: toca para ver la cola completa del Sonos. El número dice cuántas faltan.</p></div>
     <div class="gi"><div class="sym"><span class="chip">━━●</span></div>
@@ -447,6 +484,8 @@ html.lite #app.offline #stage,html.lite #app.offline .transport{filter:none;opac
       <p><b>Punto verde</b>: conectado con tu Sonos. Si se cae la red verás <b>Reconectando…</b> y se recupera solo.</p></div>
     <div class="gi"><div class="sym"><span class="chip">♪ Letra</span></div>
       <p><b>Modo letra</b>: el disco a la izquierda y la letra a la derecha, siguiendo la canción con la línea actual resaltada. Atrás o el mismo botón lo cierran.</p></div>
+    <div class="gi"><div class="sym"><span class="chip">☾</span></div>
+      <p><b>Modo noche</b>: todo en escala de grises, sin colores. Se recuerda en cada pantalla.</p></div>
     <div class="gi"><div class="sym"><span class="chip">⚙ ⛶</span></div>
       <p><b>Configuración</b> (zona, llaves, efectos visuales) y <b>pantalla completa</b>.</p></div>
   </div>
@@ -604,7 +643,7 @@ function layoutLyrics(){
   const st = $("#stage"), W = st.clientWidth, H = st.clientHeight, lp = $("#lp"), info = $("#lyrinfo");
   const vert = W / Math.max(H, 1) < 1.1;
   st.classList.toggle("lyrv", vert);
-  const infoH = 64;
+  const infoH = 90;
   let D, x, y;
   if (vert){ D = Math.max(110, Math.min(W * 0.5, H * 0.3)); x = (W - D) / 2; y = 4; }
   else { D = Math.max(120, Math.min(H - infoH - 16, W * 0.44)); x = W * 0.25 - D / 2; y = (H - D - infoH) / 2; }
@@ -769,7 +808,7 @@ async function poll(){
       matchRev = S.match.rev;
     }
     const key = S.tidal_id || (S.artist + "|" + S.title);
-    if (key !== lastKey && S.title){ lastKey = key; loadSugg(false); if (lyricsOn) loadLyrics(); }
+    if (key !== lastKey && S.title){ lastKey = key; loadSugg(false); loadGenre(); if (lyricsOn) loadLyrics(); }
   }catch(e){
     setOnline(false, e);
   }
@@ -959,6 +998,22 @@ addEventListener("keydown", e => {
 });
 addEventListener("pointerdown", () => { if (kbMode){ kbMode = false; document.body.classList.remove("kb"); } });
 // the Android app calls this on the remote's Back button; true = handled here
+// ---- genre line (Deezer main genre + MusicBrainz sub-genres)
+async function loadGenre(){
+  const k = lastKey;
+  $("#genre").textContent = $("#lyrgenre").textContent = "";
+  let g;
+  try { g = await api("/api/genre"); } catch(e){ return; }
+  if (lastKey !== k) return;
+  const parts = [];
+  if (g.main) parts.push(`<b>${esc(g.main)}</b>`);
+  (g.subs || []).forEach(s => parts.push(esc(s)));
+  const html = parts.join("<i>·</i>");
+  const tip = g.from === "artist" ? "Subgéneros del artista (MusicBrainz)" : g.subs && g.subs.length ? "Género: Deezer · Subgéneros: MusicBrainz" : "Género: Deezer";
+  for (const id of ["#genre", "#lyrgenre"]){ $(id).innerHTML = html; $(id).title = tip; }
+  if (g.partial){ clearTimeout(loadGenre._t); loadGenre._t = setTimeout(() => { if (lastKey === k) loadGenre(); }, 20000); }
+}
+
 // ---- lyrics panel (LRCLIB): synced lines follow the song, plain lyrics scroll with it
 function setLyrics(on){
   lyricsOn = on;
@@ -1024,6 +1079,14 @@ function lyrPlace(force, p){
   if (force || lyr.y === null || Math.abs(y - lyr.y) >= 2){ lyr.y = y; box.style.transform = `translateY(${y}px)`; }
 }
 $("#lyr").onclick = () => setLyrics(!lyricsOn);
+// night mode: grayscale, remembered per screen
+function setNight(on){
+  document.documentElement.classList.toggle("night", on);
+  $("#night").classList.toggle("on", on);
+  try { localStorage.setItem("vdNight", on ? "1" : "0"); } catch(e){}
+}
+$("#night").onclick = () => { const on = !document.documentElement.classList.contains("night"); setNight(on); toast(on ? "🌙 Modo noche" : "Colores de vuelta"); };
+$("#night").classList.toggle("on", document.documentElement.classList.contains("night"));
 
 // ---- quick guide: shown once per screen, then from the ? button
 let guideFrom = null;
