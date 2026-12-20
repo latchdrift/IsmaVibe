@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.1 — 2026-12-19
+- **Android TV.** VibeDeck now installs on Android TV / Google TV and shows up in the TV's app row with its own banner.
+- **32-bit ARM support.** Most Android TVs (and older phones and tablets) run 32-bit Android, where the APK used to fail to install. The app now ships for both 64-bit and 32-bit ARM (Python 3.11 inside the app).
+- **Remote and keyboard control.** Arrow keys move between the records and buttons with a clear highlight, OK/Enter selects, Back/Esc closes the queue and the song sheet, and left/right on the progress bar jumps 10 seconds.
+
 ## 0.7.0 — 2026-12-19
 - **Queue panel.** Tap **EN COLA** (it shows how many songs are left) or the queue row to open the whole Sonos queue: what already played, what's playing and what comes next. The song you just added is highlighted.
 - **Move through the song.** Drag or tap the progress bar to jump to any part of the song (a time bubble shows where you land).

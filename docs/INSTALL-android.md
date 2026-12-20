@@ -59,6 +59,11 @@ Para guardar en nano: `Ctrl+O`, Enter, y luego `Ctrl+X` para salir.
 - **Pantalla siempre encendida:** el botón ⛶ de la consola pide mantener la pantalla prendida. En localhost funciona.
 - **Usar otro celular como control:** si VibeDeck corre en la tablet, desde el celular abre `http://IP-de-la-tablet:5000`. El servidor imprime esa dirección al arrancar.
 
+## En un TV con Android
+1. En el TV instala la app **Downloader** desde Google Play.
+2. Escribe el enlace del `.apk` de la última versión (está en *Releases*) y descárgalo. Si pide permiso para instalar apps de fuentes desconocidas, actívalo para Downloader.
+3. VibeDeck aparece en la fila de apps del TV. Se maneja con el control: flechas para moverte, OK para elegir y Atrás para cerrar paneles.
+
 ## Problemas comunes
 | Síntoma | Solución |
 |---|---|

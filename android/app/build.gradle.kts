@@ -24,11 +24,12 @@ android {
         applicationId = "io.github.latchdrift.vibedeck"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.7.0"
+        versionCode = 9
+        versionName = "0.7.1"
         ndk {
-            // Python 3.12+ on Android is 64-bit only; arm64 covers real tablets/phones
-            abiFilters += listOf("arm64-v8a")
+            // 64-bit phones/tablets plus 32-bit ARM, which most Android TVs run
+            // (Chaquopy ships 32-bit ARM only up to Python 3.11)
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
     }
 
@@ -69,7 +70,7 @@ android {
 
 chaquopy {
     defaultConfig {
-        version = "3.12"
+        version = "3.11"
         pip {
             install("soco>=0.30")
             install("requests>=2.28")

@@ -32,9 +32,12 @@ Polishing it step by step. ✅ = done.
 - ✅ Doesn't suggest the song that's playing under another release or artist spelling
 - ✅ Phone and TV layouts: no overlapping records, bigger LP and text on big screens
 
+## v0.7.1 — Android TV
+- ✅ Installs on Android TV with a launcher banner, 32-bit ARM support
+- ✅ Remote / D-pad navigation with focus highlight
+
 ## Next ideas
 - [ ] One Auto-DJ per zone: decks announce themselves on the home network; a second deck keeps its Auto-DJ off and shows "Auto-DJ active on: <device>" (the queue safety net is already in v0.7.0)
-- [ ] Android TV: remote/D-pad focus and a TV launcher banner so the APK runs natively on the TV (the big-screen layout is already in v0.7.0)
 - [ ] "Sign in with TIDAL" button (official TIDAL login, so users don't need developer keys)
 - [ ] Submit to F-Droid once the app is mature
 - ✅ Tested on the real system (Sonos + TIDAL), Dec 18 2026

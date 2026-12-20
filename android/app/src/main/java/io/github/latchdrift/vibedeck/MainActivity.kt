@@ -72,7 +72,11 @@ class MainActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (web.canGoBack()) web.goBack() else moveTaskToBack(true)
+                // let the page close its own panels first (queue, song sheet)
+                web.evaluateJavascript("(window.vdBack && window.vdBack()) ? 'y' : 'n'") { r ->
+                    if (r?.contains("y") == true) return@evaluateJavascript
+                    if (web.canGoBack()) web.goBack() else moveTaskToBack(true)
+                }
             }
         })
     }

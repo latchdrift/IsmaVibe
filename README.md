@@ -61,7 +61,9 @@ The easiest way: install the **VibeDeck app** on your Android tablet or phone. T
 2. In Obtainium tap **Add app** and paste `https://github.com/latchdrift/Sonos-VibeDeck`.
 3. Install VibeDeck, open it and fill in the setup screen (or turn on demo mode to try it).
 
-You can also download the `.apk` directly from the [Releases](https://github.com/latchdrift/Sonos-VibeDeck/releases) page. Android 8.0+ on a 64-bit (arm64) device.
+You can also download the `.apk` directly from the [Releases](https://github.com/latchdrift/Sonos-VibeDeck/releases) page. Android 8.0+ on ARM, 64-bit or 32-bit.
+
+**Android TV / Google TV:** install the `.apk` with the *Downloader* app (or any file manager). VibeDeck shows up in the TV's app row and works with the remote: the arrows move between records and buttons, OK plays, Back closes panels, and left/right on the progress bar jumps 10 seconds.
 
 ## Quick start (PC or Termux)
 
@@ -138,7 +140,7 @@ VibeDeck is free software: anyone can use it, study it, share it and improve it.
 - **Auto-DJ** con un switch arriba. *Apagado* solo sugiere. *Al final de la cola* (por defecto) respeta tu cola y, cuando se va a acabar, agrega la mejor sugerencia para que la música no pare. *Siempre* pone la mejor sugerencia después de cada canción, pero si alguien ya encoló algo, deja que suene primero lo suyo. Nunca repite el artista que está sonando ni canciones que ya están en la cola.
 - Funciona desde cualquier navegador: tablet o PC en horizontal, o celular, en pantalla completa, y se puede agregar al inicio de Android.
 
-**App Android:** instala [Obtainium](https://github.com/ImranR98/Obtainium), toca *Add app*, pega `https://github.com/latchdrift/Sonos-VibeDeck` e instala VibeDeck. Al abrirla te pide la configuración (o activa el modo demo). También puedes bajar el `.apk` desde *Releases*.
+**App Android:** instala [Obtainium](https://github.com/ImranR98/Obtainium), toca *Add app*, pega `https://github.com/latchdrift/Sonos-VibeDeck` e instala VibeDeck. Al abrirla te pide la configuración (o activa el modo demo). También puedes bajar el `.apk` desde *Releases*. En un **TV con Android** se instala con la app *Downloader*, aparece en la fila de apps y se maneja con el control: las flechas mueven entre discos y botones, OK selecciona y Atrás cierra los paneles.
 
 **Cómo arrancar**
 - Guía paso a paso en Android con Termux: [docs/INSTALL-android.md](docs/INSTALL-android.md)

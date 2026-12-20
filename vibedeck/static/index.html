@@ -164,6 +164,12 @@ input[type=range]{width:min(200px,100%);accent-color:var(--acc);height:28px}
 /* queue panel */
 #qbtn{display:flex;align-items:center;gap:6px;cursor:pointer;border-radius:999px;padding:4px 8px 4px 0}
 #qbtn:hover h3,#qbtn:focus-visible h3{color:var(--txt)}
+/* TV remote / keyboard: show where you are */
+.kb :focus{outline:3px solid #fff;outline-offset:4px;border-radius:12px;box-shadow:0 0 0 7px rgba(255,61,127,.45)}
+.kb .sat:focus{outline:none;box-shadow:none}
+.kb .sat:focus .vinyl{box-shadow:0 0 0 4px #fff,0 0 0 9px rgba(255,61,127,.6)}
+.kb #seek:focus{outline-offset:2px}
+.kb #seek:focus .knob{opacity:1}
 #qcount{font-size:11px;font-weight:800;min-width:20px;padding:2px 7px;border-radius:999px;text-align:center;
   background:linear-gradient(90deg,var(--acc),var(--acc2));color:#fff}
 #qpanel{position:fixed;inset:0;z-index:11;display:none;justify-content:flex-end;background:rgba(0,0,0,.5)}
@@ -293,7 +299,7 @@ input[type=range]{width:min(200px,100%);accent-color:var(--acc);height:28px}
         <button id="pp" aria-label="Play/Pausa"><svg id="ppi" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>
         <button id="next" aria-label="Siguiente"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
       </div>
-      <div class="prog"><span id="tpos">0:00</span><div class="seek" id="seek" title="Arrastra o toca para mover la canción"><div class="bar"><i id="barfill"></i></div><b class="knob" id="knob"></b><span class="tip" id="seektip">0:00</span></div><span id="tdur">0:00</span></div>
+      <div class="prog"><span id="tpos">0:00</span><div class="seek" id="seek" tabindex="0" title="Arrastra o toca para mover la canción"><div class="bar"><i id="barfill"></i></div><b class="knob" id="knob"></b><span class="tip" id="seektip">0:00</span></div><span id="tdur">0:00</span></div>
     </div>
     <div class="vol"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9v6h4l5 4V5L8 9z"/></svg>
       <input type="range" id="vol" min="0" max="100" value="0" aria-label="Volumen">
@@ -474,6 +480,8 @@ function renderSugg(){
   if (filter === "up") items = items.filter(i => i.energy === "up");
   if (filter === "down") items = items.filter(i => i.energy === "down");
   items = items.slice(0, $("#stage").clientWidth < 600 ? 6 : 8);
+  const fa = document.activeElement, hadSat = fa && fa.classList && fa.classList.contains("sat");
+  const satPos = hadSat ? [...document.querySelectorAll(".sat")].indexOf(fa) : -1;
   document.querySelectorAll(".sat").forEach(el => el.remove());
   if (!items.length){
     $("#msg").textContent = sugg.message || (filter === "all" || filter === "keep" ? "Sin sugerencias para esta canción todavía." : "Nada en esa dirección para esta canción. Prueba otro filtro.");
@@ -484,6 +492,7 @@ function renderSugg(){
   layout();
   const sats = [...document.querySelectorAll(".sat")];
   requestAnimationFrame(() => sats.forEach((el, i) => setTimeout(() => el.classList.add("in"), 70 * i)));
+  if (hadSat && sats.length) sats[Math.min(satPos, sats.length - 1)].focus();   // keep the remote's place
 }
 
 async function loadSugg(refresh){
@@ -550,6 +559,7 @@ let justAdded = null;   // {position, at}
 function fmtDur(s){ if (!s && s !== 0) return ""; s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
 async function openQueue(){
   $("#qpanel").classList.add("on");
+  if (kbMode) $("#qclose").focus();
   await renderQueue();
   clearInterval(openQueue._t);
   openQueue._t = setInterval(() => { if ($("#qpanel").classList.contains("on")) renderQueue(); else clearInterval(openQueue._t); }, 5000);
@@ -582,7 +592,7 @@ $("#queue").onclick = () => $("#qbtn").onclick();
 $("#qclose").onclick = closeQueue;
 $("#qref").onclick = () => renderQueue();
 $("#qpanel").onclick = e => { if (e.target.id === "qpanel") closeQueue(); };
-addEventListener("keydown", e => { if (e.key === "Escape") closeQueue(); });
+addEventListener("keydown", e => { if (e.key === "Escape") window.vdBack(); });
 
 const RING = 304.7;
 function tick(){
@@ -623,6 +633,63 @@ let seekDrag = null;
   el.addEventListener("pointercancel", () => { seekDrag = null; el.classList.remove("drag"); });
 })();
 
+// ---- TV remote / arrow keys: move focus to the nearest control in that direction
+let kbMode = false, sheetFrom = null;
+const DIRS = {ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1]};
+function layer(){
+  if ($("#sheet").classList.contains("on")) return $("#sheet");
+  if ($("#qpanel").classList.contains("on")) return $("#qpanel");
+  return document;
+}
+function focusables(root){
+  return [...root.querySelectorAll("button,select,input,[tabindex='0']")].filter(el => {
+    if (el.disabled || el.closest("#sheet,#qpanel") && root === document) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden";
+  });
+}
+function moveFocus(dx, dy){
+  const root = layer(), list = focusables(root), cur = document.activeElement;
+  if (!list.includes(cur)){ (root === document ? $("#pp") : list[0])?.focus(); return; }
+  const a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+  let best = null, bestScore = Infinity;
+  for (const el of list){
+    if (el === cur) continue;
+    const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const main = (x - ax) * dx + (y - ay) * dy;          // distance along the arrow
+    if (main <= 4) continue;
+    const side = Math.abs((x - ax) * dy) + Math.abs((y - ay) * dx);
+    const score = main + side * 2.2;
+    if (score < bestScore){ bestScore = score; best = el; }
+  }
+  if (best){ best.focus(); best.scrollIntoView && best.closest("#qpanel") && best.scrollIntoView({block:"nearest"}); }
+}
+async function seekBy(sec){
+  if (!S || !S.duration) return;
+  const cur = posBase + (S.state === "PLAYING" ? (performance.now() - posAt) / 1000 : 0);
+  const secs = Math.max(0, Math.min(S.duration - 1, Math.round(cur + sec)));
+  posBase = secs; posAt = performance.now();
+  try { await api("/api/control", {action: "seek", value: secs}); } catch(e){ toast("No se pudo mover la canción"); }
+}
+addEventListener("keydown", e => {
+  const d = DIRS[e.key];
+  if (!d) return;
+  if (!kbMode){ kbMode = true; document.body.classList.add("kb"); }
+  const el = document.activeElement;
+  if (el && el.id === "vol" && d[0]) return;                     // left/right changes the volume
+  if (el && el.id === "seek" && d[0]){ e.preventDefault(); seekBy(d[0] * 10); return; }
+  if (layer() === $("#qpanel") && d[1]){ e.preventDefault(); $("#qlist").scrollBy({top: d[1] * 140, behavior: "smooth"}); return; }
+  e.preventDefault();
+  moveFocus(d[0], d[1]);
+});
+addEventListener("pointerdown", () => { if (kbMode){ kbMode = false; document.body.classList.remove("kb"); } });
+// the Android app calls this on the remote's Back button; true = handled here
+window.vdBack = () => {
+  if ($("#sheet").classList.contains("on")){ $("#sheet").classList.remove("on"); sheetFrom && sheetFrom.focus(); return true; }
+  if ($("#qpanel").classList.contains("on")){ closeQueue(); $("#qbtn").focus(); return true; }
+  return false;
+};
+
 async function control(action, value){
   try { await api("/api/control", {action, value}); setTimeout(poll, 250); }
   catch(e){ toast("No se pudo: " + e.message); }
@@ -661,12 +728,15 @@ $("#stage").onclick = e => {
   const can = !!pick.id;
   [...document.querySelectorAll(".acts button")].forEach(b => { if (b.dataset.m !== "cancel") b.disabled = !can, b.style.opacity = can ? 1 : .35; });
   $("#sheet").classList.add("on");
+  sheetFrom = c;
+  if (kbMode){ const f = [...document.querySelectorAll(".acts button")].find(b => !b.disabled); f && f.focus(); }
 };
 $("#sheet").onclick = async e => {
   const b = e.target.closest("button");
   if (!b && e.target.id !== "sheet") return;
   const m = b ? b.dataset.m : "cancel";
   $("#sheet").classList.remove("on");
+  if (kbMode && sheetFrom && document.contains(sheetFrom)) sheetFrom.focus();
   if (m === "cancel" || !pick) return;
   try{
     const r = await api("/api/enqueue", {id:pick.id, mode:m, title:pick.title, artist:pick.artist, album:pick.album, cover:pick.cover});
