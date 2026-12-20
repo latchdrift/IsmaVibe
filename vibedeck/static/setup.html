@@ -38,6 +38,13 @@ button{flex:1;padding:15px;border-radius:14px;border:0;font:inherit;font-weight:
 .sec{background:rgba(255,255,255,.08);color:var(--txt)}
 #msg{margin-top:12px;font-size:14px;color:var(--mut);min-height:20px}
 .dim{opacity:.45;pointer-events:none}
+.fx{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.fx label{flex:1;min-width:110px}
+.fx input{position:absolute;opacity:0}
+.fx span{display:block;text-align:center;padding:10px 12px;border-radius:12px;border:1px solid var(--line);cursor:pointer;font-weight:600}
+.fx input:checked+span{background:linear-gradient(90deg,var(--acc),var(--acc2));border-color:transparent;color:#fff}
+.fx input:focus-visible+span{outline:3px solid #fff;outline-offset:2px}
+.fxnow{font-size:13px!important}
 </style>
 </head>
 <body>
@@ -50,6 +57,18 @@ button{flex:1;padding:15px;border-radius:14px;border:0;font:inherit;font-weight:
       <div><h2>Modo demo</h2><p style="margin:0">Pruébalo sin parlantes ni cuentas, con música de mentiras.</p></div>
       <label class="switch"><input type="checkbox" id="demo"><span class="slider"></span></label>
     </div>
+  </div>
+
+  <div class="card">
+    <h2>Efectos visuales en esta pantalla</h2>
+    <p>Completo: fondo con la carátula difuminada y todos los discos girando. Liviano: igual de bonito pero más simple, para TVs y equipos con poca potencia. En automático VibeDeck elige solo.</p>
+    <div class="fx" id="fx">
+      <label><input type="radio" name="fx" value="auto"><span>Automático</span></label>
+      <label><input type="radio" name="fx" value="full"><span>Completo</span></label>
+      <label><input type="radio" name="fx" value="lite"><span>Liviano</span></label>
+    </div>
+    <p class="fxnow" id="fxnow"></p>
+    <button class="sec" id="fxagain" type="button" style="width:100%;padding:11px;font-size:14px">Volver a medir este equipo</button>
   </div>
 
   <div id="real">
@@ -119,6 +138,25 @@ async function load(){
   }catch(e){ $("#msg").textContent = "No se pudo leer la configuración: " + e.message; }
   syncDemo();
 }
+// visual effects live in this screen's storage, not in the server config
+function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
+function lsSet(k, v){ try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch(e){} }
+function fxNow(){
+  const fx = lsGet("vdFx") || "auto", hint = lsGet("vdHint");
+  let r = null; try { r = JSON.parse(lsGet("vdProbe") || "null"); } catch(e){}
+  let t;
+  if (fx === "full") t = "Ahora: completo (elegido a mano).";
+  else if (fx === "lite") t = "Ahora: liviano (elegido a mano).";
+  else if (hint === "lite") t = "Ahora: liviano, porque este equipo es de 32 bits o tiene poca memoria.";
+  else if (hint === "probe") t = r ? `Ahora: ${r.mode === "lite" ? "liviano" : "completo"}, la prueba midió ${r.fps} cuadros por segundo.` : "Se medirá la próxima vez que abras la consola.";
+  else t = "Ahora: completo (en el navegador).";
+  $("#fxnow").textContent = t;
+  $("#fxagain").hidden = hint !== "probe";
+  document.querySelectorAll("#fx input").forEach(i => i.checked = i.value === fx);
+}
+$("#fx").onchange = e => { lsSet("vdFx", e.target.value === "auto" ? null : e.target.value); fxNow(); };
+$("#fxagain").onclick = () => { lsSet("vdProbe", null); $("#fxagain").textContent = "Listo, se medirá al volver a la consola"; fxNow(); };
+fxNow();
 $("#demo").onchange = syncDemo;
 $("#back").onclick = () => location.href = "/";
 $("#save").onclick = async () => {

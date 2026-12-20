@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.3 — 2026-12-19
+- **Full or lite, picked per device.** The Android app checks the device when it opens: 32-bit systems, low-RAM devices and chips with few cores go straight to the lite mode. On everything else the deck starts in full mode, measures its own frame rate for 3 seconds the first time, and keeps full only if it stays smooth. So a strong TV (or tablet) gets the blurred cover background and all the spinning records, and a weak one stays smooth.
+- **New setting: Visual effects on this screen** (Setup): Automatic, Full or Lite, saved per screen, with what was decided and why, and a button to measure again. Browsers on a PC keep full unless you choose otherwise.
+
 ## 0.7.2 — 2026-12-19
 - **Smoother on TVs.** On Android TV the deck uses a lighter drawing mode: no live blur behind the records, no drop shadows redrawn every frame, the small records stand still and the progress bar updates a few times per second. Weak TV chips no longer stutter or draw dark boxes around the turntable. Any screen can use it with `?lite=1` (and `?lite=0` turns it off).
 - **Recovers from freezes.** If the page stops answering (frozen record, remote ignored), the app now notices within seconds and reloads it on its own, instead of needing a force close. Same if Android kills the page in the background.

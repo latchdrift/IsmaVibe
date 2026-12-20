@@ -245,11 +245,29 @@ html.lite .sdisc .vinyl{animation:none}
 html.lite #app.offline #stage,html.lite #app.offline .transport{filter:none;opacity:.7}
 </style>
 <script>
-  // the Android app adds ?tv=1 on TVs; ?lite=1 forces it anywhere, ?lite=0 turns it off
+  // Visual effects: full or lite. Decided per screen (kept in this browser/app):
+  //  - setting "vdFx": auto (default) | full | lite  (Setup → Efectos visuales, or ?lite=1 / ?lite=0)
+  //  - the Android app passes a hint about the device: hint=lite (32-bit, low RAM, few cores) or hint=probe
+  //  - with hint=probe, the deck runs full and measures its frame rate once (see fxProbe below)
   (function(){
-    var q = new URLSearchParams(location.search), v = null;
-    try { if (q.has("lite")) localStorage.setItem("vdLite", q.get("lite")); v = localStorage.getItem("vdLite"); } catch(e){}
-    if (v === "1" || (q.has("tv") && v !== "0")) document.documentElement.classList.add("lite");
+    var q = new URLSearchParams(location.search), ls = {};
+    try { ls = window.localStorage; } catch(e){}
+    function get(k){ try { return ls.getItem(k); } catch(e){ return null; } }
+    function set(k, v){ try { ls.setItem(k, v); } catch(e){} }
+    if (q.has("tv")) set("vdTv", "1");
+    if (q.has("hint")) set("vdHint", q.get("hint"));
+    if (q.has("lite")) set("vdFx", q.get("lite") === "1" ? "lite" : q.get("lite") === "0" ? "full" : "auto");
+    var fx = get("vdFx") || "auto", hint = get("vdHint"), mode = "full", why = "";
+    if (fx === "full"){ mode = "full"; why = "elegido a mano"; }
+    else if (fx === "lite"){ mode = "lite"; why = "elegido a mano"; }
+    else if (hint === "lite"){ mode = "lite"; why = "equipo de 32 bits o con poca memoria"; }
+    else if (hint === "probe"){
+      var r = null; try { r = JSON.parse(get("vdProbe") || "null"); } catch(e){}
+      if (r && r.mode){ mode = r.mode; why = "la prueba midió " + r.fps + " cuadros por segundo"; }
+      else { mode = "probe"; why = "midiendo…"; }
+    } else { why = "navegador"; }
+    window.VD_FX = {fx: fx, mode: mode, why: why};
+    if (mode === "lite") document.documentElement.classList.add("lite");
   })();
 </script>
 </head>
@@ -615,7 +633,26 @@ $("#qpanel").onclick = e => { if (e.target.id === "qpanel") closeQueue(); };
 addEventListener("keydown", e => { if (e.key === "Escape") window.vdBack(); });
 
 const RING = 304.7;
-const LITE = document.documentElement.classList.contains("lite");
+let LITE = document.documentElement.classList.contains("lite");
+// First run on an app device with no clear hint: run full, count frames for 3 s
+// while the records spin, and keep full only if it stays smooth.
+function fxProbe(){
+  if (!window.VD_FX || VD_FX.mode !== "probe") return;
+  setTimeout(() => {
+    let frames = 0, slow = 0, last = performance.now();
+    const t0 = last;
+    const step = now => {
+      frames++; if (now - last > 50) slow++; last = now;
+      if (now - t0 < 3000) return requestAnimationFrame(step);
+      const fps = Math.round(frames * 1000 / (now - t0));
+      const mode = fps < 45 || slow > 6 ? "lite" : "full";
+      try { localStorage.setItem("vdProbe", JSON.stringify({mode, fps})); } catch(e){}
+      VD_FX.mode = mode; VD_FX.why = "la prueba midió " + fps + " cuadros por segundo";
+      if (mode === "lite"){ document.documentElement.classList.add("lite"); LITE = true; }
+    };
+    requestAnimationFrame(step);
+  }, 2500);   // let the first records load and fly in
+}
 function tick(){
   if (S){
     let p = posBase + (S.state === "PLAYING" ? (performance.now() - posAt) / 1000 : 0);
@@ -784,7 +821,7 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 
 // first run: send people to the setup page until VibeDeck is configured
 fetch("/api/config").then(r => r.json()).then(c => { if (c && c.configured === false) location.href = "/setup"; }).catch(() => {});
-layout(); loadRooms(); poll(); wake(); setInterval(poll, 2000); requestAnimationFrame(tick);
+layout(); loadRooms(); poll(); wake(); setInterval(poll, 2000); requestAnimationFrame(tick); fxProbe();
 </script>
 </body>
 </html>

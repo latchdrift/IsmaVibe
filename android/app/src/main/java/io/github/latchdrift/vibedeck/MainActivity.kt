@@ -2,6 +2,7 @@ package io.github.latchdrift.vibedeck
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.ActivityManager
 import android.app.UiModeManager
 import android.content.res.Configuration
 import android.content.Intent
@@ -38,8 +39,17 @@ class MainActivity : AppCompatActivity() {
     private val isTv by lazy {
         (getSystemService(UI_MODE_SERVICE) as UiModeManager).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
     }
-    // TVs get the lighter drawing mode (see "lite" in index.html)
-    private val deckUrl get() = if (isTv) "$DECK_URL?tv=1" else DECK_URL
+    // Tells the deck how strong this device is (see "Visual effects" in index.html):
+    // "lite" for 32-bit systems, low-RAM devices or few cores; otherwise "probe" and
+    // the deck measures its own frame rate once and picks full or lite.
+    private val fxHint by lazy {
+        val am = getSystemService(ACTIVITY_SERVICE) as ActivityManager
+        val mem = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+        val is64 = Build.SUPPORTED_64_BIT_ABIS.isNotEmpty()
+        val cores = Runtime.getRuntime().availableProcessors()
+        if (!is64 || am.isLowRamDevice || mem.totalMem < 2_500_000_000L || cores < 4) "lite" else "probe"
+    }
+    private val deckUrl get() = DECK_URL + "?hint=" + fxHint + (if (isTv) "&tv=1" else "")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

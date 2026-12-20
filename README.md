@@ -63,7 +63,7 @@ The easiest way: install the **VibeDeck app** on your Android tablet or phone. T
 
 You can also download the `.apk` directly from the [Releases](https://github.com/latchdrift/Sonos-VibeDeck/releases) page. Android 8.0+ on ARM, 64-bit or 32-bit.
 
-**Android TV / Google TV:** install the `.apk` with the *Downloader* app (or any file manager). VibeDeck shows up in the TV's app row and works with the remote: the arrows move between records and buttons, OK plays, Back closes panels, and left/right on the progress bar jumps 10 seconds.
+**Android TV / Google TV:** install the `.apk` with the *Downloader* app (or any file manager). VibeDeck shows up in the TV's app row and works with the remote: the arrows move between records and buttons, OK plays, Back closes panels, and left/right on the progress bar jumps 10 seconds. Weak TVs get a lighter drawing mode automatically, strong ones the full look (you can choose in Setup → *Visual effects*).
 
 ## Quick start (PC or Termux)
 

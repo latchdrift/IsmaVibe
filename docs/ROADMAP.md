@@ -36,6 +36,10 @@ Polishing it step by step. ✅ = done.
 - ✅ Installs on Android TV with a launcher banner, 32-bit ARM support
 - ✅ Remote / D-pad navigation with focus highlight
 
+## v0.7.2 / v0.7.3 — TVs
+- ✅ Lite drawing mode, freeze recovery, no error page at start
+- ✅ Automatic full/lite per device (device check + a one-time frame-rate test) and a manual setting
+
 ## Next ideas
 - [ ] One Auto-DJ per zone: decks announce themselves on the home network; a second deck keeps its Auto-DJ off and shows "Auto-DJ active on: <device>" (the queue safety net is already in v0.7.0)
 - [ ] "Sign in with TIDAL" button (official TIDAL login, so users don't need developer keys)
