@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.4 — 2026-12-19
+- **The needle follows the song.** The tonearm drops on the outer groove when a song starts and walks toward the label as it plays, ending just outside it. Seeking moves it too.
+- **Settings reachable with the remote.** The ⚙ button now takes focus with the arrows, and the Setup page can be used with a TV remote too: arrows jump between fields and buttons, OK toggles switches and options.
+
 ## 0.7.3 — 2026-12-19
 - **Full or lite, picked per device.** The Android app checks the device when it opens: 32-bit systems, low-RAM devices and chips with few cores go straight to the lite mode. On everything else the deck starts in full mode, measures its own frame rate for 3 seconds the first time, and keeps full only if it stays smooth. So a strong TV (or tablet) gets the blurred cover background and all the spinning records, and a weak one stays smooth.
 - **New setting: Visual effects on this screen** (Setup): Automatic, Full or Lite, saved per screen, with what was decided and why, and a button to measure again. Browsers on a PC keep full unless you choose otherwise.

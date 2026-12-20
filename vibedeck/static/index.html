@@ -72,7 +72,8 @@ select{background:var(--panel);color:var(--txt);border:1px solid var(--line);bor
 .playing #lp .vinyl{animation-play-state:running}
 #arm{position:absolute;right:-2%;top:0%;width:17%;height:74%;transform-origin:50% 9%;transform:rotate(-6deg);
   transition:transform 1.2s cubic-bezier(.3,.1,.2,1);pointer-events:none;filter:drop-shadow(0 8px 10px rgba(0,0,0,.6))}
-.playing #arm{transform:rotate(11deg)}
+/* the needle starts on the outer groove and walks toward the label as the song plays (--armp: 0..1) */
+.playing #arm{transform:rotate(calc(11deg + var(--armp, 0) * var(--armsweep, 13deg)))}
 
 .sat{position:absolute;display:flex;flex-direction:column;align-items:center;
   opacity:0;transform:scale(.3);transition:opacity .5s, transform .55s cubic-bezier(.2,1.4,.4,1), left .6s, top .6s}
@@ -653,6 +654,7 @@ function fxProbe(){
     requestAnimationFrame(step);
   }, 2500);   // let the first records load and fly in
 }
+let armP = -1;
 function tick(){
   if (S){
     let p = posBase + (S.state === "PLAYING" ? (performance.now() - posAt) / 1000 : 0);
@@ -664,6 +666,9 @@ function tick(){
     $("#knob").style.left = g * 100 + "%";
     $("#seek").classList.toggle("off", !S.duration);
     $("#ringpg").style.strokeDashoffset = RING * (1 - f);
+    // walk the needle toward the label; only touch the style when it visibly moves
+    const a = Math.round(g * 400) / 400;
+    if (a !== armP){ armP = a; $("#arm").style.setProperty("--armp", a); }
   }
   // lite mode: the progress only needs a few updates per second, not 60
   if (LITE && seekDrag === null) setTimeout(() => requestAnimationFrame(tick), 250);
@@ -702,7 +707,7 @@ function layer(){
   return document;
 }
 function focusables(root){
-  return [...root.querySelectorAll("button,select,input,[tabindex='0']")].filter(el => {
+  return [...root.querySelectorAll("a[href],button,select,input,[tabindex='0']")].filter(el => {
     if (el.disabled || el.closest("#sheet,#qpanel") && root === document) return false;
     const r = el.getBoundingClientRect();
     return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden";

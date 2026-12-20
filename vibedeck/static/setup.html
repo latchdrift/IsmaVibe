@@ -45,6 +45,9 @@ button{flex:1;padding:15px;border-radius:14px;border:0;font:inherit;font-weight:
 .fx input:checked+span{background:linear-gradient(90deg,var(--acc),var(--acc2));border-color:transparent;color:#fff}
 .fx input:focus-visible+span{outline:3px solid #fff;outline-offset:2px}
 .fxnow{font-size:13px!important}
+.kb :focus{outline:3px solid #fff;outline-offset:3px}
+.kb .switch input:focus+.slider{outline:3px solid #fff;outline-offset:3px}
+.kb input[type=radio]:focus+span{outline:3px solid #fff;outline-offset:2px}
 </style>
 </head>
 <body>
@@ -157,6 +160,35 @@ function fxNow(){
 $("#fx").onchange = e => { lsSet("vdFx", e.target.value === "auto" ? null : e.target.value); fxNow(); };
 $("#fxagain").onclick = () => { lsSet("vdProbe", null); $("#fxagain").textContent = "Listo, se medirá al volver a la consola"; fxNow(); };
 fxNow();
+// TV remote: arrows jump to the nearest field or button in that direction
+addEventListener("keydown", e => {
+  const el = document.activeElement;
+  if (e.key === "Enter" && el && (el.type === "checkbox" || el.type === "radio")){ e.preventDefault(); el.click(); return; }
+  const D = {ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1]}[e.key];
+  if (!D) return;
+  const cur = document.activeElement;
+  if (D[0] && cur && cur.tagName === "INPUT" && (cur.type === "text" || cur.type === "password" || cur.type === "radio")) return;
+  document.body.classList.add("kb");
+  const list = [...document.querySelectorAll("a[href],button,input,select")].filter(el => {
+    const t = el.type === "radio" || el.type === "checkbox" ? el.parentElement : el;
+    const r = t.getBoundingClientRect(); return !el.disabled && !el.closest(".dim") && r.width + r.height > 0 && !el.hidden;
+  });
+  e.preventDefault();
+  if (!list.includes(cur)){ list[0] && list[0].focus(); return; }
+  const box = el => { const t = el.type === "radio" || el.type === "checkbox" ? el.parentElement : el; return t.getBoundingClientRect(); };
+  const a = box(cur), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+  let best = null, bs = Infinity;
+  for (const el of list){
+    if (el === cur || (el.name && el.name === cur.name && el.type === "radio")) continue;
+    const r = box(el), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const main = (x - ax) * D[0] + (y - ay) * D[1];
+    if (main <= 4) continue;
+    const sc = main + (Math.abs((x - ax) * D[1]) + Math.abs((y - ay) * D[0])) * 2.2;
+    if (sc < bs){ bs = sc; best = el; }
+  }
+  if (best){ if (best.type === "radio"){ const c = document.querySelector(`input[name="${best.name}"]:checked`); (c || best).focus(); } else best.focus();
+    best.scrollIntoView({block: "nearest"}); }
+});
 $("#demo").onchange = syncDemo;
 $("#back").onclick = () => location.href = "/";
 $("#save").onclick = async () => {
