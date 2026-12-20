@@ -257,3 +257,47 @@ def test_seek():
     d = DemoBridge()
     d.control("seek", 90)
     assert 89 <= d.state()["position"] <= 91
+
+
+def test_auto_matching_needs_no_tap():
+    import time
+    from vibedeck.server import Engine, LastFm
+
+    class Tidal:
+        enabled = True
+        def get_track(self, t): return {"isrc": "I" + t}
+        def similar(self, t, limit): return []
+
+    class Bridge:
+        def queue_ids(self): return []
+
+    class Feats:
+        can_estimate = True
+        def __init__(self): self.est = set()
+        def enrich(self, tracks):
+            for t in tracks:
+                if t.get("isrc") == "I2":
+                    t["bpm"] = 120
+                elif t.get("isrc") in self.est:
+                    t["bpm"], t["est"] = 99, True
+        def has_estimate(self, t): return t.get("isrc") in self.est
+        def estimate(self, t): self.est.add(t["isrc"])
+
+    e = Engine(Bridge(), Tidal(), LastFm(""), 8)
+    e.features = Feats()
+    e.auto_match = True
+    st = lambda i: {"tidal_id": i, "title": "T" + i, "artist": "A", "next": []}
+    assert e.match_status()["on"] and e.match_status()["auto"]
+    e.suggestions(st("1"))                 # unmatched -> estimated without set_match
+    for _ in range(50):
+        if not e.match_status()["busy"]:
+            break
+        time.sleep(0.02)
+    assert e.suggestions(st("1"))["current"]["est"] is True
+    e.suggestions(st("2"))                 # a matched song doesn't switch it off
+    e.suggestions(st("3"))
+    for _ in range(50):
+        if not e.match_status()["busy"]:
+            break
+        time.sleep(0.02)
+    assert e.suggestions(st("3"))["current"]["est"] is True

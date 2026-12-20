@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.5 — 2026-12-20
+- **Manual matching runs on its own.** When neither Deezer nor GetSongBPM knows a song, VibeDeck now listens to its 30-second preview and estimates BPM and key automatically, for the song playing and for unmatched suggestions. No tap needed. The *manual matching* chip and the "(unmatched - manual matching)" note still show, so you know the values (with a ~) are estimates; the chip pulses while it listens.
+- New Setup switch **Manual matching automático** (on by default). Turn it off to go back to the on-demand button.
+- Fixed a race where a very fast estimate could be missed until the next song.
+- A small "by latchdrift" signature under the VibeDeck logo.
+
 ## 0.7.4 — 2026-12-19
 - **The needle follows the song.** The tonearm drops on the outer groove when a song starts and walks toward the label as it plays, ending just outside it. Seeking moves it too.
 - **Settings reachable with the remote.** The ⚙ button now takes focus with the arrows, and the Setup page can be used with a TV remote too: arrows jump between fields and buttons, OK toggles switches and options.

@@ -28,6 +28,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 /* header */
 header{display:flex;align-items:center;gap:10px;min-height:44px;flex:none;flex-wrap:wrap;row-gap:8px}
 .logo{font-weight:800;letter-spacing:.5px;font-size:18px}
+.logo{display:flex;flex-direction:column;line-height:1}
+.logo small{font-size:9px;font-weight:600;letter-spacing:.6px;color:var(--mut);margin-top:2px;text-align:right}
 .logo b{background:linear-gradient(90deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
 .dot{width:9px;height:9px;border-radius:50%;background:#555;box-shadow:0 0 0 3px rgba(255,255,255,.05)}
 .dot.on{background:var(--up)} .dot.err{background:#ff5050}
@@ -126,6 +128,7 @@ select{background:var(--panel);color:var(--txt);border:1px solid var(--line);bor
   border:1px solid rgba(124,92,255,.55);background:transparent;color:#cfc4ff;white-space:nowrap}
 .mm.on{background:linear-gradient(90deg,var(--acc2,#7c5cff),var(--acc,#ff2d8a));border-color:transparent;color:#fff}
 .mm.busy::after{content:" …";animation:mmb 1s steps(3) infinite}
+.mm.auto{cursor:default}
 @keyframes mmb{0%{opacity:.3}100%{opacity:1}}
 .mmnote{font-size:10.5px;color:var(--mut);white-space:nowrap}
 .mid{display:flex;flex-direction:column;align-items:center;gap:6px}
@@ -276,7 +279,7 @@ html.lite #app.offline #stage,html.lite #app.offline .transport{filter:none;opac
 <div id="bg"></div>
 <div class="app" id="app">
   <header>
-    <div class="logo">Vibe<b>Deck</b></div>
+    <div class="logo"><span>Vibe<b>Deck</b></span><small>by latchdrift</small></div>
     <span class="dot" id="dot"></span>
     <select id="room" aria-label="Zona"></select>
     <div class="sp"></div>
@@ -495,7 +498,14 @@ function renderCur(){
   const c = sugg.current || {}, m = (S && S.match) || {};
   let h = chips(c, false);
   const unmatched = c.title && !c.bpm && !c.camelot;
-  if (m.available && (unmatched || c.est || m.on)){
+  if (m.available && m.auto){
+    // automatic: no button to press, the chip just shows it's listening / estimated
+    if (unmatched || c.est){
+      const tip = "Sin BPM ni tonalidad en Deezer ni GetSongBPM: VibeDeck escucha la muestra de 30 s y los estima solo (los valores salen con ~).";
+      h += `<span class="mm on${m.busy && unmatched ? " busy" : ""} auto" title="${tip}">manual matching</span>`;
+      h += `<span class="mmnote">(unmatched - manual matching)</span>`;
+    }
+  } else if (m.available && (unmatched || c.est || m.on)){
     const cls = "mm" + (m.on ? " on" : "") + (m.on && m.busy ? " busy" : "");
     const tip = m.on ? "Escuchando las muestras de Deezer para estimar BPM y tonalidad. Se apaga solo cuando la siguiente canción ya tenga datos."
                      : "Estimar BPM y tonalidad escuchando la muestra de 30 s de Deezer";

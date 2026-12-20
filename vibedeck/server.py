@@ -78,6 +78,7 @@ class Engine:
         self.autodj = None
         # manual matching: listen to previews when the databases have no BPM/key
         self.match_on = False
+        self.auto_match = False     # apply_config turns it on: estimate unmatched songs without a tap
         self.match_rev = 0          # bumps when new estimates are ready
         self._match_busy = 0
         self._match_pool = ThreadPoolExecutor(max_workers=2)
@@ -103,6 +104,7 @@ class Engine:
         self.features = None if self.demo else AudioFeatures(
             cfg.get("getsongbpm_api_key", ""), base / "vibedeck-features.json")
         self.n = int(cfg.get("suggestions", 8))
+        self.auto_match = bool(cfg.get("auto_match", True))
         with self._lock:
             self._cache.clear()
 
@@ -129,8 +131,9 @@ class Engine:
     # ---------------------------------------------------- manual matching
     def match_status(self) -> dict:
         f = getattr(self, "features", None)
-        return {"on": self.match_on, "busy": self._match_busy > 0, "rev": self.match_rev,
-                "available": bool(f and f.can_estimate)}
+        avail = bool(f and f.can_estimate)
+        return {"on": self.match_on or (self.auto_match and avail), "auto": self.auto_match,
+                "busy": self._match_busy > 0, "rev": self.match_rev, "available": avail}
 
     def set_match(self, on: bool) -> dict:
         f = getattr(self, "features", None)
@@ -170,10 +173,15 @@ class Engine:
         self._match_pool.submit(run, todo)
 
     def _after_build(self, key, res):
-        """Manual matching turns itself off when the databases know the new
-        song, and keeps listening when they don't."""
+        """Automatic: every unmatched song gets estimated. Manual (auto_match
+        off): turns itself off when the databases know the new song, and keeps
+        listening when they don't."""
         cur = res.get("current") or {}
         res["_key"] = key
+        if self.auto_match and res.get("source") in ("tidal", "lastfm"):
+            self._last_built = res
+            self._schedule_estimates(res)
+            return
         if not self.match_on or res.get("source") not in ("tidal", "lastfm"):
             self._last_built = res
             return
@@ -196,11 +204,12 @@ class Engine:
         res = self._build(st)
         if res.get("source") == "error":
             return res  # don't cache failures, the next request retries
-        self._after_build(key, res)
         with self._lock:
             self._cache[key] = res
             if len(self._cache) > 100:
                 self._cache.pop(next(iter(self._cache)))
+        # after caching: a quick estimate job must be able to drop this entry
+        self._after_build(key, res)
         return res
 
     def _exclude(self, st, items):
@@ -405,7 +414,7 @@ def make_handler(engine: Engine):
 
 
 EDITABLE = ("room", "speaker_ip", "tidal_client_id", "tidal_client_secret",
-            "country", "lastfm_api_key", "getsongbpm_api_key", "demo")
+            "country", "lastfm_api_key", "getsongbpm_api_key", "demo", "auto_match")
 SECRETS = ("tidal_client_secret", "lastfm_api_key", "getsongbpm_api_key")
 
 
@@ -417,6 +426,7 @@ def public_config(engine) -> dict:
     for k in SECRETS:
         out[k + "_set"] = bool(cfg.get(k))
     out["demo"] = bool(getattr(engine, "demo", False))
+    out["auto_match"] = bool(getattr(engine, "auto_match", True))
     out["configured"] = bool(cfg.get("tidal_client_id") and cfg.get("tidal_client_secret")) or out["demo"]
     out["version"] = __version__
     return out
