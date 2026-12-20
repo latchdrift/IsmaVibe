@@ -16,3 +16,6 @@ scripts/vibedeck-signing.*
 # BPM/key lookup cache
 vibedeck-features.json
 vibedeck-features.tmp
+
+# lyrics cache
+vibedeck-lyrics.json
