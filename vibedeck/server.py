@@ -111,7 +111,7 @@ class Engine:
             self.genres = DemoGenres(lambda title: next((t.get("tags") for t in TRACKS.values()
                                                          if t["title"] == title), []))
         else:
-            self.genres = Genres(base / "vibedeck-genres.json")
+            self.genres = Genres(base / "vibedeck-genres.json", gsb_key=cfg.get("getsongbpm_api_key", ""))
         self.n = int(cfg.get("suggestions", 8))
         self.auto_match = bool(cfg.get("auto_match", True))
         with self._lock:
@@ -364,8 +364,13 @@ def make_handler(engine: Engine):
                                            key=st.get("tidal_id") or f"{st.get('artist','')}|{st.get('title','')}"))
                 if u.path == "/api/genre":
                     st = engine.bridge.state()
-                    cur = (engine.suggestions(st) or {}).get("current") or {}
-                    res = engine.genres.get(cur.get("isrc") or "", st.get("title", ""), st.get("artist", ""))
+                    isrc = ""
+                    try:   # just this track's ISRC (cached), no need to wait for the suggestions
+                        if st.get("tidal_id") and engine.tidal.enabled:
+                            isrc = (engine.tidal.get_track(st["tidal_id"]) or {}).get("isrc") or ""
+                    except Exception as e:  # noqa: BLE001
+                        log.debug("isrc lookup failed: %s", e)
+                    res = engine.genres.get(isrc, st.get("title", ""), st.get("artist", ""))
                     return self._json(dict(res, key=st.get("tidal_id") or f"{st.get('artist','')}|{st.get('title','')}"))
                 if u.path == "/api/queue":
                     q = engine.bridge.queue_list()

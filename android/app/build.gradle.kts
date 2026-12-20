@@ -24,8 +24,8 @@ android {
         applicationId = "io.github.latchdrift.vibedeck"
         minSdk = 26
         targetSdk = 36
-        versionCode = 16
-        versionName = "0.8.1"
+        versionCode = 17
+        versionName = "0.8.2"
         ndk {
             // 64-bit phones/tablets plus 32-bit ARM, which most Android TVs run
             // (Chaquopy ships 32-bit ARM only up to Python 3.11)

@@ -95,19 +95,22 @@ def analyze_samples(y, sr: int = SR) -> dict | None:
     flux = np.maximum(flux, 0)
     fps = sr / hop
     ac = np.correlate(flux, flux, mode="full")[flux.size - 1:]
-    lo, hi = int(fps * 60 / 200), int(fps * 60 / 60)
-    lags = np.arange(lo, hi + 1)
-    bpms = 60.0 * fps / lags
-    prior = np.exp(-0.5 * (np.log2(bpms / 120.0) / 0.9) ** 2)
-    score = ac[lags] * prior
-    i = int(np.argmax(score))
-    lag = float(lags[i])
-    if 0 < i < len(lags) - 1:  # parabolic refinement
-        a, b, c = score[i - 1], score[i], score[i + 1]
-        d = (a - 2 * b + c)
-        if d:
-            lag += 0.5 * (a - c) / d
-    bpm = 60.0 * fps / lag
+    ac = ac / (ac[0] or 1.0)
+
+    def at(lag):   # autocorrelation at a fractional lag (linear interpolation)
+        lag = np.asarray(lag, dtype=np.float64)
+        i0 = np.clip(np.floor(lag).astype(int), 0, ac.size - 2)
+        f = lag - i0
+        return ac[i0] * (1 - f) + ac[i0 + 1] * f
+
+    # Score each tempo of one octave (78-156 BPM) together with its half and
+    # double: a beat at T also shows up at T/2 and 2T, and picking the single
+    # highest peak flips octaves at random (92 BPM read as 184, 175 as 87).
+    # DJ tools show tempos in one octave for the same reason.
+    bpms = np.arange(78.0, 156.0, 0.1)
+    lag1 = 60.0 * fps / bpms
+    score = at(lag1) + 0.5 * at(lag1 * 2) + 0.5 * at(lag1 / 2) + 0.25 * at(lag1 * 4)
+    bpm = float(bpms[int(np.argmax(score))])
 
     # ---- key: chroma + Krumhansl profiles -------------------------------
     n_fft2, hop2 = 4096, 2048

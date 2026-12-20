@@ -128,6 +128,8 @@ class AudioFeatures:
         hit = self._cache.get(key)
         if not hit:
             return None
+        if not hit.get("v") and (hit.get("bpm") or 0) >= 160:
+            return None   # from before 0.8.2: may be Deezer's doubled tempo, ask again
         if hit.get("bpm") is None and hit.get("camelot") is None:
             # a miss: retry after a while (sources keep growing)
             if time.time() - hit.get("t", 0) > RETRY_MISS_DAYS * 86400:
@@ -168,7 +170,7 @@ class AudioFeatures:
 
     def lookup(self, t: dict) -> dict:
         """Ask the sources for one track. Never raises."""
-        out = {"bpm": None, "camelot": None, "t": time.time()}
+        out = {"bpm": None, "camelot": None, "t": time.time(), "v": 2}
         if t.get("isrc"):
             try:
                 out["bpm"] = self.deezer_bpm(str(t["isrc"]))
@@ -178,7 +180,14 @@ class AudioFeatures:
             g = self.getsongbpm(t.get("artist", ""), t.get("title", ""))
             if g:
                 out["camelot"] = g.get("camelot")
-                out["bpm"] = out["bpm"] or g.get("bpm")
+                # Both sources sometimes read the tempo double (Deezer: Creep
+                # as 175 instead of 92; GetSongBPM: Master of Puppets as 220).
+                # When one is about twice the other, the lower one is the beat.
+                d, s = out["bpm"], g.get("bpm")
+                if d and s and 1.85 <= max(d, s) / min(d, s) <= 2.15:
+                    out["bpm"] = min(d, s)
+                else:
+                    out["bpm"] = d or s
         except Exception as e:  # noqa: BLE001
             log.debug("getsongbpm failed for %s - %s: %s", t.get("artist"), t.get("title"), e)
         return out
@@ -221,9 +230,9 @@ class AudioFeatures:
         if not key or not self.can_estimate:
             return None
         hit = self._cache.get("est:" + key)
-        if hit is not None:
+        if hit is not None and (hit.get("v") or not hit.get("bpm") or 78 <= hit["bpm"] < 156):
             return hit
-        res = {"bpm": None, "camelot": None, "t": time.time()}
+        res = {"bpm": None, "camelot": None, "t": time.time(), "v": 2}
         try:
             url = self.deezer_preview(t)
             if url:

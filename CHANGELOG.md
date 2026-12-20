@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.2 — 2026-12-20
+- **No more stale genre.** The genre line clears the moment a song ends or changes and shows "Cargando género…" until the new one arrives; an answer that belongs to another song is never shown (same check for lyrics).
+- **Full genre names.** Deezer's shortened genres are written out ("Alternativo" → "Rock alternativo", "Electro" → "Electrónica"), and a sub-genre that only repeats the main one in English ("alternative rock") is skipped.
+- **Main genre double-checked.** Deezer files whole albums under one genre and sometimes misses (Three Days Grace as "Pop"). The main genre is now checked against the song's or artist's MusicBrainz genres; when they point to another family (rock, metal, salsa…), that family wins. Broad Deezer genres that cover it ("Música latina" for a salsa song) are kept.
+- **MusicBrainz busy? GetSongBPM steps in.** MusicBrainz allows about one request per second per network and answers 503 above that (easy to hit with VibeDeck on the PC, tablet and TV at once). After a 503 VibeDeck now rests 1 min, then 2, 4… up to 30 min, and meanwhile takes the artist's genres from GetSongBPM (same key as BPM/key) to check the main genre and fill the sub-genres. A failed genre retries every 90 s instead of 20 s.
+- **No more double tempo.** Deezer reads some songs at twice their tempo (Creep, Last Resort, Going Under all showed 175 BPM). When Deezer and GetSongBPM disagree by about 2×, the lower one wins; tempos cached before 0.8.2 at 160 BPM or more are asked again.
+- **Manual matching stays in one octave.** The preview analysis (PC and Android) now scores each tempo together with its half and double and reports it between 78 and 156 BPM, like DJ software, instead of flipping octaves (92 → 184).
+- If MusicBrainz can't be reached, the console shows a warning with the reason.
+- **Sturdier sub-genres.** The MusicBrainz ISRC lookup now asks only for the standard includes (artists, genres), and if that lookup fails the artist's genres are still used.
+- **Faster genre.** It no longer waits for the suggestions to be built: it looks up just the song's ISRC (already cached) and goes straight to Deezer and MusicBrainz.
+
 ## 0.8.1 — 2026-12-20
 - **Genre and sub-genres.** A new line under the song shows the main genre in the accent color and up to two sub-genres, like *ROCK · Hard rock · Glam metal*; it also shows under the record in lyrics mode. The main genre comes from Deezer (the album's genre, matched by ISRC) and the sub-genres from MusicBrainz community genres for the recording, or the artist's when the recording has none (hover to see which). MusicBrainz is queried at most once per second with VibeDeck's own User-Agent, and everything is cached on disk.
 - Title and artist lines are a bit smaller to make room.

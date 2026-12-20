@@ -9,9 +9,11 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
+import kotlin.math.floor
 import kotlin.math.ln
 import kotlin.math.log2
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -201,25 +203,31 @@ object AudioAnalyzer {
             smooth[i] = max(0.0, flux[i] - s / k)
         }
         val fps = SR.toDouble() / hop
-        val lo = (fps * 60 / 200).toInt(); val hi = (fps * 60 / 60).toInt()
-        val score = DoubleArray(hi - lo + 1)
-        for (li in score.indices) {
-            val lag = lo + li
+        // autocorrelation up to 4 beats of the slowest tempo, normalized
+        val maxLag = min(smooth.size - 2, (fps * 60 / 78 * 4).toInt() + 2)
+        val ac = DoubleArray(max(2, maxLag + 2))
+        for (lag in 0..maxLag) {
             var s = 0.0
             for (i in 0 until smooth.size - lag) s += smooth[i] * smooth[i + lag]
-            val bpm = 60.0 * fps / lag
-            val z = log2(bpm / 120.0) / 0.9
-            score[li] = s * exp(-0.5 * z * z)
+            ac[lag] = s
         }
-        var bi = 0
-        for (i in score.indices) if (score[i] > score[bi]) bi = i
-        var lag = (lo + bi).toDouble()
-        if (bi > 0 && bi < score.size - 1) {
-            val a = score[bi - 1]; val b = score[bi]; val c = score[bi + 1]
-            val d = a - 2 * b + c
-            if (d != 0.0) lag += 0.5 * (a - c) / d
+        val ac0 = if (ac[0] != 0.0) ac[0] else 1.0
+        for (i in ac.indices) ac[i] /= ac0
+        fun at(lag: Double): Double {
+            val i0 = floor(lag).toInt().coerceIn(0, ac.size - 2)
+            val f = lag - i0
+            return ac[i0] * (1 - f) + ac[i0 + 1] * f
         }
-        val bpm = 60.0 * fps / lag
+        // One octave (78-156 BPM), each tempo scored with its half and double,
+        // so a 92 BPM song isn't read as 184 (same as audio_analysis.py).
+        var bpm = 78.0; var best = -1e18
+        var t = 78.0
+        while (t < 156.0) {
+            val l1 = 60.0 * fps / t
+            val sc = at(l1) + 0.5 * at(l1 * 2) + 0.5 * at(l1 / 2) + 0.25 * at(l1 * 4)
+            if (sc > best) { best = sc; bpm = t }
+            t += 0.1
+        }
 
         // key: chroma + Krumhansl-Kessler profiles
         val n2 = 4096; val spec2 = stft(y, n2, 2048)

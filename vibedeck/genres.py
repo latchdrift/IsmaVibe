@@ -5,6 +5,9 @@
   the recording has none, the artist's genres. MusicBrainz asks for at most one
   request per second and a meaningful User-Agent, so calls are serialized and
   spaced, and every answer is cached on disk.
+- Backup community source: the artist's genres on GetSongBPM (same key as for
+  BPM/key). Used when MusicBrainz is busy or declines (it answers 503 when an
+  IP goes over ~1 request/second, e.g. several VibeDecks on the same network).
 """
 
 from __future__ import annotations
@@ -23,9 +26,72 @@ log = logging.getLogger("vibedeck.genres")
 
 DEEZER = "https://api.deezer.com"
 MB = "https://musicbrainz.org/ws/2"
+GSB_SEARCH = "https://api.getsong.co/search/"
 UA = f"VibeDeck/{__version__} ( https://github.com/latchdrift/Sonos-VibeDeck )"
 MISS_RETRY = 3 * 24 * 3600
 MAX_SUBS = 2
+
+
+# Deezer's broad genres, some of which come shortened ("Alternativo" means
+# alternative rock). Keys are lower-case, in Spanish and English.
+FULL_NAME = {"alternativo": "Rock alternativo", "alternative": "Alternative rock",
+             "electro": "Electrónica"}
+
+
+# same genre written another way (MusicBrainz is in English): not repeated as a sub-genre
+SAME_AS = {"rock alternativo": {"alternative rock", "alternative"}, "alternative rock": {"alternative"},
+           "electrónica": {"electronic", "electronica"}, "música latina": {"latin"}, "latin music": {"latin"},
+           "clásica": {"classical"}, "rap/hip hop": {"hip hop", "rap"}, "soul & funk": {"soul", "funk"}}
+
+
+# Broad families, to check Deezer's album genre against what the community says
+# about the song/artist. (keyword in a MusicBrainz genre -> family, label shown)
+FAMILIES = [("metal", "Metal"), ("punk", "Punk"), ("rock", "Rock"), ("grunge", "Rock"),
+            ("hip hop", "Hip hop"), ("rap", "Hip hop"), ("trap", "Hip hop"),
+            ("reggaeton", "Reggaetón"), ("salsa", "Salsa"), ("merengue", "Merengue"), ("bachata", "Bachata"),
+            ("cumbia", "Cumbia"), ("vallenato", "Vallenato"), ("latin", "Música latina"), ("bolero", "Bolero"),
+            ("house", "Electrónica"), ("techno", "Electrónica"), ("trance", "Electrónica"), ("electro", "Electrónica"),
+            ("edm", "Electrónica"), ("drum and bass", "Electrónica"), ("synth", "Electrónica"),
+            ("jazz", "Jazz"), ("blues", "Blues"), ("reggae", "Reggae"), ("ska", "Ska"), ("country", "Country"),
+            ("folk", "Folk"), ("classical", "Clásica"), ("r&b", "R&B"), ("soul", "Soul & Funk"), ("funk", "Soul & Funk"),
+            ("disco", "Disco"), ("pop", "Pop")]
+DEEZER_FAMILY = {"rock alternativo": "Rock", "alternative rock": "Rock", "rock": "Rock", "metal": "Metal",
+                 "pop": "Pop", "electrónica": "Electrónica", "electronic": "Electrónica", "dance": "Electrónica",
+                 "rap/hip hop": "Hip hop", "reggaetón": "Reggaetón", "reggaeton": "Reggaetón", "salsa": "Salsa",
+                 "jazz": "Jazz", "blues": "Blues", "reggae": "Reggae", "country": "Country", "folk": "Folk",
+                 "clásica": "Clásica", "classical": "Clásica", "r&b": "R&B", "soul & funk": "Soul & Funk"}
+
+
+LATIN = {"Salsa", "Merengue", "Bachata", "Cumbia", "Vallenato", "Reggaetón", "Bolero", "Música latina"}
+UMBRELLA = {"latin music": LATIN, "música latina": LATIN, "latina": LATIN, "latinoamericana": LATIN, "latin": LATIN,
+            "rock": {"Rock", "Metal", "Punk"}, "rock alternativo": {"Rock", "Metal", "Punk"},
+            "alternative rock": {"Rock", "Metal", "Punk"}, "metal": {"Metal"},
+            "rap/hip hop": {"Hip hop", "Reggaetón"}, "dance": {"Electrónica", "Disco", "Pop"}}
+
+
+def fits(deezer_main: str, fam: str) -> bool:
+    low = (deezer_main or "").lower()
+    return fam in UMBRELLA.get(low, set()) or DEEZER_FAMILY.get(low) == fam
+
+
+def family_of(names_counts: list[tuple[str, int]]) -> str:
+    """Most voted broad family among MusicBrainz genres ('' if none matches)."""
+    score: dict[str, float] = {}
+    for name, count in names_counts:
+        n = name.lower()
+        for kw, fam in FAMILIES:
+            if kw in n:
+                score[fam] = score.get(fam, 0) + max(1, count)
+                break
+    if not score:
+        return ""
+    # ties: the more specific family wins, "Pop" (the catch-all) last
+    order = [fam for _, fam in FAMILIES]
+    return max(score, key=lambda f: (score[f], -order.index(f)))
+
+
+def full_genre(name: str) -> str:
+    return FULL_NAME.get((name or "").strip().lower(), (name or "").strip())
 
 
 def _nice(name: str) -> str:
@@ -34,7 +100,11 @@ def _nice(name: str) -> str:
 
 
 class Genres:
-    def __init__(self, cache_file: Path | None = None, session: requests.Session | None = None):
+    def __init__(self, cache_file: Path | None = None, session: requests.Session | None = None,
+                 gsb_key: str = ""):
+        self.gsb_key = (gsb_key or "").strip()
+        self._mb_off_until = 0.0   # back off after a 503 instead of insisting
+        self._mb_backoff = 60.0
         self.cache_file = Path(cache_file) if cache_file else None
         self.http = session or requests.Session()
         self.http.headers["User-Agent"] = UA
@@ -67,13 +137,23 @@ class Genres:
         return r.json()
 
     def _mb(self, path: str, params: dict):
-        """MusicBrainz: one request at a time, at least 1.1 s apart."""
+        """MusicBrainz: one request at a time, at least 1.1 s apart; after a 503
+        it rests 1 min, then 2, 4… up to 30 min."""
+        if time.time() < self._mb_off_until:
+            raise RuntimeError("musicbrainz resting after 503")
         with self._mb_lock:
             wait = self._mb_last + 1.1 - time.time()
             if wait > 0:
                 time.sleep(wait)
             try:
-                return self._get(MB + path, dict(params, fmt="json"))
+                out = self._get(MB + path, dict(params, fmt="json"))
+                self._mb_backoff = 60.0
+                return out
+            except RuntimeError:
+                self._mb_off_until = time.time() + self._mb_backoff
+                log.warning("musicbrainz busy (503), resting %d s", self._mb_backoff)
+                self._mb_backoff = min(self._mb_backoff * 2, 1800.0)
+                raise
             finally:
                 self._mb_last = time.time()
 
@@ -92,7 +172,29 @@ class Genres:
             return ""
         a = self._get(f"{DEEZER}/album/{alb}") or {}
         names = [g.get("name", "") for g in (a.get("genres") or {}).get("data") or []]
-        return next((n for n in names if n), "")
+        return full_genre(next((n for n in names if n), ""))
+
+    def gsb_genres(self, title: str, artist: str) -> list[tuple[str, int]]:
+        """Artist genres from GetSongBPM. They come in alphabetical order
+        (country, pop, rock), not by importance, so all weigh the same."""
+        if not self.gsb_key or not (title and artist):
+            return []
+        from .audio_features import _clean_title, _first_artist, _norm
+        art, ttl = _first_artist(artist), _clean_title(title)
+        res = self._get(GSB_SEARCH, {"api_key": self.gsb_key, "type": "both",
+                                     "lookup": f"song:{ttl} artist:{art}", "limit": 5}) or {}
+        hits = res.get("search")
+        if not isinstance(hits, list):
+            res = self._get(GSB_SEARCH, {"api_key": self.gsb_key, "type": "artist", "lookup": art, "limit": 3}) or {}
+            hits = [{"artist": a} for a in res.get("search") or []] if isinstance(res.get("search"), list) else []
+        want = _norm(art)
+        for h in hits:
+            a = h.get("artist") or {}
+            got = _norm(a.get("name", ""))
+            if want and got and (want in got or got in want) and a.get("genres"):
+                g = [x for x in a["genres"] if x]
+                return [(x, 1) for x in g]
+        return []
 
     @staticmethod
     def _top(genres: list) -> list[str]:
@@ -103,7 +205,11 @@ class Genres:
         """(genres, 'recording'|'artist')"""
         artist_id = None
         if isrc:
-            res = self._mb(f"/isrc/{isrc}", {"inc": "genres artist-credits"}) or {}
+            try:
+                res = self._mb(f"/isrc/{isrc}", {"inc": "artists genres"}) or {}
+            except requests.HTTPError as e:   # an odd ISRC shouldn't hide the artist's genres
+                log.info("musicbrainz isrc %s: %s", isrc, e)
+                res = {}
             counts: dict[str, int] = {}
             for rec in res.get("recordings") or []:
                 for g in rec.get("genres") or []:
@@ -112,7 +218,7 @@ class Genres:
                     credit = (rec.get("artist-credit") or [{}])[0]
                     artist_id = (credit.get("artist") or {}).get("id")
             if counts:
-                return [n for n, _ in sorted(counts.items(), key=lambda x: -x[1])], "recording"
+                return sorted(counts.items(), key=lambda x: -x[1]), "recording"
         if not artist_id and artist:
             res = self._mb("/artist", {"query": f'artist:"{artist}"', "limit": 1}) or {}
             hit = (res.get("artists") or [None])[0]
@@ -120,7 +226,8 @@ class Genres:
                 artist_id = hit.get("id")
         if artist_id:
             a = self._mb(f"/artist/{artist_id}", {"inc": "genres"}) or {}
-            return self._top(a.get("genres")), "artist"
+            g = sorted((x for x in a.get("genres") or [] if x.get("name")), key=lambda x: -int(x.get("count") or 0))
+            return [(x["name"], int(x.get("count") or 0)) for x in g], "artist"
         return [], ""
 
     # ------------------------------------------------------------- public
@@ -131,6 +238,8 @@ class Genres:
         k = isrc or f"{artist.lower()}|{title.lower()}"
         with self._lock:
             hit = self._cache.get(k)
+        if hit and hit.get("from") == "gsb" and not hit.get("v"):
+            hit = None   # first GetSongBPM answers weighed alphabetical order: redo
         if hit and (hit.get("main") or hit.get("subs") or time.time() - hit.get("at", 0) < MISS_RETRY):
             return hit
         try:
@@ -141,16 +250,34 @@ class Genres:
         try:
             names, src = self.mb_genres(isrc, artist)
         except (requests.RequestException, RuntimeError, ValueError) as e:
-            log.info("musicbrainz genres failed for %s – %s: %s", artist, title, e)
-            return {"main": main, "subs": [], "from": "", "partial": True}   # not cached: retry later
+            log.warning("musicbrainz genres failed for %s – %s: %s", artist, title, e)
+            names, src = [], ""
+            try:
+                names = self.gsb_genres(title, artist)
+                src = "gsb" if names else ""
+            except (requests.RequestException, RuntimeError, ValueError) as e2:
+                log.info("getsongbpm genres failed for %s – %s: %s", artist, title, e2)
+            if not names:
+                return {"main": main, "subs": [], "from": "", "partial": True,
+                        "error": str(e)[:200]}   # not cached: retry later
+        # Deezer files whole albums under one genre and sometimes misses (a rock
+        # band's album as "Pop"). When the song's/artist's genres point to another
+        # family, that family wins.
+        fam = family_of(names)
+        if fam and not fits(main, fam):
+            main = fam
+        names = [n for n, _ in names]
         low = main.lower()
+        skip = {low} | SAME_AS.get(low, set())
         subs = []
+        if src == "gsb" and low != "pop":
+            skip.add("pop")
         for n in names:
-            if n.lower() != low and n.lower() not in (s.lower() for s in subs):
+            if n.lower() not in skip and n.lower() not in (s.lower() for s in subs):
                 subs.append(_nice(n))
             if len(subs) >= MAX_SUBS:
                 break
-        out = {"main": main, "subs": subs, "from": src if subs else "", "at": int(time.time())}
+        out = {"main": main, "subs": subs, "from": src if (subs or src == "gsb") else "", "at": int(time.time()), "v": 2}
         with self._lock:
             self._cache[k] = out
             if len(self._cache) > 3000:

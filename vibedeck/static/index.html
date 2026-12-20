@@ -183,6 +183,9 @@ input[type=range]{width:min(200px,100%);accent-color:var(--acc);height:28px}
 .genre{margin-top:5px;font-size:12.5px;color:#c9c3d6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:1.2em}
 .genre b{color:var(--acc);font-weight:800;letter-spacing:1.2px;text-transform:uppercase;font-size:.88em}
 .genre i{font-style:normal;color:var(--mut);margin:0 .45em}
+.genre .gload{color:var(--mut);font-style:italic;opacity:.8;animation:gl 1.2s ease-in-out infinite alternate}
+@keyframes gl{from{opacity:.35}to{opacity:.85}}
+html.lite .genre .gload{animation:none}
 #lyrinfo .genre{max-width:100%}
 /* lyrics mode: LP on the left, lyrics scrolling on the right */
 #lyrbox,#lyrinfo{display:none}
@@ -914,6 +917,7 @@ function tick(){
     $("#ringpg").style.strokeDashoffset = RING * (1 - f);
     // walk the needle toward the label; only touch the style when it visibly moves
     if (lyricsOn) lyrPlace(false, seekDrag !== null ? seekDrag * S.duration : p);
+    if (genreKey && S.duration && p >= S.duration - 0.5) genreLoading();   // song is over
     const a = Math.round(g * 400) / 400;
     if (a !== armP){ armP = a; $("#arm").style.setProperty("--armp", a); }
   }
@@ -999,19 +1003,34 @@ addEventListener("keydown", e => {
 addEventListener("pointerdown", () => { if (kbMode){ kbMode = false; document.body.classList.remove("kb"); } });
 // the Android app calls this on the remote's Back button; true = handled here
 // ---- genre line (Deezer main genre + MusicBrainz sub-genres)
+// never leave the previous song's genre on screen: clear it when the song ends
+// or changes, and say we're looking while the new one loads
+let genreKey = null;
+function genreLoading(){
+  genreKey = null;
+  for (const id of ["#genre", "#lyrgenre"]){ $(id).innerHTML = '<span class="gload">Cargando género…</span>'; $(id).title = ""; }
+}
 async function loadGenre(){
   const k = lastKey;
-  $("#genre").textContent = $("#lyrgenre").textContent = "";
+  clearTimeout(loadGenre._t);
+  genreLoading();
   let g;
-  try { g = await api("/api/genre"); } catch(e){ return; }
+  try { g = await api("/api/genre"); } catch(e){ g = null; }
   if (lastKey !== k) return;
+  // the server answers for whatever is playing *now*: only show it if it's this song
+  if (!g || (g.key && g.key !== k)){
+    loadGenre._t = setTimeout(() => { if (lastKey === k) loadGenre(); }, 3000);
+    return;
+  }
+  if (!g.main && !(g.subs || []).length){ for (const id of ["#genre", "#lyrgenre"]) $(id).textContent = ""; genreKey = k; return; }
   const parts = [];
   if (g.main) parts.push(`<b>${esc(g.main)}</b>`);
   (g.subs || []).forEach(s => parts.push(esc(s)));
   const html = parts.join("<i>·</i>");
-  const tip = g.from === "artist" ? "Subgéneros del artista (MusicBrainz)" : g.subs && g.subs.length ? "Género: Deezer · Subgéneros: MusicBrainz" : "Género: Deezer";
+  const tip = g.from === "gsb" ? "Género del artista (GetSongBPM)" : g.from === "artist" ? "Subgéneros del artista (MusicBrainz)" : g.subs && g.subs.length ? "Género: Deezer · Subgéneros: MusicBrainz" : "Género: Deezer";
   for (const id of ["#genre", "#lyrgenre"]){ $(id).innerHTML = html; $(id).title = tip; }
-  if (g.partial){ clearTimeout(loadGenre._t); loadGenre._t = setTimeout(() => { if (lastKey === k) loadGenre(); }, 20000); }
+  genreKey = k;
+  if (g.partial){ loadGenre._t = setTimeout(() => { if (lastKey === k) loadGenre(); }, 90000); }
 }
 
 // ---- lyrics panel (LRCLIB): synced lines follow the song, plain lyrics scroll with it
@@ -1031,6 +1050,7 @@ async function loadLyrics(){
   let d;
   try { d = await api("/api/lyrics"); } catch(e){ d = {status: "error"}; }
   if (lastKey !== k) return;                       // the song changed meanwhile
+  if (d.key && d.key !== k) d = {status: "error"}; // answered for another song: ask again
   if (d.status === "error"){
     $("#lyrnote").textContent = "No pude traer la letra. Reintentando…";
     clearTimeout(loadLyrics._t); loadLyrics._t = setTimeout(() => { if (lyricsOn && lastKey === k) loadLyrics(); }, 15000);

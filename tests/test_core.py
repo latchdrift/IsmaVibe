@@ -388,10 +388,117 @@ def test_genres_deezer_plus_musicbrainz(tmp_path, monkeypatch):
             ("/isrc/", R(200, {"recordings": [{"genres": [{"name": "salsa", "count": 3}, {"name": "salsa dura", "count": 2}],
                                                "artist-credit": [{"artist": {"id": "B"}}]}]}))])
     out = G.Genres(None, session=s2).get("CO123", "Song", "Band")
-    assert out == {"main": "Latin Music", "subs": ["Salsa", "Salsa dura"], "from": "recording", "at": out["at"]}
+    assert out == {"main": "Latin Music", "subs": ["Salsa", "Salsa dura"], "from": "recording", "at": out["at"], "v": 2}
 
     # MusicBrainz busy: keep the Deezer genre, don't cache, flag partial
     s3 = S([("/track/isrc:", R(200, {"album": {"id": 9}})), ("/album/9", R(200, {"genres": {"data": [{"name": "Pop"}]}})),
             ("musicbrainz", R(503))])
     out = G.Genres(None, session=s3).get("X1", "S", "A")
     assert out["main"] == "Pop" and out["partial"]
+
+
+def test_genre_full_names(monkeypatch):
+    from vibedeck import genres as G
+    from vibedeck.genres import Genres
+    monkeypatch.setattr(G.time, "sleep", lambda s: None)
+
+    class R:
+        def __init__(self, code, body=None): self.status_code, self._b = code, body
+        def json(self): return self._b
+        def raise_for_status(self): pass
+
+    class S:
+        headers = {}
+        def __init__(self): self.params = []
+        def get(self, url, params=None, timeout=None):
+            self.params.append(dict(params or {}))
+            if "/track/isrc:" in url: return R(200, {"album": {"id": 1}})
+            if "/album/1" in url: return R(200, {"genres": {"data": [{"name": "Alternativo"}]}})
+            if "/isrc/" in url: return R(200, {"recordings": [{"genres": [], "artist-credit": [{"artist": {"id": "FF"}}]}]})
+            if "/artist/FF" in url: return R(200, {"genres": [{"name": "alternative rock", "count": 20},
+                                                              {"name": "post-grunge", "count": 12}, {"name": "hard rock", "count": 8}]})
+            return R(404)
+    s = S()
+    out = Genres(None, session=s).get("USRW30700007", "The Pretender", "Foo Fighters")
+    assert out["main"] == "Rock alternativo"                 # never the cut-down "Alternativo"
+    assert out["subs"] == ["Post-grunge", "Hard rock"]       # "alternative rock" isn't repeated
+    assert any(p.get("inc") == "artists genres" for p in s.params)
+
+
+def test_genre_family_overrides_wrong_album_genre(monkeypatch):
+    from vibedeck import genres as G
+    monkeypatch.setattr(G.time, "sleep", lambda s: None)
+
+    class R:
+        def __init__(self, code, body=None): self.status_code, self._b = code, body
+        def json(self): return self._b
+        def raise_for_status(self): pass
+
+    class S:
+        headers = {}
+        def get(self, url, params=None, timeout=None):
+            if "/track/isrc:" in url: return R(200, {"album": {"id": 2}})
+            if "/album/2" in url: return R(200, {"genres": {"data": [{"name": "Pop"}]}})
+            if "/isrc/" in url: return R(200, {"recordings": [{"genres": [], "artist-credit": [{"artist": {"id": "TDG"}}]}]})
+            if "/artist/TDG" in url: return R(200, {"genres": [{"name": "alternative metal", "count": 9}, {"name": "post-grunge", "count": 8},
+                                                               {"name": "hard rock", "count": 7}, {"name": "nu metal", "count": 3}]})
+            return R(404)
+    out = G.Genres(None, session=S()).get("CAX1", "I Hate Everything About You", "Three Days Grace")
+    assert out["main"] in ("Metal", "Rock") and out["main"] != "Pop"
+    assert out["subs"][:2] == ["Alternative metal", "Post-grunge"]
+
+
+def test_genre_backup_when_musicbrainz_busy(monkeypatch):
+    from vibedeck import genres as G
+    monkeypatch.setattr(G.time, "sleep", lambda s: None)
+
+    class R:
+        def __init__(self, code, body=None): self.status_code, self._b = code, body
+        def json(self): return self._b
+        def raise_for_status(self): pass
+
+    class S:
+        headers = {}
+        calls = []
+        def get(self, url, params=None, timeout=None):
+            self.calls.append(url)
+            if "/track/isrc:" in url: return R(200, {"album": {"id": 3}})
+            if "/album/3" in url: return R(200, {"genres": {"data": [{"name": "Pop"}]}})
+            if "musicbrainz" in url: return R(503)
+            if "getsong" in url: return R(200, {"search": [{"title": "Hotel California",
+                                                         "artist": {"name": "Eagles", "genres": ["country", "pop", "rock"]}}]})
+            return R(404)
+    s = S()
+    g = G.Genres(None, session=s, gsb_key="k")
+    out = g.get("USX1", "Hotel California (2013 Remaster)", "Eagles")
+    assert out["main"] == "Rock" and out["subs"] == ["Country"] and out["from"] == "gsb"
+    mb_before = sum("musicbrainz" in u for u in s.calls)
+    g.get("USX2", "Take It Easy", "Eagles")      # MB is resting: not asked again
+    assert sum("musicbrainz" in u for u in s.calls) == mb_before
+
+
+def test_bpm_prefers_getsongbpm_over_doubled_deezer(monkeypatch):
+    from vibedeck.audio_features import AudioFeatures
+    f = AudioFeatures("k", None)
+    monkeypatch.setattr(f, "deezer_bpm", lambda isrc: 175.2)
+    monkeypatch.setattr(f, "getsongbpm", lambda a, t: {"bpm": 92.0, "camelot": "5B"})
+    out = f.lookup({"isrc": "GBAYE9200070", "artist": "Radiohead", "title": "Creep"})
+    assert out["bpm"] == 92.0 and out["camelot"] == "5B" and out["v"] == 2
+    f._cache["isrc:OLD"] = {"bpm": 175.2, "camelot": None, "t": 1}
+    assert f._cached("isrc:OLD") is None          # old doubled value is asked again
+
+
+def test_tempo_estimate_keeps_one_octave():
+    import numpy as np
+    from vibedeck.audio_analysis import analyze_samples, SR
+    rng = np.random.default_rng(1)
+    for bpm in (84, 92, 128):
+        y = np.zeros(SR * 30); beat = 60 / bpm; t = 0.0; i = 0
+        L = int(0.08 * SR); env = np.exp(-np.arange(L) / (0.02 * SR))
+        while t < 29.5:
+            n = int(t * SR)
+            y[n:n + L] += np.sin(2 * np.pi * 60 * np.arange(L) / SR) * env * (1 if i % 2 == 0 else 0.3)
+            if i % 2: y[n:n + L] += rng.standard_normal(L) * env * 0.8
+            t += beat; i += 1
+        y += 0.05 * rng.standard_normal(y.size)
+        assert abs(analyze_samples(y)["bpm"] - bpm) < 1.5
