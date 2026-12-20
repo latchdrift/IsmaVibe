@@ -40,6 +40,11 @@ Polishing it step by step. ✅ = done.
 - ✅ Lite drawing mode, freeze recovery, no error page at start
 - ✅ Automatic full/lite per device (device check + a one-time frame-rate test) and a manual setting
 
+## v0.8.0 — the big one
+- ✅ Lyrics mode (LRCLIB, synced lines)
+- ✅ Closer = better vibe (inner and outer ring), filters that highlight
+- ✅ Quick guide, automatic manual matching, needle that follows the song
+
 ## Next ideas
 - [ ] One Auto-DJ per zone: decks announce themselves on the home network; a second deck keeps its Auto-DJ off and shows "Auto-DJ active on: <device>" (the queue safety net is already in v0.7.0)
 - [ ] "Sign in with TIDAL" button (official TIDAL login, so users don't need developer keys)

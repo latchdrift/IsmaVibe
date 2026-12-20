@@ -301,3 +301,50 @@ def test_auto_matching_needs_no_tap():
             break
         time.sleep(0.02)
     assert e.suggestions(st("3"))["current"]["est"] is True
+
+
+def test_lyrics_lookup_and_cache(tmp_path):
+    from vibedeck.lyrics import Lyrics
+
+    class R:
+        def __init__(self, code, body=None, headers=None):
+            self.status_code, self._b, self.headers = code, body, headers or {}
+        def json(self): return self._b
+        def raise_for_status(self):
+            if self.status_code >= 400: raise RuntimeError(self.status_code)
+
+    class S:
+        def __init__(self, script): self.script, self.calls, self.headers = script, [], {}
+        def get(self, url, params=None, timeout=None):
+            self.calls.append((url.rsplit("/", 1)[-1], dict(params or {})))
+            return self.script(url, params or {})
+
+    # exact /get misses (album differs), search finds the right duration with synced lyrics
+    def script(url, p):
+        if url.endswith("/get"):
+            return R(404)
+        return R(200, [{"trackName": "Bebete Vãobora", "artistName": "Jorge Ben", "duration": 300,
+                        "syncedLyrics": "[00:01.00] far"},
+                       {"trackName": "Bebete Vãobora (Remastered)", "artistName": "Jorge Ben Jor", "duration": 181,
+                        "syncedLyrics": "[00:05.00] uno\n[00:09.50] dos"}])
+    s = S(script)
+    ly = Lyrics(tmp_path / "ly.json", session=s)
+    assert "VibeDeck/" in s.headers["User-Agent"]
+    out = ly.get("Bebete Vãobora (Remastered)", "Jorge Ben Jor", "Ao Vivo", 180)
+    assert out["status"] == "synced" and out["lines"] == [[5.0, "uno"], [9.5, "dos"]]
+    n = len(s.calls)
+    assert ly.get("Bebete Vãobora (Remastered)", "Jorge Ben Jor", "Ao Vivo", 180)["status"] == "synced"
+    assert len(s.calls) == n                       # served from the cache
+    assert (tmp_path / "ly.json").exists()
+
+    # rate limited: error, not cached, and we back off
+    s2 = S(lambda url, p: R(429, headers={"Retry-After": "30"}))
+    ly2 = Lyrics(None, session=s2)
+    assert ly2.get("X", "Y", "", 200)["status"] == "error"
+    calls = len(s2.calls)
+    assert ly2.get("X", "Y", "", 200)["status"] == "error" and len(s2.calls) == calls
+
+    # plain lyrics only
+    s3 = S(lambda url, p: R(200, {"plainLyrics": "a\nb", "syncedLyrics": None}) if url.endswith("/get") else R(200, []))
+    out = Lyrics(None, session=s3).get("Song", "Band", "", 100)
+    assert out["status"] == "plain" and out["plain"] == "a\nb"

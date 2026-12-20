@@ -80,6 +80,7 @@ select{background:var(--panel);color:var(--txt);border:1px solid var(--line);bor
 .sat{position:absolute;display:flex;flex-direction:column;align-items:center;
   opacity:0;transform:scale(.3);transition:opacity .5s, transform .55s cubic-bezier(.2,1.4,.4,1), left .6s, top .6s}
 .sat.in{opacity:1;transform:scale(1)}
+.sat.in.dim{opacity:.28;transform:scale(.9)}
 .sat:active .sdisc{transform:scale(.94)}
 .sdisc{position:relative;width:100%;aspect-ratio:1;transition:transform .15s}
 .sdisc .vinyl{animation-duration:9s}
@@ -176,6 +177,49 @@ input[type=range]{width:min(200px,100%);accent-color:var(--acc);height:28px}
 .kb #seek:focus .knob{opacity:1}
 #qcount{font-size:11px;font-weight:800;min-width:20px;padding:2px 7px;border-radius:999px;text-align:center;
   background:linear-gradient(90deg,var(--acc),var(--acc2));color:#fff}
+/* lyrics mode: LP on the left, lyrics scrolling on the right */
+#lyrbox,#lyrinfo{display:none}
+.lyrics .sat,.lyrics .qbar,.lyrics #msg{display:none!important}
+.lyrics #lyrbox{display:flex;flex-direction:column;position:absolute;top:0;bottom:0;right:0;left:50%;padding:0 2% 0 3%}
+.lyrics #lyrinfo{display:flex;position:absolute;flex-direction:column;align-items:center;gap:8px;text-align:center}
+#lyrinfo .ladj{font-size:13px;color:var(--mut);font-weight:600}
+#lyrinfo .ladj b{color:var(--txt)}
+#lyrinfo .chips{justify-content:center}
+#lyrhead{flex:none;padding-top:6px;color:var(--mut);font-size:12px;letter-spacing:1.2px;text-transform:uppercase;font-weight:700}
+#lyrscroll{position:relative;flex:1;overflow:hidden;
+  -webkit-mask-image:linear-gradient(transparent,#000 16%,#000 80%,transparent);mask-image:linear-gradient(transparent,#000 16%,#000 80%,transparent)}
+#lyrlines{position:absolute;left:0;right:0;top:0;transition:transform .7s cubic-bezier(.25,.8,.3,1);will-change:transform}
+#lyrlines.plain{transition:transform 1.2s linear}
+#lyrlines p{margin:0;padding:.32em 0;font-size:var(--lf,26px);line-height:1.25;font-weight:800;color:rgba(255,255,255,.26);
+  transition:color .35s,opacity .35s}
+#lyrlines p.past{color:rgba(255,255,255,.42)}
+#lyrlines p.now{color:#fff;text-shadow:0 0 24px rgba(255,61,127,.45)}
+#lyrlines p.gap{font-size:calc(var(--lf,26px)*.8)}
+#lyrlines.plain p{color:rgba(255,255,255,.75);font-weight:700}
+#lyrnote{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--mut);font-size:16px;padding:20px}
+#lyrsrc{flex:none;font-size:11px;color:var(--mut);opacity:.7;padding:4px 0 8px}
+.lyrics #stage.lyrv #lyrbox{left:0;top:auto;height:56%;padding:0 4%;text-align:center}
+#lyr.on{background:linear-gradient(90deg,var(--acc),var(--acc2));color:#fff;border-color:transparent}
+/* quick guide */
+#guide{position:fixed;inset:0;z-index:13;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.72);padding:16px}
+#guide.on{display:flex}
+#guide .gp{width:min(860px,100%);max-height:100%;overflow:auto;background:#15131b;border:1px solid rgba(255,255,255,.1);
+  border-radius:22px;padding:22px 24px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+#guide h2{margin:0 0 2px;font-size:22px}
+#guide h2 b{background:linear-gradient(90deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+#guide .gs{margin:0 0 16px;color:var(--mut);font-size:13px}
+#guide h4{margin:12px 0 6px;font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:var(--mut)}
+#guide .gg{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px 18px}
+#guide .gi{display:flex;gap:12px;align-items:center;font-size:13px;line-height:1.32}
+#guide .gi p{margin:0}
+#guide .gi b{color:#fff}
+#guide .sym{flex:none;width:52px;display:flex;justify-content:center;align-items:center;gap:4px}
+#guide .sym .en,#guide .sym .badge{position:static;width:30px;--ef:15px;--bf:12px}
+#guide .sym .badge{width:38px}
+#guide .gbtns{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;align-items:center}
+#guide .gbtns small{margin-right:auto;color:var(--mut);font-size:12px}
+#guide .gok{font:inherit;font-weight:700;border:0;border-radius:999px;padding:10px 22px;color:#fff;cursor:pointer;
+  background:linear-gradient(90deg,var(--acc),var(--acc2))}
 #qpanel{position:fixed;inset:0;z-index:11;display:none;justify-content:flex-end;background:rgba(0,0,0,.5)}
 #qpanel.on{display:flex}
 .qp{width:min(420px,100vw);height:100%;display:flex;flex-direction:column;background:rgba(16,16,22,.97);
@@ -291,6 +335,8 @@ html.lite #app.offline #stage,html.lite #app.offline .transport{filter:none;opac
         <button data-m="always">Siempre</button>
       </div>
     </div>
+    <button class="ib" id="lyr" title="Letra de la canción"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h10M4 11h10M4 16h6"/><path d="M18 17.5V5l3 1.2"/><circle cx="16" cy="17.5" r="2.5"/></svg></button>
+    <button class="ib" id="help" title="Guía rápida: qué significa cada símbolo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.4-2.7 4"/><circle cx="12" cy="17.4" r=".6" fill="currentColor"/></svg></button>
     <button class="ib" id="refresh" title="Nuevas sugerencias"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
     <a class="ib" id="cfg" href="/setup" title="Configuración"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a>
     <button class="ib" id="fs" title="Pantalla completa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
@@ -316,14 +362,20 @@ html.lite #app.offline #stage,html.lite #app.offline .transport{filter:none;opac
       </svg>
     </div>
     <div id="msg">Esperando la canción actual…</div>
+    <div id="lyrinfo"><div class="ladj" id="lyradj"></div><div class="chips" id="lyrchips"></div></div>
+    <div id="lyrbox">
+      <div id="lyrhead">Letra</div>
+      <div id="lyrscroll"><div id="lyrlines"></div><div id="lyrnote"></div></div>
+      <div id="lyrsrc">Letras de LRCLIB.net</div>
+    </div>
   </div>
 
   <div class="qbar">
     <div class="seg vibe" id="seg">
-      <button data-f="keep" class="on">Mantener</button>
+      <button data-f="all" class="on">Todo</button>
+      <button data-f="keep">Mantener ⇔</button>
       <button data-f="up">Subir ⇧</button>
       <button data-f="down">Bajar ⇩</button>
-      <button data-f="all">Todo</button>
     </div>
     <div id="qbtn" role="button" tabindex="0" title="Ver la cola completa"><h3>En cola</h3><span id="qcount" hidden></span></div><span id="adjlast"></span>
     <div class="qrow" id="queue"></div>
@@ -349,6 +401,59 @@ html.lite #app.offline #stage,html.lite #app.offline .transport{filter:none;opac
   </div>
 </div>
 
+<div id="guide" role="dialog" aria-label="Guía rápida"><div class="gp">
+  <h2>Guía rápida de Vibe<b>Deck</b></h2>
+  <p class="gs">Qué significa cada cosa. La vuelves a ver cuando quieras con el botón <b>?</b> de arriba.</p>
+
+  <h4>Los discos que giran alrededor</h4>
+  <div class="gg">
+    <div class="gi"><div class="sym"><div class="badge" style="--m:82"><span>82</span></div></div>
+      <p><b>Vibra (0–100).</b> Qué tan bien empata con la que suena: tempo, tonalidad, popularidad y lo que TIDAL considera parecido. Más alto, mejor transición.</p></div>
+    <div class="gi"><div class="sym"><span class="chip">◎ cerca</span></div>
+      <p><b>Más cerca del vinilo = mejor vibra.</b> Las mejores rodean el disco central (la mejor arriba a la derecha, luego en sentido del reloj). Las que no caben ahí van en una segunda línea, más afuera.</p></div>
+    <div class="gi"><div class="sym"><div class="en up">⇧</div></div>
+      <p><b>Sube la energía.</b> Va más rápido que la canción actual (más de 4 BPM). Para prender la fiesta.</p></div>
+    <div class="gi"><div class="sym"><div class="en same">⇔</div></div>
+      <p><b>Mantiene la energía.</b> Tempo parecido (±4 BPM, cuenta mitad y doble tiempo). Transición suave.</p></div>
+    <div class="gi"><div class="sym"><div class="en down">⇩</div></div>
+      <p><b>Baja la energía.</b> Más lenta que la actual. Para calmar el ambiente.</p></div>
+    <div class="gi"><div class="sym"><span class="chip" style="font-size:12px">TOCA</span></div>
+      <p><b>Toca un disco</b> para elegir: <b>Poner después de esta</b>, <b>Sonar ya</b> o <b>Al final de la cola</b>.</p></div>
+  </div>
+
+  <h4>Debajo de la canción que suena</h4>
+  <div class="gg">
+    <div class="gi"><div class="sym"><span class="chip">128 BPM</span></div>
+      <p><b>Tempo</b> en pulsos por minuto (de Deezer).</p></div>
+    <div class="gi"><div class="sym"><span class="chip k">8A</span></div>
+      <p><b>Tonalidad</b> en la rueda Camelot de los DJs. Números vecinos (7A, 8A, 9A) o la misma letra cambiada (8A↔8B) mezclan bien.</p></div>
+    <div class="gi"><div class="sym"><span class="chip est">~113</span></div>
+      <p><b>Valor con ~</b>: estimado por VibeDeck escuchando la muestra de 30 s, porque ninguna base de datos lo tenía.</p></div>
+    <div class="gi"><div class="sym"><span class="chip nd">unmatched</span></div>
+      <p><b>Unmatched</b>: ni Deezer ni GetSongBPM conocen la canción. El <b>manual matching</b> la escucha y estima los datos solo.</p></div>
+  </div>
+
+  <h4>Controles</h4>
+  <div class="gg">
+    <div class="gi"><div class="sym"><span class="chip">Subir ⇧</span></div>
+      <p><b>Todo / Mantener / Subir / Bajar</b> resalta los discos con esa energía y apaga los demás, sin moverlos de su sitio.</p></div>
+    <div class="gi"><div class="sym"><span class="chip" style="background:linear-gradient(90deg,var(--acc),var(--acc2));color:#fff">Auto-DJ</span></div>
+      <p><b>Auto-DJ</b>: <b>Apagado</b>, <b>Al final de la cola</b> (agrega la mejor cuando la cola se acaba) o <b>Siempre</b> (una después de cada canción, pero lo que encola la gente va primero).</p></div>
+    <div class="gi"><div class="sym"><span class="chip">EN COLA</span></div>
+      <p><b>En cola</b>: toca para ver la cola completa del Sonos. El número dice cuántas faltan.</p></div>
+    <div class="gi"><div class="sym"><span class="chip">━━●</span></div>
+      <p>El <b>anillo</b> alrededor del disco, la <b>aguja</b> y la <b>barra</b> muestran el avance. Arrastra la barra para moverte en la canción.</p></div>
+    <div class="gi"><div class="sym"><span class="dot on" style="position:static"></span></div>
+      <p><b>Punto verde</b>: conectado con tu Sonos. Si se cae la red verás <b>Reconectando…</b> y se recupera solo.</p></div>
+    <div class="gi"><div class="sym"><span class="chip">♪ Letra</span></div>
+      <p><b>Modo letra</b>: el disco a la izquierda y la letra a la derecha, siguiendo la canción con la línea actual resaltada. Atrás o el mismo botón lo cierran.</p></div>
+    <div class="gi"><div class="sym"><span class="chip">⚙ ⛶</span></div>
+      <p><b>Configuración</b> (zona, llaves, efectos visuales) y <b>pantalla completa</b>.</p></div>
+  </div>
+
+  <div class="gbtns"><small>VibeDeck by latchdrift</small><button class="gok" id="gok">¡Entendido!</button></div>
+</div></div>
+
 <div id="qpanel"><div class="qp">
   <header><h2>Cola <small id="qsum"></small></h2><button id="qref" aria-label="Actualizar">↻</button><button id="qclose" aria-label="Cerrar">✕</button></header>
   <div id="qlist"></div>
@@ -370,7 +475,8 @@ html.lite #app.offline #stage,html.lite #app.offline .transport{filter:none;opac
 <script>
 const $ = s => document.querySelector(s);
 const PLACE = "data:image/svg+xml;utf8," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><rect width='10' height='10' fill='#2a2a33'/><circle cx='5' cy='5' r='2.6' fill='none' stroke='#555' stroke-width='.5'/></svg>");
-let S = null, lastKey = null, sugg = {items:[], current:{}}, filter = "keep";
+let S = null, lastKey = null, sugg = {items:[], current:{}}, filter = "all";
+let lyricsOn = false, lyr = {key: null, data: null, idx: -2, y: null};
 let posBase = 0, posAt = 0, volDrag = false, pick = null, shown = [];
 
 const fmt = s => { s = Math.max(0, Math.floor(s||0)); return Math.floor(s/60) + ":" + String(s%60).padStart(2,"0"); };
@@ -398,41 +504,120 @@ function chips(t, withEnergy){
 }
 
 /* ---------- layout: LP in the middle, suggestions orbiting on an ellipse ---------- */
+// Size of a record's box (disc + its two-line label), matching the CSS fonts.
+function satBox(sat){
+  const tf = Math.max(11, Math.min(20, sat * 0.115)), af = Math.max(10, Math.min(16, sat * 0.095));
+  const label = 10 + 1.25 * (tf + af);
+  return {label, bw: sat * 1.5, bh: sat * 1.1 + label};
+}
+function boxesClear(pts, bw, bh, gap){
+  for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++)
+    if (Math.abs(pts[i][0] - pts[j][0]) < bw + gap && Math.abs(pts[i][1] - pts[j][1]) < bh + gap) return false;
+  return true;
+}
+// distance from the circle (center cx,cy radius R) to a box centered at x,y
+function clearOfCircle(x, y, bw, bh, cx, cy, R){
+  const dx = Math.max(Math.abs(x - cx) - bw / 2, 0), dy = Math.max(Math.abs(y - cy) - bh / 2, 0);
+  return Math.hypot(dx, dy) >= R;
+}
+
+/* Records orbit the center LP; the closer to it, the better the vibe.
+   Best ones hug the LP on an inner ring (best at the top, then clockwise).
+   The ones that don't fit there go to an outer ring, between the inner ones. */
 function geom(n){
-  // Place the orbiting records on an ellipse and shrink them until no two
-  // (record + label) boxes touch. On wide screens (TV, desktop) the ring is
-  // rotated half a step so no record sits right above/below the LP, which
-  // leaves room for a much bigger center record.
+  const st = $("#stage"), W = st.clientWidth, H = st.clientHeight, cx = W / 2, cy = H / 2;
+  const wide = W / Math.max(H, 1) > 1.25;
+  let sat = Math.max(62, Math.min(200, Math.min(W, H) * 0.2, W * 0.2));
+  let D = wide ? Math.min(H * 0.6, W * 0.4) : Math.min(W * 0.55, H * 0.42);
+  const inside = (x, y, bw, bh) => x - bw / 2 >= 2 && x + bw / 2 <= W - 2 && y - bh / 2 >= 0 && y + bh / 2 <= H;
+  for (let it = 0; it < 80 && n; it++){
+    const {label, bw, bh} = satBox(sat), R = D / 2 + 10;
+    // radius along angle a where the box just clears the LP
+    const hug = a => { let r = R; while (!clearOfCircle(cx + r * Math.cos(a), cy + r * Math.sin(a), bw, bh, cx, cy, R)) r += 4; return r; };
+    let best = null;
+    const minInner = Math.min(n, 4);   // at least the top 4 hug the LP
+    for (let k = n; k >= minInner && !best; k--){
+      for (const off of [0, Math.PI / k]){
+        const inner = [];
+        for (let i = 0; i < k; i++){
+          const a = -Math.PI / 2 + off + i * 2 * Math.PI / k, r = hug(a);
+          inner.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
+        }
+        if (!inner.every(([x, y]) => inside(x, y, bw, bh)) || !boxesClear(inner, bw, bh, 8)) continue;
+        const m = n - k, rx = W / 2 - bw / 2 - 4, ry = H / 2 - bh / 2 - 2;
+        let outer = [];
+        if (m){
+          let ok = false;
+          for (const o2 of [Math.PI / k, Math.PI / m, 0, Math.PI / (2 * m), -Math.PI / (2 * m)]){
+            outer = [];
+            for (let i = 0; i < m; i++){
+              const a = -Math.PI / 2 + off + o2 + i * 2 * Math.PI / m;
+              outer.push([cx + rx * Math.cos(a), cy + ry * Math.sin(a)]);
+            }
+            if (outer.every(([x, y]) => clearOfCircle(x, y, bw, bh, cx, cy, R)) && boxesClear(inner.concat(outer), bw, bh, 8)){ ok = true; break; }
+          }
+          if (!ok) continue;
+        }
+        best = inner.concat(outer); break;
+      }
+    }
+    if (best){
+      // on cramped screens (phone sideways) two rings would leave a tiny LP: use one ring
+      const ring = geomRing(n);
+      return D < ring.D * 0.6 ? ring : {W, H, D, sat, label, pts: best};
+    }
+    // didn't fit: shrink the LP a bit first, then the records
+    if (D > Math.min(W, H) * 0.34) D *= 0.95; else sat *= 0.94;
+    if (sat < 50) break;
+  }
+  return geomRing(n);
+}
+
+// fallback: one ellipse, best first from the top
+function geomRing(n){
   const st = $("#stage"), W = st.clientWidth, H = st.clientHeight;
   const wide = W / Math.max(H, 1) > 1.6;
   const off = wide && n > 1 ? Math.PI / n : 0;
   let sat = Math.max(62, Math.min(200, Math.min(W, H) * 0.2, W * 0.2));
   let pts = [], label, bw, bh;
   for (let it = 0; it < 40; it++){
-    label = Math.max(26, sat * 0.32); bw = sat * 1.35; bh = sat + label;
+    ({label, bw, bh} = satBox(sat));
     const rx = Math.max(0, W / 2 - bw / 2 - 4), ry = Math.max(0, H / 2 - bh / 2 - 2);
     pts = [];
     for (let i = 0; i < n; i++){
       const a = -Math.PI / 2 + off + i * 2 * Math.PI / Math.max(n, 1);
       pts.push([W / 2 + rx * Math.cos(a), H / 2 + ry * Math.sin(a)]);
     }
-    let ok = true;
-    for (let i = 0; i < n && ok; i++) for (let j = i + 1; j < n; j++)
-      if (Math.abs(pts[i][0] - pts[j][0]) < bw + 6 && Math.abs(pts[i][1] - pts[j][1]) < bh + 6){ ok = false; break; }
-    if (ok || sat < 56) break;
+    if (boxesClear(pts, bw, bh, 6) || sat < 56) break;
     sat *= 0.94;
   }
-  // center LP: as big as possible without touching any record box
   let D = Math.min(H * 0.86, W * 0.6);
   pts.forEach(([x, y]) => {
     const dx = Math.max(Math.abs(x - W / 2) - bw / 2, 0), dy = Math.max(Math.abs(y - H / 2) - bh / 2, 0);
     D = Math.min(D, 2 * (Math.hypot(dx, dy) - 10));
   });
-  if (wide) D *= 0.93;   // breathing room for the tonearm next to the top-right record
+  if (wide) D *= 0.93;
   return {W, H, D: Math.max(110, D), sat, label, pts};
 }
 
+function layoutLyrics(){
+  const st = $("#stage"), W = st.clientWidth, H = st.clientHeight, lp = $("#lp"), info = $("#lyrinfo");
+  const vert = W / Math.max(H, 1) < 1.1;
+  st.classList.toggle("lyrv", vert);
+  const infoH = 64;
+  let D, x, y;
+  if (vert){ D = Math.max(110, Math.min(W * 0.5, H * 0.3)); x = (W - D) / 2; y = 4; }
+  else { D = Math.max(120, Math.min(H - infoH - 16, W * 0.44)); x = W * 0.25 - D / 2; y = (H - D - infoH) / 2; }
+  lp.style.width = lp.style.height = D + "px";
+  lp.style.left = x + "px"; lp.style.top = y + "px";
+  info.style.left = (vert ? 0 : x - 40) + "px";
+  info.style.width = (vert ? W : D + 80) + "px";
+  info.style.top = y + D + 10 + "px";
+  $("#lyrlines").style.setProperty("--lf", Math.max(18, Math.min(40, (vert ? W : W / 2) * 0.042)) + "px");
+  lyrPlace(true);
+}
 function layout(){
+  if (lyricsOn) return layoutLyrics();
   const sats = [...document.querySelectorAll(".sat")];
   const g = geom(sats.length);
   const lp = $("#lp");
@@ -443,7 +628,7 @@ function layout(){
     const [cx, cy] = g.pts[i];
     el.style.width = g.sat + "px";
     el.style.left = cx - g.sat / 2 + "px";
-    el.style.top = cy - (g.sat + g.label) / 2 + "px";
+    el.style.top = cy - (g.sat * 1.1 + g.label) / 2 + g.sat * 0.05 + "px";
     el.style.setProperty("--bf", Math.max(10, g.sat * 0.13) + "px");
     el.style.setProperty("--ef", Math.max(10, g.sat * 0.12) + "px");
     el.style.setProperty("--tf", Math.max(11, Math.min(20, g.sat * 0.115)) + "px");
@@ -473,6 +658,7 @@ let adjAt = null;
 function renderAdj(a){
   if (!a) return;
   $("#adj").classList.toggle("on", a.mode !== "off");
+  $("#lyradj").innerHTML = "Auto-DJ: <b>" + ({off: "Apagado", end: "Al final de la cola", always: "Siempre"}[a.mode] || a.mode) + "</b>";
   [...$("#adjseg").children].forEach(b => b.classList.toggle("on", b.dataset.m === a.mode));
   if (a.last){
     $("#adjlast").textContent = "· Auto-DJ eligió: " + a.last.title + " – " + a.last.artist;
@@ -513,6 +699,7 @@ function renderCur(){
     if (unmatched || c.est) h += `<span class="mmnote">(unmatched - manual matching)</span>`;
   }
   $("#curchips").innerHTML = h;
+  $("#lyrchips").innerHTML = chips(c, false);
   const b = $("#mmbtn");
   if (b) b.onclick = async () => {
     try { const r = await api("/api/match", {on: !m.on}); if (S) S.match = r; renderCur(); } catch(e){ toast(e.message); }
@@ -522,23 +709,33 @@ async function softReload(){
   try { const r = await api("/api/suggest"); if (r && r.source !== "error"){ r._key = lastKey; sugg = r; renderSugg(); } } catch(e){}
 }
 
+// filters only highlight: the records keep their place (distance = vibe)
+function applyFilter(){
+  const all = sugg.items || [];
+  let any = false;
+  document.querySelectorAll(".sat").forEach(el => {
+    const e = (all[+el.dataset.i] || {}).energy || "same";
+    const on = filter === "all" || (filter === "keep" ? e === "same" : e === filter);
+    el.classList.toggle("dim", !on); any = any || on;
+  });
+  if (all.length) $("#msg").textContent = !any && filter !== "all" ? "Nada en esa dirección para esta canción." : "";
+}
 function renderSugg(){
   renderCur();
-  let items = (sugg.items || []).slice();
-  if (filter === "keep") items = items.filter(i => i.energy === "same" || !i.energy).concat(items.filter(i => i.energy && i.energy !== "same"));
-  if (filter === "up") items = items.filter(i => i.energy === "up");
-  if (filter === "down") items = items.filter(i => i.energy === "down");
+  // best vibe first: the layout puts the first ones closest to the center record
+  let items = (sugg.items || []).slice().sort((a, b) => (b.match ?? 0) - (a.match ?? 0));
   items = items.slice(0, $("#stage").clientWidth < 600 ? 6 : 8);
   const fa = document.activeElement, hadSat = fa && fa.classList && fa.classList.contains("sat");
   const satPos = hadSat ? [...document.querySelectorAll(".sat")].indexOf(fa) : -1;
   document.querySelectorAll(".sat").forEach(el => el.remove());
   if (!items.length){
-    $("#msg").textContent = sugg.message || (filter === "all" || filter === "keep" ? "Sin sugerencias para esta canción todavía." : "Nada en esa dirección para esta canción. Prueba otro filtro.");
+    $("#msg").textContent = sugg.message || "Sin sugerencias para esta canción todavía.";
     return;
   }
   $("#msg").textContent = "";
   $("#stage").insertAdjacentHTML("beforeend", items.map(t => satHTML(t, (sugg.items || []).indexOf(t))).join(""));
   layout();
+  applyFilter();
   const sats = [...document.querySelectorAll(".sat")];
   requestAnimationFrame(() => sats.forEach((el, i) => setTimeout(() => el.classList.add("in"), 70 * i)));
   if (hadSat && sats.length) sats[Math.min(satPos, sats.length - 1)].focus();   // keep the remote's place
@@ -572,7 +769,7 @@ async function poll(){
       matchRev = S.match.rev;
     }
     const key = S.tidal_id || (S.artist + "|" + S.title);
-    if (key !== lastKey && S.title){ lastKey = key; loadSugg(false); }
+    if (key !== lastKey && S.title){ lastKey = key; loadSugg(false); if (lyricsOn) loadLyrics(); }
   }catch(e){
     setOnline(false, e);
   }
@@ -677,6 +874,7 @@ function tick(){
     $("#seek").classList.toggle("off", !S.duration);
     $("#ringpg").style.strokeDashoffset = RING * (1 - f);
     // walk the needle toward the label; only touch the style when it visibly moves
+    if (lyricsOn) lyrPlace(false, seekDrag !== null ? seekDrag * S.duration : p);
     const a = Math.round(g * 400) / 400;
     if (a !== armP){ armP = a; $("#arm").style.setProperty("--armp", a); }
   }
@@ -712,13 +910,14 @@ let seekDrag = null;
 let kbMode = false, sheetFrom = null;
 const DIRS = {ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1]};
 function layer(){
+  if ($("#guide").classList.contains("on")) return $("#guide");
   if ($("#sheet").classList.contains("on")) return $("#sheet");
   if ($("#qpanel").classList.contains("on")) return $("#qpanel");
   return document;
 }
 function focusables(root){
   return [...root.querySelectorAll("a[href],button,select,input,[tabindex='0']")].filter(el => {
-    if (el.disabled || el.closest("#sheet,#qpanel") && root === document) return false;
+    if (el.disabled || el.closest("#sheet,#qpanel,#guide") && root === document) return false;
     const r = el.getBoundingClientRect();
     return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden";
   });
@@ -753,15 +952,105 @@ addEventListener("keydown", e => {
   const el = document.activeElement;
   if (el && el.id === "vol" && d[0]) return;                     // left/right changes the volume
   if (el && el.id === "seek" && d[0]){ e.preventDefault(); seekBy(d[0] * 10); return; }
+  if (layer() === $("#guide")){ e.preventDefault(); if (d[1]) $("#guide .gp").scrollBy({top: d[1] * 160, behavior: "smooth"}); return; }
   if (layer() === $("#qpanel") && d[1]){ e.preventDefault(); $("#qlist").scrollBy({top: d[1] * 140, behavior: "smooth"}); return; }
   e.preventDefault();
   moveFocus(d[0], d[1]);
 });
 addEventListener("pointerdown", () => { if (kbMode){ kbMode = false; document.body.classList.remove("kb"); } });
 // the Android app calls this on the remote's Back button; true = handled here
+// ---- lyrics panel (LRCLIB): synced lines follow the song, plain lyrics scroll with it
+function setLyrics(on){
+  lyricsOn = on;
+  document.body.classList.toggle("lyrics", on);
+  $("#lyr").classList.toggle("on", on);
+  try { localStorage.setItem("vdLyrics", on ? "1" : "0"); } catch(e){}
+  if (on){ $("#stage").classList.remove("lyrv"); if (lyr.key !== lastKey) loadLyrics(); }
+  else { $("#stage").classList.remove("lyrv"); }
+  layout();
+}
+async function loadLyrics(){
+  const k = lastKey;
+  lyr = {key: k, data: null, idx: -2, y: null};
+  $("#lyrlines").innerHTML = ""; $("#lyrnote").textContent = "Buscando la letra…";
+  let d;
+  try { d = await api("/api/lyrics"); } catch(e){ d = {status: "error"}; }
+  if (lastKey !== k) return;                       // the song changed meanwhile
+  if (d.status === "error"){
+    $("#lyrnote").textContent = "No pude traer la letra. Reintentando…";
+    clearTimeout(loadLyrics._t); loadLyrics._t = setTimeout(() => { if (lyricsOn && lastKey === k) loadLyrics(); }, 15000);
+    return;
+  }
+  lyr.data = d; renderLyrics();
+}
+function renderLyrics(){
+  const d = lyr.data || {}, box = $("#lyrlines");
+  box.classList.toggle("plain", d.status === "plain");
+  box.style.transform = "translateY(0)";
+  if (d.status === "synced" && d.lines && d.lines.length){
+    box.innerHTML = d.lines.map(([, t]) => t ? `<p>${esc(t)}</p>` : `<p class="gap">♪</p>`).join("");
+    $("#lyrnote").textContent = "";
+  } else if (d.status === "plain" && d.plain){
+    box.innerHTML = d.plain.split(/\r?\n/).map(t => t.trim() ? `<p>${esc(t)}</p>` : `<p class="gap">&nbsp;</p>`).join("");
+    $("#lyrnote").textContent = "";
+  } else {
+    box.innerHTML = "";
+    $("#lyrnote").textContent = d.status === "instrumental" ? "♪ Instrumental ♪" : "No encontré la letra de esta canción.";
+  }
+  lyr.idx = -2; lyr.y = null;
+  lyrPlace(true);
+}
+// move the lines so the current one sits a bit above the middle
+function lyrPlace(force, p){
+  if (!lyricsOn || !lyr.data) return;
+  const d = lyr.data, box = $("#lyrlines"), view = $("#lyrscroll"), ps = box.children;
+  if (!ps.length || !S) return;
+  if (p === undefined) p = posBase + (S.state === "PLAYING" ? (performance.now() - posAt) / 1000 : 0);
+  let y;
+  if (d.status === "synced"){
+    const L = d.lines, t = p + 0.25;               // a hair early reads better
+    let i = -1;
+    for (let k = 0; k < L.length && L[k][0] <= t; k++) i = k;
+    if (i === lyr.idx && !force) return;
+    lyr.idx = i;
+    for (let k = 0; k < ps.length; k++){ ps[k].classList.toggle("now", k === i); ps[k].classList.toggle("past", k < i); }
+    const el = ps[Math.max(0, i)];
+    y = view.clientHeight * 0.42 - (el.offsetTop + el.offsetHeight / 2);
+  } else {
+    const f = S.duration ? Math.min(1, p / S.duration) : 0;
+    y = view.clientHeight * 0.3 - f * Math.max(0, box.scrollHeight - view.clientHeight * 0.5);
+  }
+  y = Math.round(y);
+  if (force || lyr.y === null || Math.abs(y - lyr.y) >= 2){ lyr.y = y; box.style.transform = `translateY(${y}px)`; }
+}
+$("#lyr").onclick = () => setLyrics(!lyricsOn);
+
+// ---- quick guide: shown once per screen, then from the ? button
+let guideFrom = null;
+function openGuide(){
+  guideFrom = document.activeElement;
+  $("#guide").classList.add("on");
+  $("#guide .gp").scrollTop = 0;
+  $("#gok").focus({preventScroll: true});
+}
+function closeGuide(){
+  $("#guide").classList.remove("on");
+  try { localStorage.setItem("vdGuide", "1"); } catch(e){}
+  if (kbMode) (guideFrom && document.contains(guideFrom) ? guideFrom : $("#help")).focus();
+}
+$("#help").onclick = openGuide;
+$("#gok").onclick = closeGuide;
+$("#guide").addEventListener("click", e => { if (e.target.id === "guide") closeGuide(); });
+function maybeGuide(){
+  let seen = null; try { seen = localStorage.getItem("vdGuide"); } catch(e){}
+  if (!seen) setTimeout(openGuide, 1800);   // let the deck appear first
+}
+
 window.vdBack = () => {
+  if ($("#guide").classList.contains("on")){ closeGuide(); return true; }
   if ($("#sheet").classList.contains("on")){ $("#sheet").classList.remove("on"); sheetFrom && sheetFrom.focus(); return true; }
   if ($("#qpanel").classList.contains("on")){ closeQueue(); $("#qbtn").focus(); return true; }
+  if (lyricsOn){ setLyrics(false); if (kbMode) $("#lyr").focus(); return true; }
   return false;
 };
 
@@ -794,7 +1083,7 @@ $("#adjseg").onclick = async e => {
     toast({off:"Auto-DJ apagado", end:"Auto-DJ: entra cuando se acabe la cola", always:"Auto-DJ: elige la siguiente de cada canción"}[a.mode]);
   }catch(err){ toast("No se pudo cambiar Auto-DJ: " + err.message); }
 };
-$("#seg").onclick = e => { const b = e.target.closest("button"); if (!b) return; filter = b.dataset.f; [...$("#seg").children].forEach(x => x.classList.toggle("on", x === b)); renderSugg(); };
+$("#seg").onclick = e => { const b = e.target.closest("button"); if (!b) return; filter = b.dataset.f; [...$("#seg").children].forEach(x => x.classList.toggle("on", x === b)); applyFilter(); };
 $("#stage").onclick = e => {
   const c = e.target.closest(".sat"); if (!c) return;
   pick = sugg.items[+c.dataset.i]; if (!pick) return;
@@ -836,7 +1125,8 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 
 // first run: send people to the setup page until VibeDeck is configured
 fetch("/api/config").then(r => r.json()).then(c => { if (c && c.configured === false) location.href = "/setup"; }).catch(() => {});
-layout(); loadRooms(); poll(); wake(); setInterval(poll, 2000); requestAnimationFrame(tick); fxProbe();
+layout(); loadRooms(); poll(); wake(); setInterval(poll, 2000); requestAnimationFrame(tick); fxProbe(); maybeGuide();
+try { if (localStorage.getItem("vdLyrics") === "1") setLyrics(true); } catch(e){}
 </script>
 </body>
 </html>

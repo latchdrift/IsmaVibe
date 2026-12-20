@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0 — 2026-12-20
+- **Lyrics mode.** A new lyrics button turns the deck into a sing-along screen: the record spins on the left with the Auto-DJ status and the BPM and key chips under it, and the lyrics scroll on the right, with the line being sung lit up. Synced lyrics follow the song to the line (seeking moves them too); songs with only plain lyrics scroll smoothly with the progress; instrumentals and songs without lyrics say so. Works with the TV remote (Back closes it) and remembers per screen if it was open. Lyrics come from [LRCLIB](https://lrclib.net) (no key needed), matched by title, artist, album and duration, cached on disk, and VibeDeck backs off if LRCLIB asks it to wait.
+- **Quick guide.** The first time VibeDeck opens on a screen, a short guide explains every symbol: the vibe score ring, the green ⇧ / yellow ⇔ / blue ⇩ energy arrows, BPM and Camelot key chips, estimated values with ~, *unmatched* and manual matching, the filters, Auto-DJ modes, the queue, progress ring and needle, and the status dot. Open it again any time with the new **?** button. Works with the TV remote (OK closes it, Back too).
+- **Closer means better.** The records with the best vibe now hug the center record, best one at the top right and then clockwise. The ones that don't fit around it go to a second, outer line. On cramped screens (a phone sideways) it falls back to a single ring, still best first.
+- **Filters highlight instead of reshuffling.** Todo / Mantener ⇔ / Subir ⇧ / Bajar ⇩ light up the records with that energy and dim the rest, so nothing moves and the distance keeps meaning the vibe. *Todo* is the default now.
+- Record labels no longer overlap the record below them (the layout now measures the real label size, also with the bigger TV fonts).
+
 ## 0.7.5 — 2026-12-20
 - **Manual matching runs on its own.** When neither Deezer nor GetSongBPM knows a song, VibeDeck now listens to its 30-second preview and estimates BPM and key automatically, for the song playing and for unmatched suggestions. No tap needed. The *manual matching* chip and the "(unmatched - manual matching)" note still show, so you know the values (with a ~) are estimates; the chip pulses while it listens.
 - New Setup switch **Manual matching automático** (on by default). Turn it off to go back to the on-demand button.
