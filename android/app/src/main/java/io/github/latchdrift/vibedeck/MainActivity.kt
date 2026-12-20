@@ -2,6 +2,8 @@ package io.github.latchdrift.vibedeck
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.UiModeManager
+import android.content.res.Configuration
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -10,6 +12,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.WindowManager
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -21,6 +24,8 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import java.net.HttpURLConnection
+import java.net.URL
 
 /** Full-screen deck: starts the background server and shows its UI. */
 class MainActivity : AppCompatActivity() {
@@ -28,8 +33,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var web: WebView
     private val handler = Handler(Looper.getMainLooper())
     private var pageReady = false
+    @Volatile private var waiting = false
 
-    @SuppressLint("SetJavaScriptEnabled")
+    private val isTv by lazy {
+        (getSystemService(UI_MODE_SERVICE) as UiModeManager).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
+    }
+    // TVs get the lighter drawing mode (see "lite" in index.html)
+    private val deckUrl get() = if (isTv) "$DECK_URL?tv=1" else DECK_URL
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -42,46 +53,116 @@ class MainActivity : AppCompatActivity() {
         }
         ContextCompat.startForegroundService(this, Intent(this, VibeDeckService::class.java))
 
-        web = WebView(this).apply {
-            setBackgroundColor(Color.parseColor("#0B0B10"))
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.mediaPlaybackRequiresUserGesture = true
-            webViewClient = object : WebViewClient() {
-                override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
-                    val url = req.url
-                    // our own pages stay inside; anything else (e.g. developer.tidal.com) opens in the browser
-                    if (url.host == "127.0.0.1" || url.host == "localhost") return false
-                    startActivity(Intent(Intent.ACTION_VIEW, url))
-                    return true
-                }
-
-                override fun onReceivedError(view: WebView, req: WebResourceRequest, err: WebResourceError) {
-                    // server still starting up: try again shortly
-                    if (req.isForMainFrame) handler.postDelayed({ loadDeck() }, 700)
-                }
-
-                override fun onPageFinished(view: WebView, url: String) {
-                    pageReady = true
-                }
-            }
-        }
+        web = newWebView()
         setContentView(web)
-        web.loadDataWithBaseURL(null, splashHtml(), "text/html", "utf-8", null)
-        handler.postDelayed({ loadDeck() }, 900)
+        showSplash()
+        loadWhenReady()
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 // let the page close its own panels first (queue, song sheet)
                 web.evaluateJavascript("(window.vdBack && window.vdBack()) ? 'y' : 'n'") { r ->
                     if (r?.contains("y") == true) return@evaluateJavascript
-                    if (web.canGoBack()) web.goBack() else moveTaskToBack(true)
+                    // from the setup page go back to the deck; from the deck leave the app running
+                    if (web.url?.contains("/setup") == true && web.canGoBack()) web.goBack() else moveTaskToBack(true)
                 }
             }
         })
     }
 
-    private fun loadDeck() = web.loadUrl(DECK_URL)
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun newWebView() = WebView(this).apply {
+        setBackgroundColor(Color.parseColor("#0B0B10"))
+        settings.javaScriptEnabled = true
+        settings.domStorageEnabled = true
+        settings.mediaPlaybackRequiresUserGesture = true
+        webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
+                val url = req.url
+                // our own pages stay inside; anything else (e.g. developer.tidal.com) opens in the browser
+                if (url.host == "127.0.0.1" || url.host == "localhost") return false
+                startActivity(Intent(Intent.ACTION_VIEW, url))
+                return true
+            }
+
+            override fun onReceivedError(view: WebView, req: WebResourceRequest, err: WebResourceError) {
+                // server went away for a moment: show the splash (never Android's error page) and retry
+                if (req.isForMainFrame) { showSplash(); loadWhenReady() }
+            }
+
+            override fun onPageFinished(view: WebView, url: String) {
+                pageReady = true
+            }
+
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                // the page's renderer crashed or was killed (low memory on TVs): start a fresh one
+                rebuildWebView()
+                return true
+            }
+        }
+    }
+
+    private fun rebuildWebView() {
+        pageReady = false
+        val old = web
+        web = newWebView()
+        setContentView(web)
+        (old.parent as? android.view.ViewGroup)?.removeView(old)
+        old.destroy()
+        showSplash()
+        loadWhenReady()
+    }
+
+    private fun showSplash() = web.loadDataWithBaseURL(null, splashHtml(), "text/html", "utf-8", null)
+
+    /** Waits in the background until the local server answers, then opens the deck. */
+    private fun loadWhenReady() {
+        if (waiting) return
+        waiting = true
+        Thread {
+            val until = System.currentTimeMillis() + 90_000
+            while (System.currentTimeMillis() < until && !isFinishing) {
+                if (serverUp()) break
+                Thread.sleep(300)
+            }
+            waiting = false
+            handler.post { if (!isFinishing) loadDeck() }
+        }.start()
+    }
+
+    private fun serverUp(): Boolean = try {
+        (URL(DECK_URL).openConnection() as HttpURLConnection).run {
+            connectTimeout = 400; readTimeout = 1500
+            val ok = responseCode == 200
+            disconnect(); ok
+        }
+    } catch (e: Exception) { false }
+
+    private fun loadDeck() = web.loadUrl(deckUrl)
+
+    // Watchdog: every few seconds check the page still answers. On weak TVs the
+    // page's renderer can freeze (no spinning, remote ignored); then start a fresh one.
+    private val watchdog = object : Runnable {
+        override fun run() {
+            if (pageReady && !isFinishing) {
+                var answered = false
+                web.evaluateJavascript("1") { answered = true }
+                handler.postDelayed({ if (!answered && pageReady && !isFinishing) rebuildWebView() }, 4000)
+            }
+            handler.postDelayed(this, 10_000)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        handler.removeCallbacks(watchdog)
+        handler.postDelayed(watchdog, 1500)
+    }
+
+    override fun onPause() {
+        handler.removeCallbacks(watchdog)
+        super.onPause()
+    }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.2 — 2026-12-19
+- **Smoother on TVs.** On Android TV the deck uses a lighter drawing mode: no live blur behind the records, no drop shadows redrawn every frame, the small records stand still and the progress bar updates a few times per second. Weak TV chips no longer stutter or draw dark boxes around the turntable. Any screen can use it with `?lite=1` (and `?lite=0` turns it off).
+- **Recovers from freezes.** If the page stops answering (frozen record, remote ignored), the app now notices within seconds and reloads it on its own, instead of needing a force close. Same if Android kills the page in the background.
+- **No more "Webpage not available" at start.** The app waits on its splash screen until the server is ready.
+- The album cover on the records is clipped to a circle on every device.
+
 ## 0.7.1 — 2026-12-19
 - **Android TV.** VibeDeck now installs on Android TV / Google TV and shows up in the TV's app row with its own banner.
 - **32-bit ARM support.** Most Android TVs (and older phones and tablets) run 32-bit Android, where the APK used to fail to install. The app now ships for both 64-bit and 32-bit ARM (Python 3.11 inside the app).
