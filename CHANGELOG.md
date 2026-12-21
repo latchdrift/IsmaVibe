@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.5
+
+- **Volume on touch screens: − / + buttons.** On phones and tablets the volume slider is replaced by two buttons, so Android's "swipe up to go home" gesture can't change the volume by accident. Each tap moves 2 points below 20 (where each point is louder) and 5 above. The PC and the TV keep the slider.
+- Performance: none (two buttons and a CSS rule).
+
 ## 0.8.4
 
 - **"Keep" stays in the same kind of music.** With *Keep ⇔* on, only records with a similar tempo **and** the same family of music or a close one light up: rock with metal, punk or blues; salsa with merengue, bachata or cumbia… never rock to salsa or country. Records whose genre isn't known yet are half lit. The choice is shared by every screen and remembered, and **Auto-DJ follows it too**: it picks the same family first, then a close one, and if nothing fits it doesn't queue a jump. *Raise* and *Lower* can still change genre on purpose.
