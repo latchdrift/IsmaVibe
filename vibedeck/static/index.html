@@ -83,6 +83,7 @@ select{background:var(--panel);color:var(--txt);border:1px solid var(--line);bor
   opacity:0;transform:scale(.3);transition:opacity .5s, transform .55s cubic-bezier(.2,1.4,.4,1), left .6s, top .6s}
 .sat.in{opacity:1;transform:scale(1)}
 .sat.in.dim{opacity:.28;transform:scale(.9)}
+.sat.in.maybe{opacity:.6}
 .sat:active .sdisc{transform:scale(.94)}
 .sdisc{position:relative;width:100%;aspect-ratio:1;transition:transform .15s}
 .sdisc .vinyl{animation-duration:9s}
@@ -476,7 +477,7 @@ html.lite #app.offline #stage,html.lite #app.offline .transport{filter:none;opac
   <h4>Controles</h4>
   <div class="gg">
     <div class="gi"><div class="sym"><span class="chip">Subir ⇧</span></div>
-      <p><b>Todo / Mantener / Subir / Bajar</b> resalta los discos con esa energía y apaga los demás, sin moverlos de su sitio.</p></div>
+      <p><b>Todo / Mantener / Subir / Bajar</b> resalta los discos con esa energía y apaga los demás, sin moverlos de su sitio. <b>Mantener</b> además se queda en el mismo tipo de música (o uno vecino: rock con metal, salsa con merengue…), y el Auto-DJ también lo respeta.</p></div>
     <div class="gi"><div class="sym"><span class="chip" style="background:linear-gradient(90deg,var(--acc),var(--acc2));color:#fff">Auto-DJ</span></div>
       <p><b>Auto-DJ</b>: ⏻ <b>apagado</b>, ☰↓ <b>al final de la cola</b> (agrega la mejor cuando la cola se acaba) o ∞ <b>siempre</b> (una después de cada canción, pero lo que encola la gente va primero).</p></div>
     <div class="gi"><div class="sym"><span class="chip">EN COLA</span></div>
@@ -769,9 +770,13 @@ function applyFilter(){
   const all = sugg.items || [];
   let any = false;
   document.querySelectorAll(".sat").forEach(el => {
-    const e = (all[+el.dataset.i] || {}).energy || "same";
-    const on = filter === "all" || (filter === "keep" ? e === "same" : e === filter);
-    el.classList.toggle("dim", !on); any = any || on;
+    const t = all[+el.dataset.i] || {}, e = t.energy || "same";
+    // Mantener: same energy AND the same kind of music (or a neighbour).
+    // Genre not known yet: half lit; a jump (rock → salsa): off.
+    const gk = filter === "keep" && (sugg.current || {}).family;
+    const jump = gk && t.gfit === 0, maybe = gk && t.gfit == null;
+    const on = filter === "all" || (filter === "keep" ? e === "same" && !jump : e === filter);
+    el.classList.toggle("dim", !on); el.classList.toggle("maybe", on && !!maybe); any = any || on;
   });
   if (all.length) $("#msg").textContent = !any && filter !== "all" ? "Nada en esa dirección para esta canción." : "";
 }
@@ -823,6 +828,7 @@ async function poll(){
       if (matchRev !== null && S.match.rev !== matchRev) softReload(); else renderCur();
       matchRev = S.match.rev;
     }
+    if (S.filter && S.filter !== filter && Date.now() - filterAt > 4000) setFilter(S.filter, false);   // another deck changed it
     const key = S.tidal_id || (S.artist + "|" + S.title);
     if (key !== lastKey && S.title){ lastKey = key; loadSugg(false); loadGenre(); if (lyricsOn) loadLyrics(); }
   }catch(e){
@@ -1179,7 +1185,12 @@ $("#adjseg").onclick = async e => {
     toast({off:"Auto-DJ apagado", end:"Auto-DJ: entra cuando se acabe la cola", always:"Auto-DJ: elige la siguiente de cada canción"}[a.mode]);
   }catch(err){ toast("No se pudo cambiar Auto-DJ: " + err.message); }
 };
-$("#seg").onclick = e => { const b = e.target.closest("button"); if (!b) return; filter = b.dataset.f; [...$("#seg").children].forEach(x => x.classList.toggle("on", x === b)); applyFilter(); };
+let filterAt = 0;
+function setFilter(f, tell){
+  filter = f; [...$("#seg").children].forEach(x => x.classList.toggle("on", x.dataset.f === f)); applyFilter();
+  if (tell){ filterAt = Date.now(); api("/api/filter", {filter: f}).catch(() => {}); }   // Auto-DJ follows it too
+}
+$("#seg").onclick = e => { const b = e.target.closest("button"); if (b) setFilter(b.dataset.f, true); };
 $("#stage").onclick = e => {
   const c = e.target.closest(".sat"); if (!c) return;
   pick = sugg.items[+c.dataset.i]; if (!pick) return;

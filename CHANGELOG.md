@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.4
+
+- **"Keep" stays in the same kind of music.** With *Keep ⇔* on, only records with a similar tempo **and** the same family of music or a close one light up: rock with metal, punk or blues; salsa with merengue, bachata or cumbia… never rock to salsa or country. Records whose genre isn't known yet are half lit. The choice is shared by every screen and remembered, and **Auto-DJ follows it too**: it picks the same family first, then a close one, and if nothing fits it doesn't queue a jump. *Raise* and *Lower* can still change genre on purpose.
+- How: the genre of each suggested artist comes from MusicBrainz (what people file them under), else from Deezer, and is cached per artist.
+- Performance: the first time an artist shows up, MusicBrainz is asked one artist per second, in the background, so a list of 10 new artists takes about 10 s to fill in; the deck works normally meanwhile. After that it's all cached. Nothing changes on the tablet or the TV.
+
 ## 0.8.3
 
 - **Updates itself on the PC.** `start-windows.bat` now asks GitHub for the latest release when it starts; if it's newer, it downloads it and replaces the program files, then starts. Your `config.json`, the signing key, caches and anything else of yours are never touched. No internet? It starts with the version it has. Turn it off with `"auto_update": false` in `config.json`. (This version still has to be copied by hand once.)
