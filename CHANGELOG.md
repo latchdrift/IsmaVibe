@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.3
+
+- **Updates itself on the PC.** `start-windows.bat` now asks GitHub for the latest release when it starts; if it's newer, it downloads it and replaces the program files, then starts. Your `config.json`, the signing key, caches and anything else of yours are never touched. No internet? It starts with the version it has. Turn it off with `"auto_update": false` in `config.json`. (This version still has to be copied by hand once.)
+- **BPM range on screen** (Settings): show every BPM inside 78–156 or 90–180, like DJ software, or as it comes (default). Display only: the vibe score and Auto-DJ already treat half and double time as compatible.
+
 ## 0.8.2 — 2026-12-20
 - **No more stale genre.** The genre line clears the moment a song ends or changes and shows "Cargando género…" until the new one arrives; an answer that belongs to another song is never shown (same check for lyrics).
 - **Full genre names.** Deezer's shortened genres are written out ("Alternativo" → "Rock alternativo", "Electro" → "Electrónica"), and a sub-genre that only repeats the main one in English ("alternative rock") is skipped.

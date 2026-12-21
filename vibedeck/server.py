@@ -439,8 +439,12 @@ def make_handler(engine: Engine):
 
 
 EDITABLE = ("room", "speaker_ip", "tidal_client_id", "tidal_client_secret",
-            "country", "lastfm_api_key", "getsongbpm_api_key", "demo", "auto_match")
+            "country", "lastfm_api_key", "getsongbpm_api_key", "demo", "auto_match", "bpm_range")
 SECRETS = ("tidal_client_secret", "lastfm_api_key", "getsongbpm_api_key")
+
+
+BPM_RANGES = ("off", "78-156", "90-180")
+BPM_RANGE_DEFAULT = "off"   # how the deck *shows* BPM; the vibe math always allows half/double time
 
 
 def public_config(engine) -> dict:
@@ -452,6 +456,7 @@ def public_config(engine) -> dict:
         out[k + "_set"] = bool(cfg.get(k))
     out["demo"] = bool(getattr(engine, "demo", False))
     out["auto_match"] = bool(getattr(engine, "auto_match", True))
+    out["bpm_range"] = cfg.get("bpm_range") or BPM_RANGE_DEFAULT
     out["configured"] = bool(cfg.get("tidal_client_id") and cfg.get("tidal_client_secret")) or out["demo"]
     out["version"] = __version__
     return out
@@ -465,6 +470,8 @@ def save_config(engine, body: dict) -> dict:
         v = body[k]
         if k in SECRETS and (v is None or v == ""):
             continue  # empty secret field = keep the current one
+        if k == "bpm_range" and v not in BPM_RANGES:
+            continue
         cfg[k] = v.strip() if isinstance(v, str) else v
     path = getattr(engine, "cfg_path", None)
     if path:

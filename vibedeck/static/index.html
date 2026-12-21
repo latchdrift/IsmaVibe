@@ -534,10 +534,23 @@ async function api(path, body){
   return j;
 }
 
+// BPM shown in a DJ range (setting): databases sometimes give double or half
+// the felt tempo. Display only: the vibe math already allows half/double time.
+let BPM_RANGE = "off";
+function showBpm(b){
+  const m = /^(\d+)-(\d+)$/.exec(BPM_RANGE || "");
+  if (!m || !b) return b;
+  const lo = +m[1], hi = +m[2];
+  let v = b, n = 0;
+  while (v >= hi && n++ < 3) v /= 2;
+  while (v < lo && n++ < 6) v *= 2;
+  return v;
+}
+
 function chips(t, withEnergy){
   const out = [];
   const est = t.est ? " est" : "", tip = t.est ? ` title="Estimado escuchando la muestra de 30 s de Deezer (manual matching)"` : "";
-  if (t.bpm) out.push(`<span class="chip${est}"${tip}>${t.est ? "~" : ""}${Math.round(t.bpm)} BPM</span>`);
+  if (t.bpm) out.push(`<span class="chip${est}"${tip}>${t.est ? "~" : ""}${Math.round(showBpm(t.bpm))} BPM</span>`);
   if (t.camelot) out.push(`<span class="chip k${est}"${tip}>${t.est ? "~" : ""}${esc(t.camelot)}</span>`);
   if (t.title && !t.bpm && !t.camelot)
     out.push(`<span class="chip nd" title="Sin BPM ni tonalidad en Deezer / GetSongBPM para esta canción">unmatched</span>`);
@@ -1207,7 +1220,10 @@ async function wake(){ try { if ("wakeLock" in navigator && !lock) { lock = awai
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { wake(); poll(); } });
 
 // first run: send people to the setup page until VibeDeck is configured
-fetch("/api/config").then(r => r.json()).then(c => { if (c && c.configured === false) location.href = "/setup"; }).catch(() => {});
+fetch("/api/config").then(r => r.json()).then(c => {
+  if (c && c.configured === false) location.href = "/setup";
+  if (c && c.bpm_range) BPM_RANGE = c.bpm_range;
+}).catch(() => {});
 layout(); loadRooms(); poll(); wake(); setInterval(poll, 2000); requestAnimationFrame(tick); fxProbe(); maybeGuide();
 try { if (localStorage.getItem("vdLyrics") === "1") setLyrics(true); } catch(e){}
 </script>

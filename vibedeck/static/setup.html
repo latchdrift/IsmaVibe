@@ -109,6 +109,13 @@ button{flex:1;padding:15px;border-radius:14px;border:0;font:inherit;font-weight:
         <li>Activa la llave desde el correo y pégala aquí.</li>
       </ol>
       <label for="getsongbpm_api_key">API key de GetSongBPM</label><input type="password" id="getsongbpm_api_key" autocomplete="off" spellcheck="false">
+      <h2 style="font-size:15px;margin-top:16px">Rango del BPM en pantalla</h2>
+      <p style="margin:0 0 10px">Las bases de datos a veces dan el doble o la mitad del tempo que se siente. Con un rango, VibeDeck muestra cada BPM dentro de él, como hacen muchos programas de DJ. Solo cambia el número en pantalla: la vibra y el Auto-DJ ya cuentan mitad y doble tiempo como compatibles. Viene apagado porque con TIDAL las canciones se identifican por su código ISRC y los tempos llegan casi siempre bien.</p>
+      <div class="fx" id="bpmr">
+        <label><input type="radio" name="bpmr" value="off"><span>Como viene</span></label>
+        <label><input type="radio" name="bpmr" value="78-156"><span>78–156</span></label>
+        <label><input type="radio" name="bpmr" value="90-180"><span>90–180 (rápidos)</span></label>
+      </div>
       <div class="toggle" style="margin-top:14px">
         <div><h2 style="font-size:15px">Manual matching automático</h2><p style="margin:0">Cuando una canción no tiene BPM ni tonalidad, VibeDeck escucha su muestra de 30 s y los estima solo (salen con ~).</p></div>
         <label class="switch"><input type="checkbox" id="auto_match"><span class="slider"></span></label>
@@ -139,6 +146,8 @@ async function load(){
     F.forEach(k => $("#"+k).value = c[k] || "");
     $("#demo").checked = !!c.demo;
     $("#auto_match").checked = c.auto_match !== false;
+    const br = document.querySelector(`input[name=bpmr][value="${c.bpm_range || "off"}"]`);
+    if (br) br.checked = true;
     $("#tidal_client_secret").placeholder = c.tidal_client_secret_set ? "•••••• guardado (déjalo vacío para no cambiarlo)" : "";
     $("#lastfm_api_key").placeholder = c.lastfm_api_key_set ? "•••••• guardado" : "";
     $("#getsongbpm_api_key").placeholder = c.getsongbpm_api_key_set ? "•••••• guardado (déjalo vacío para no cambiarlo)" : "";
@@ -198,6 +207,8 @@ $("#demo").onchange = syncDemo;
 $("#back").onclick = () => location.href = "/";
 $("#save").onclick = async () => {
   const body = {demo: $("#demo").checked, auto_match: $("#auto_match").checked};
+  const br = document.querySelector("input[name=bpmr]:checked");
+  if (br) body.bpm_range = br.value;
   F.forEach(k => body[k] = $("#"+k).value.trim());
   body.country = (body.country || "CO").toUpperCase();
   body.tidal_client_secret = $("#tidal_client_secret").value.trim();

@@ -1,3 +1,3 @@
 """VibeDeck for Sonos — a DJ-style now-playing deck with vibe-matched suggestions."""
 
-__version__ = "0.8.2"
+__version__ = "0.8.3"
