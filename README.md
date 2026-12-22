@@ -110,6 +110,15 @@ Step-by-step guides: **[Android (Termux)](docs/INSTALL-android.md)** · **[Windo
 
 Each key can also be set with an environment variable, e.g. `VIBEDECK_SPEAKER_IP`.
 
+## Active-user count
+
+VibeDeck collects **no personal information**. Once every 24 hours, your VibeDeck sends one tiny signal (from one of its open screens; the PC makes sure it's only once a day for the whole install) so I can know how many people are actually using it. The signal carries only:
+
+- a random install number, made the first time VibeDeck runs (it says nothing about you, your PC, your music or your home),
+- the edition and the version.
+
+That's all. No names, no songs, no listening history, no device details, no cookies. The count goes to [GoatCounter](https://www.goatcounter.com), an open-source counter: like any website it sees the IP address that sends the signal, and [it doesn't store it](https://www.goatcounter.com/help/sessions). The random number lives in `vibedeck-id.json` next to your config; delete that file and you get a new one. The code is in [`vibedeck/heartbeat.py`](vibedeck/heartbeat.py). Demo mode sends nothing.
+
 ## Honest notes
 
 - Reading what's playing, the controls and the queue use SoCo, a mature open-source Sonos library. That part is solid.
@@ -172,6 +181,8 @@ VibeDeck is free software: anyone can use it, study it, share it and improve it.
 - Guía paso a paso en Android con Termux: [docs/INSTALL-android.md](docs/INSTALL-android.md)
 - En Windows: [docs/INSTALL-windows.md](docs/INSTALL-windows.md)
 - Para probar sin parlantes: `python -m vibedeck --demo`
+
+**Conteo de usuarios activos:** VibeDeck **no recolecta información personal**. Cada 24 horas, tu VibeDeck envía una sola señal diminuta (desde una de sus pantallas abiertas; el PC se asegura de que sea una sola al día por instalación) para saber cuántas personas lo están usando. Lleva solamente un número de instalación al azar (creado la primera vez que corre VibeDeck; no dice nada de ti, de tu PC, de tu música ni de tu casa), la edición y la versión. Eso es todo: ni nombres, ni canciones, ni historial, ni datos del equipo, ni cookies. El conteo llega a [GoatCounter](https://www.goatcounter.com), un contador de código abierto: como cualquier sitio web ve la IP que envía la señal, y [no la guarda](https://www.goatcounter.com/help/sessions). El número vive en `vibedeck-id.json` junto a tu configuración; si borras ese archivo, se crea uno nuevo. El código está en [`vibedeck/heartbeat.py`](vibedeck/heartbeat.py). El modo demo no envía nada.
 
 **Notas honestas**
 - Leer el Sonos es estable.
