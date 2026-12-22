@@ -36,6 +36,9 @@ I play music at home through Sonos and TIDAL. At parties I wanted a big screen w
 - **Vibe match.** Every suggestion gets a score from 0 to 100 that weighs **BPM** (half and double time count), **harmonic key** on the Camelot wheel that DJs use, popularity and TIDAL's own similarity ranking. BPM comes from Deezer (matched by ISRC, no setup) and key from [GetSongBPM](https://getsongbpm.com) (free API key). Without a GetSongBPM key it still works, just with BPM only. When neither database knows a song, it's tagged *unmatched* and **manual matching** kicks in on its own: VibeDeck listens to the 30-second preview and estimates BPM and key (shown with a ~). It can be switched to on-demand in Setup.
 - **Closer = better.** The best matches hug the center record; the rest sit on an outer line.
 - **Energy filter.** *All*, *Keep ⇔*, *Raise ⇧* or *Lower ⇩* lights up the records going that way, so you can steer the party. *Keep* also stays in the same kind of music or a close one (rock with metal, salsa with merengue; never rock to salsa or country), and Auto-DJ follows it too.
+- **Country.** Pick a country and only its artists show, searched across the song's whole radio (not just the records on screen). Auto-DJ gives them priority and, if there are none, keeps the music going with the rest. The playing artist's country shows as a flag next to BPM and key.
+- **Styles and Colors.** Three layouts for the records (*Original* around the turntable, *Row* below a bigger turntable, *List* in a column) and five palettes for the whole room: Original, Ocean, Fire, Emerald and **To the beat**, where each song takes the color of its key on the Camelot wheel and the background light pulses on its BPM. Each screen remembers its choice.
+- **iPhone and iPad.** Open the deck's address in Safari and choose *Share → Add to Home Screen*: it opens like an app, with its own icon.
 - **One tap to queue.** *Play next*, *Play now* or *Add to end* of the Sonos queue.
 - **Genre and sub-genres.** Under the song: the main genre from Deezer and up to two sub-genres from [MusicBrainz](https://musicbrainz.org) (the recording's, or the artist's when the recording has none), like *ROCK · Hard rock · Glam metal*.
 - **Night mode.** One tap turns the whole deck grayscale for late listening.
@@ -122,12 +125,15 @@ See [docs/ROADMAP.md](docs/ROADMAP.md). Ideas, issues and pull requests are welc
 - BPM and key data: [GetSongBPM](https://getsongbpm.com) and [Deezer](https://www.deezer.com).
 - Genres: [Deezer](https://www.deezer.com) and [MusicBrainz](https://musicbrainz.org) (community genres).
 - Lyrics: [LRCLIB](https://lrclib.net), the free and open lyrics database. Lyrics belong to their authors and publishers.
+- Styles and Colors: designed and built by [SERRAFON](https://github.com/SERRAFON) ([his module](https://github.com/Serrafon/Style-and-Colors----VibeDeck-Rebel-Edition-for-YM-)).
 
 ## License
 
 **GPL-3.0-or-later** © 2026 latchdrift — see [LICENSE](LICENSE).
 
 VibeDeck is free software: anyone can use it, study it, share it and improve it. If you distribute VibeDeck or a modified version, it must stay open source under the same license and keep the original credits — it can't be turned into a closed-source product. Versions up to v0.4.0 were published under the MIT license.
+
+**Estilos y Colores** los diseñó y programó [SERRAFON](https://github.com/SERRAFON) ([su módulo](https://github.com/Serrafon/Style-and-Colors----VibeDeck-Rebel-Edition-for-YM-)).
 
 **Licencia (español):** VibeDeck es software libre bajo GPL-3.0. Cualquiera puede usarlo, estudiarlo, compartirlo y mejorarlo, pero si lo distribuye, o una versión modificada, debe seguir siendo código abierto con la misma licencia y conservar los créditos originales. Nadie puede convertirlo en un producto de código cerrado.
 
@@ -143,6 +149,9 @@ VibeDeck is free software: anyone can use it, study it, share it and improve it.
 - Les da un puntaje de **vibra** de 0 a 100 que combina **BPM** (cuenta mitad y doble tiempo), **tonalidad** en la rueda Camelot que usan los DJs, popularidad y el ranking de similitud de TIDAL. El BPM llega de Deezer (sin configurar nada) y la tonalidad de [GetSongBPM](https://getsongbpm.com) (llave gratuita). Sin la llave de GetSongBPM funciona igual, solo con BPM. Si ninguna base conoce la canción, aparece como *unmatched* y el **manual matching** arranca solo: escucha su muestra de 30 segundos y estima el BPM y la tonalidad (salen con ~). En la configuración se puede dejar a pedido, con botón.
 - Entre más cerca del vinilo central, mejor vibra; las que no caben van en una segunda línea más afuera.
 - Tiene un filtro de energía: **Todo**, **Mantener ⇔**, **Subir ⇧** o **Bajar ⇩**, que resalta los discos que van en esa dirección. **Mantener** además se queda en el mismo tipo de música o uno vecino (rock con metal, salsa con merengue; nunca de rock a salsa o country), y el Auto-DJ también lo respeta.
+- **País:** elige un país y solo salen sus artistas, buscados en toda la radio de la canción (no solo en los discos de la pantalla). El Auto-DJ les da prioridad y, si no hay ninguno, sigue con los demás. El país del artista que suena sale como bandera junto al BPM y la tonalidad.
+- **Estilos y Colores:** tres acomodos de los discos (*Original* alrededor del tocadiscos, *Fila* debajo de un tocadiscos más grande, *Lista* en columna) y cinco paletas para todo el entorno: Original, Océano, Fuego, Esmeralda y **Al ritmo de la música**, donde cada canción toma el color de su tonalidad en la rueda Camelot y la luz del fondo late con sus BPM. Cada pantalla recuerda su elección.
+- **iPhone y iPad:** abre la dirección del deck en Safari y elige *Compartir → Agregar a inicio*: se abre como una app, con su propio ícono.
 - **Género y subgéneros:** bajo la canción sale el género principal (de Deezer) y hasta dos subgéneros de [MusicBrainz](https://musicbrainz.org), por ejemplo *ROCK · Hard rock · Glam metal*.
 - **Modo noche:** con el botón de la luna todo queda en escala de grises.
 - **Modo letra:** con el botón de letra la consola se vuelve karaoke: el disco gira a la izquierda con el estado del Auto-DJ, el BPM y la tonalidad, y a la derecha la letra va subiendo al ritmo de la canción con la línea actual resaltada. Las letras vienen de [LRCLIB](https://lrclib.net), una base libre y abierta; VibeDeck no incluye ninguna letra, las pide mientras suena la canción.
