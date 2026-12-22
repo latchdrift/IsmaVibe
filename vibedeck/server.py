@@ -23,6 +23,7 @@ from .genres import DemoGenres, Genres
 from .autodj import AutoDJ
 from .vibe import annotate, camelot
 from .genres import family_label, genre_fit
+from .artist_info import ArtistInfo, DemoArtistInfo
 
 log = logging.getLogger("vibedeck")
 STATIC = Path(__file__).parent / "static"
@@ -120,6 +121,8 @@ class Engine:
                                                          if t["title"] == title), []))
         else:
             self.genres = Genres(base / "vibedeck-genres.json", gsb_key=cfg.get("getsongbpm_api_key", ""))
+        # the ⓘ card: members (MusicBrainz) and a short review (Wikipedia)
+        self.artists = DemoArtistInfo() if self.demo else ArtistInfo(self.genres, base / "vibedeck-artists.json")
         self.n = int(cfg.get("suggestions", 8))
         self.auto_match = bool(cfg.get("auto_match", True))
         with self._lock:
@@ -475,6 +478,10 @@ def make_handler(engine: Engine):
                                             st.get("album", ""), st.get("duration", 0))
                     return self._json(dict(res, title=st.get("title", ""), artist=st.get("artist", ""),
                                            key=st.get("tidal_id") or f"{st.get('artist','')}|{st.get('title','')}"))
+                if u.path == "/api/artist":
+                    name = (q.get("name") or [""])[0] or engine.bridge.state().get("artist", "")
+                    lang = "en" if (q.get("lang") or ["es"])[0] == "en" else "es"
+                    return self._json(engine.artists.get(name, lang))
                 if u.path == "/api/genre":
                     st = engine.bridge.state()
                     isrc = ""

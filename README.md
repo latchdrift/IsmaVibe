@@ -37,6 +37,9 @@ I play music at home through Sonos and TIDAL. At parties I wanted a big screen w
 - **Closer = better.** The best matches hug the center record; the rest sit on an outer line.
 - **Energy filter.** *All*, *Keep ⇔*, *Raise ⇧* or *Lower ⇩* lights up the records going that way, so you can steer the party. *Keep* also stays in the same kind of music or a close one (rock with metal, salsa with merengue; never rock to salsa or country), and Auto-DJ follows it too.
 - **Country.** Pick a country and only its artists show, searched across the song's whole radio (not just the records on screen). Auto-DJ gives them priority and, if there are none, keeps the music going with the rest. The playing artist's country shows as a flag next to BPM and key.
+- **DJ mode (🎧).** A pixel DJ fills the screen and plays the music for you: put on one song and he keeps the vibe going, moving to each song's beat, with the BPM, key, time and your city in the corner.
+- **Artist info (ⓘ).** Tap the *i* next to who's playing: members (Wikidata) and a short review from Wikipedia, with the link to the article.
+- **Spanish or English.** Each screen follows its device's language, or pick one in *Temas → Idioma*.
 - **Temas (Styles and Colors).** One button with two sections: three layouts for the records (*Original* around the turntable, *Row* below a bigger turntable, *List* in a column) and five palettes for the whole room: Original, Ocean, Fire, Emerald and **To the beat**, where each song takes the color of its key on the Camelot wheel and the background light pulses on its BPM. Each screen remembers its choice.
 - **iPhone and iPad.** Open the deck's address in Safari and choose *Share → Add to Home Screen*: it opens like an app, with its own icon.
 - **One tap to queue.** *Play next*, *Play now* or *Add to end* of the Sonos queue.
@@ -125,6 +128,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md). Ideas, issues and pull requests are welc
 - BPM and key data: [GetSongBPM](https://getsongbpm.com) and [Deezer](https://www.deezer.com).
 - Genres: [Deezer](https://www.deezer.com) and [MusicBrainz](https://musicbrainz.org) (community genres).
 - Lyrics: [LRCLIB](https://lrclib.net), the free and open lyrics database. Lyrics belong to their authors and publishers.
+- Artist info: members, years and country from [Wikidata](https://www.wikidata.org) (CC0), with [MusicBrainz](https://musicbrainz.org) as a fallback; reviews from [Wikipedia](https://www.wikipedia.org) (CC BY-SA 4.0). Each card credits and links its article.
 - Styles and Colors: designed and built by [SERRAFON](https://github.com/SERRAFON) ([his module](https://github.com/Serrafon/Style-and-Colors----VibeDeck-Rebel-Edition-for-YM-)).
 
 ## License
@@ -150,6 +154,9 @@ VibeDeck is free software: anyone can use it, study it, share it and improve it.
 - Entre más cerca del vinilo central, mejor vibra; las que no caben van en una segunda línea más afuera.
 - Tiene un filtro de energía: **Todo**, **Mantener ⇔**, **Subir ⇧** o **Bajar ⇩**, que resalta los discos que van en esa dirección. **Mantener** además se queda en el mismo tipo de música o uno vecino (rock con metal, salsa con merengue; nunca de rock a salsa o country), y el Auto-DJ también lo respeta.
 - **País:** elige un país y solo salen sus artistas, buscados en toda la radio de la canción (no solo en los discos de la pantalla). El Auto-DJ les da prioridad y, si no hay ninguno, sigue con los demás. El país del artista que suena sale como bandera junto al BPM y la tonalidad.
+- **Modo DJ (🎧):** un DJ en pixeles llena la pantalla y pone la música por ti: pon una canción y él sigue con esa vibra, moviéndose al ritmo de cada canción, con BPM, tonalidad, la hora y tu ciudad en la esquina.
+- **Info del artista (ⓘ):** toca la *i* junto a quien suena: integrantes (Wikidata) y una breve reseña de Wikipedia, con el enlace al artículo.
+- **Español o inglés:** cada pantalla sigue el idioma de su equipo, o lo eliges en *Temas → Idioma*.
 - **Temas (Estilos y Colores):** un botón con dos secciones: tres acomodos de los discos (*Original* alrededor del tocadiscos, *Fila* debajo de un tocadiscos más grande, *Lista* en columna) y cinco paletas para todo el entorno: Original, Océano, Fuego, Esmeralda y **Al ritmo de la música**, donde cada canción toma el color de su tonalidad en la rueda Camelot y la luz del fondo late con sus BPM. Cada pantalla recuerda su elección.
 - **iPhone y iPad:** abre la dirección del deck en Safari y elige *Compartir → Agregar a inicio*: se abre como una app, con su propio ícono.
 - **Género y subgéneros:** bajo la canción sale el género principal (de Deezer) y hasta dos subgéneros de [MusicBrainz](https://musicbrainz.org), por ejemplo *ROCK · Hard rock · Glam metal*.
