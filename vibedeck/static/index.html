@@ -389,7 +389,12 @@ html.lite .genre .gload{animation:none}
   .now{text-align:center}
   #curchips{justify-content:center}
   .vol{justify-content:center}
-  .qbar .vibe{display:none}
+  /* phones: the vibe filter and the country picker get their own row above the queue */
+  .qbar{flex-wrap:wrap;row-gap:8px}
+  .qbar .seg.vibe{flex:1 1 220px;min-width:0}
+  .qbar .seg.vibe button{flex:1;padding:0 6px;font-size:13px;white-space:nowrap}
+  #ctry{flex:1 1 130px;max-width:none;width:auto}
+  #qbtn{flex-basis:auto}
 }
 /* night mode: no color at all. Swaps the palette and greys the covers; nothing
    extra is redrawn per frame (no full-screen filter), so it costs nothing on TVs. */
