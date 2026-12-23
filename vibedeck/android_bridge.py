@@ -23,8 +23,8 @@ from .explore import norm, same_artist
 
 log = logging.getLogger("vibedeck.android")
 
-METHODS = ("uri_tidal", "uri_web", "search", "intent", "link")
-WAIT = {"uri_tidal": 6.0, "uri_web": 6.0, "search": 7.0, "intent": 9.0, "link": 10.0}
+METHODS = ("uri_tidal", "uri_web", "search", "scheme", "link", "intent")
+WAIT = {"uri_tidal": 6.0, "uri_web": 6.0, "search": 7.0, "scheme": 9.0, "link": 9.0, "intent": 9.0}
 END_MS = 1500          # start the next song this close to the end
 JUMP_WINDOW_MS = 12000  # TIDAL moved on by itself this close to the end: our song wins
 
@@ -57,6 +57,7 @@ class AndroidBridge:
         self.error = ""
         self.busy = False
         self.starting = None              # {"title", "artist"} while VibeDeck starts a song
+        self.attempts: list[dict] = []    # last tries, for /api/diag
         self._ids: dict[str, dict | None] = {}
         self._resolving: set[str] = set()
         self._lock = threading.RLock()
@@ -215,7 +216,7 @@ class AndroidBridge:
             with self._lock:
                 item = self.queue[0] if self.queue else None
             if item:
-                self._advance_async()
+                self._advance_async(manual=True)
                 return {"starting": True, "title": item["title"], "artist": item["artist"]}
             self.mb.command("next", 0.0)
             return {"player": True}
@@ -255,18 +256,20 @@ class AndroidBridge:
                 "ahead": at - 1, "eta": eta}
 
     # --------------------------------------------------- starting songs
-    def _advance_async(self):
+    def _advance_async(self, manual: bool = False):
         with self._lock:
             if self.busy or not self.queue:
                 return
             self.busy = True
             item = self.queue.pop(0)
             self.starting = {"title": item.get("title", ""), "artist": item.get("artist", "")}
-        threading.Thread(target=self._play_guarded, args=(item,), daemon=True).start()
+        threading.Thread(target=self._play_guarded, args=(item, manual), daemon=True).start()
 
-    def _play_guarded(self, item: dict):
+    def _play_guarded(self, item: dict, manual: bool = False):
         try:
             ok = self.play(item)
+            if not ok and manual:
+                self.mb.command("next", 0.0)   # ⏭ always moves on, even if TIDAL refused our pick
             if not ok:
                 with self._lock:   # keep it for a later try (e.g. TIDAL wasn't open)
                     if not any(i["id"] == item["id"] for i in self.queue):
@@ -301,17 +304,33 @@ class AndroidBridge:
                 log.debug("method %s failed to send: %s", m, e)
                 sent = False
             if not sent:
+                self._note(m, "not offered")
                 continue
             until = time.time() + WAIT[m]
             while time.time() < until and not self._stop.is_set():
                 time.sleep(0.4)
                 if self._arrived(item, before, must_change):
+                    self._note(m, "worked", item)
                     self._started(item, m)
                     return True
+            self._note(m, "sent, song didn't change: " + self.raw().get("title", ""), item)
             log.info("TIDAL did not start %s with %s", item.get("title"), m)
         self.error = ("TIDAL no aceptó la canción que eligió VibeDeck. Abre TIDAL, pon cualquier "
                       "canción y vuelve a intentarlo.")
         return False
+
+    def _note(self, method: str, result: str, item: dict | None = None):
+        self.attempts.append({"method": method, "result": result,
+                              "song": (item or {}).get("title", ""), "at": time.strftime("%H:%M:%S")})
+        self.attempts = self.attempts[-20:]
+
+    def diag(self) -> dict:
+        try:
+            d = json.loads(str(self.mb.diag()))
+        except Exception as e:  # noqa: BLE001
+            d = {"error": str(e)}
+        return dict(d, method=self.method, attempts=self.attempts,
+                    queue=[f"{i['artist']} - {i['title']}" for i in self.queue])
 
     def _started(self, item: dict, method: str):
         with self._lock:

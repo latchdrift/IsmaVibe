@@ -11,6 +11,8 @@
   - Tapping ⏭ or ⏮ now says what it did ("Starting «song» in TIDAL…"), and taps while a song is starting are ignored, so there are no double skips.
   - The center record shows TIDAL's cover even when TIDAL shares it as a picture instead of a link (one small image per song).
   - Songs whose title comes as "Artist - Title" are found in the catalog too (BPM, key and suggestions).
+  - More ways to start a song (TIDAL's own `tidal://` link), and ⏭ always moves on: if TIDAL refuses VibeDeck's pick, it plays TIDAL's next instead.
+  - `/api/diag` shows what your TIDAL version accepts and the last tries, to fine-tune it.
 - Performance: very light. A local call twice a second to read the player, no extra network.
 
 ## 0.10.4

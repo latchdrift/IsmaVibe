@@ -932,6 +932,8 @@ class FakeMB:
 
     def playTrack(self, method, tid, title, artist, album):
         self.tries.append(method)
+        if method in ("scheme", "link"):
+            return False
         if method in ("uri_tidal", "uri_web"):
             return False                     # not offered by this player
         if method == self.accepts:
@@ -949,7 +951,7 @@ def test_android_finds_and_remembers_method():
     mb, saved = FakeMB(accepts="intent"), []
     b = _bridge(mb, on_method=saved.append)
     assert b.play({"id": "1", "title": "Fuel", "artist": "Metallica"})
-    assert mb.tries == ["uri_tidal", "uri_web", "search", "intent"]
+    assert mb.tries == ["uri_tidal", "uri_web", "search", "scheme", "link", "intent"]
     assert b.method == "intent" and saved == ["intent"]
     mb.tries.clear()
     assert b.play({"id": "2", "title": "One", "artist": "Metallica"})

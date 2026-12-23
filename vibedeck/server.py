@@ -563,6 +563,10 @@ def make_handler(engine: Engine):
                     q = engine.bridge.queue_list()
                     q["items"] = [dict(i, art=proxy_art(i.get("art", ""))) for i in q["items"]]
                     return self._json(q)
+                if u.path == "/api/diag":
+                    if not hasattr(engine.bridge, "diag"):
+                        return self._json({"error": "only for TIDAL on this device"}, 404)
+                    return self._json(engine.bridge.diag())
                 if u.path == "/api/localart":
                     data = engine.bridge.local_art() if hasattr(engine.bridge, "local_art") else b""
                     if not data:

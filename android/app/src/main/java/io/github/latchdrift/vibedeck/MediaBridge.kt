@@ -231,7 +231,8 @@ object MediaBridge {
      *   uri_web     playFromUri(https://tidal.com/browse/track/<id>)
      *   search      playFromSearch("title artist") with title/artist extras
      *   intent      the Google Assistant "play from search" intent
-     *   link        opens the track's link in TIDAL, presses play, comes back
+     *   scheme      opens tidal://track/<id> in TIDAL, presses play, comes back
+     *   link        the same with the track's web link
      */
     @JvmStatic
     fun playTrack(method: String, id: String, title: String, artist: String, album: String): Boolean {
@@ -257,17 +258,16 @@ object MediaBridge {
                         .putExtra(SearchManager.QUERY, query)
                         .putExtras(searchExtras(title, artist, album))
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    if (i.resolveActivity(app.packageManager) == null) return false
-                    app.startActivity(i)
+                    try { app.startActivity(i) } catch (e: android.content.ActivityNotFoundException) { return false }
                     main.postDelayed({ showDeck() }, 3500)
                     true
                 }
-                "link" -> {
-                    val i = Intent(Intent.ACTION_VIEW, Uri.parse("https://tidal.com/browse/track/$id?play=true"))
+                "scheme", "link" -> {
+                    val u = if (method == "scheme") "tidal://track/$id" else "https://tidal.com/browse/track/$id"
+                    val i = Intent(Intent.ACTION_VIEW, Uri.parse(u))
                         .setPackage(TIDAL)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    if (i.resolveActivity(app.packageManager) == null) return false
-                    app.startActivity(i)
+                    try { app.startActivity(i) } catch (e: android.content.ActivityNotFoundException) { return false }
                     // some versions only open the track page: press play for it, then come back
                     main.postDelayed({
                         val cc = controller()
@@ -282,6 +282,34 @@ object MediaBridge {
             Log.w(TAG, "playTrack $method failed", e)
             false
         }
+    }
+
+    /** What this TIDAL version offers to other apps (shown at /api/diag). */
+    @JvmStatic
+    fun diag(): String {
+        val o = JSONObject()
+        val c = controller()
+        o.put("package", c?.packageName ?: "")
+        val a = c?.playbackState?.actions ?: 0L
+        val names = mapOf(
+            "PLAY_FROM_URI" to PlaybackState.ACTION_PLAY_FROM_URI,
+            "PLAY_FROM_SEARCH" to PlaybackState.ACTION_PLAY_FROM_SEARCH,
+            "PLAY_FROM_MEDIA_ID" to PlaybackState.ACTION_PLAY_FROM_MEDIA_ID,
+            "PREPARE_FROM_URI" to PlaybackState.ACTION_PREPARE_FROM_URI,
+            "SKIP_TO_QUEUE_ITEM" to PlaybackState.ACTION_SKIP_TO_QUEUE_ITEM,
+            "SKIP_TO_NEXT" to PlaybackState.ACTION_SKIP_TO_NEXT,
+            "SEEK_TO" to PlaybackState.ACTION_SEEK_TO)
+        o.put("actions", org.json.JSONArray(names.filter { a and it.value != 0L }.keys.toList()))
+        o.put("queue_items", c?.queue?.size ?: -1)
+        val pm = app.packageManager
+        fun can(i: Intent) = try { pm.queryIntentActivities(i.setPackage(TIDAL), 0).isNotEmpty() } catch (e: Exception) { false }
+        o.put("opens_tidal_scheme", can(Intent(Intent.ACTION_VIEW, Uri.parse("tidal://track/1"))))
+        o.put("opens_tidal_link", can(Intent(Intent.ACTION_VIEW, Uri.parse("https://tidal.com/browse/track/1"))))
+        o.put("play_from_search_intent", can(Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)))
+        o.put("browser_service", try {
+            pm.queryIntentServices(Intent("android.media.browse.MediaBrowserService").setPackage(TIDAL), 0).isNotEmpty()
+        } catch (e: Exception) { false })
+        return o.toString()
     }
 
     private fun searchExtras(title: String, artist: String, album: String) = Bundle().apply {
