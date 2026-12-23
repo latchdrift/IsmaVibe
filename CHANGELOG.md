@@ -15,7 +15,7 @@
   - `/api/diag` shows what your TIDAL version accepts and the last tries, to fine-tune it.
   - TIDAL only keeps the one song VibeDeck started, so its own ⏭/⏮ go nowhere. Now ⏭ plays the best suggestion right away (what the Auto-DJ would pick), and ⏮ goes back to the start of the song, or, tapped again in the first seconds, to the song before.
   - Play-from-search goes first: it's the one TIDAL for Android obeys, so songs change in about a second.
-- Phones: the vibe filter (All / Keep / Raise / Lower) and the country picker (Explore a country) now show on narrow screens too, in their own row above the queue.
+- Phones: the vibe filter (All / ⇔ / ⇧ / ⇩, full names on long-press) and the country picker (Explore a country) now show on narrow screens too, sharing one row above the queue. The player below is more compact so the volume always fits.
 - Performance: very light. A local call twice a second to read the player, no extra network.
 
 ## 0.10.4
