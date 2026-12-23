@@ -1572,6 +1572,7 @@ async function control(action, value){
       const song = r.title ? `«${r.title}»${r.artist ? " – " + r.artist : ""}` : "";
       if (r.busy) toast(EN ? `Hold on, still starting ${song}…` : `Espera, todavía estoy poniendo ${song}…`, 2600);
       else if (r.starting) toast(EN ? `⏭ Starting ${song} in TIDAL…` : `⏭ Poniendo ${song} en TIDAL…`, 3200);
+      else if (r.restart) toast(EN ? "⏮ From the start · tap again to go back" : "⏮ Desde el inicio · toca otra vez para la anterior", 2200);
       else if (S && S.android) toast(action === "next" ? (EN ? "⏭ Next" : "⏭ Siguiente") : (EN ? "⏮ Previous" : "⏮ Anterior"), 1400);
     }
     setTimeout(poll, 250);

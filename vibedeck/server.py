@@ -95,6 +95,13 @@ class Engine:
         self._match_pool = ThreadPoolExecutor(max_workers=2)
         self._last_built = {}
 
+    def _best_pick(self, st: dict):
+        """What the Auto-DJ would choose now (⏭ on TIDAL with an empty queue)."""
+        if self.autodj:
+            return self.autodj._pick(st)
+        items = (self.suggestions(st) or {}).get("items") or []
+        return items[0] if items else None
+
     def apply_config(self, cfg: dict, force_demo: bool = False):
         """(Re)build the Sonos bridge and TIDAL client from a config dict.
         Used at start-up and whenever the setup page saves new values."""
@@ -119,7 +126,8 @@ class Engine:
                 self.bridge = AndroidBridge(
                     resolver=lambda artist, title: self.tidal.search_track(artist, title) if self.tidal.enabled else None,
                     method=cfg.get("android_method", ""),
-                    on_method=lambda m: remember(self, "android_method", m))
+                    on_method=lambda m: remember(self, "android_method", m),
+                    picker=self._best_pick)
             else:
                 from .sonos_bridge import SonosBridge
                 self.bridge = SonosBridge(cfg.get("room", ""), cfg.get("speaker_ip", ""))

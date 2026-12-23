@@ -13,6 +13,8 @@
   - Songs whose title comes as "Artist - Title" are found in the catalog too (BPM, key and suggestions).
   - More ways to start a song (TIDAL's own `tidal://` link), and ⏭ always moves on: if TIDAL refuses VibeDeck's pick, it plays TIDAL's next instead.
   - `/api/diag` shows what your TIDAL version accepts and the last tries, to fine-tune it.
+  - TIDAL only keeps the one song VibeDeck started, so its own ⏭/⏮ go nowhere. Now ⏭ plays the best suggestion right away (what the Auto-DJ would pick), and ⏮ goes back to the start of the song, or, tapped again in the first seconds, to the song before.
+  - Play-from-search goes first: it's the one TIDAL for Android obeys, so songs change in about a second.
 - Phones: the vibe filter (All / Keep / Raise / Lower) and the country picker (Explore a country) now show on narrow screens too, in their own row above the queue.
 - Performance: very light. A local call twice a second to read the player, no extra network.
 

@@ -23,7 +23,9 @@ from .explore import norm, same_artist
 
 log = logging.getLogger("vibedeck.android")
 
-METHODS = ("uri_tidal", "uri_web", "search", "scheme", "link", "intent")
+# TIDAL for Android (2026) advertises play-from-URI but only obeys play-from-search,
+# so search goes first; the rest stay as fallbacks for other versions.
+METHODS = ("search", "uri_tidal", "uri_web", "scheme", "link", "intent")
 WAIT = {"uri_tidal": 6.0, "uri_web": 6.0, "search": 7.0, "scheme": 9.0, "link": 9.0, "intent": 9.0}
 END_MS = 1500          # start the next song this close to the end
 JUMP_WINDOW_MS = 12000  # TIDAL moved on by itself this close to the end: our song wins
@@ -46,7 +48,7 @@ class AndroidBridge:
     room = "TIDAL"
 
     def __init__(self, resolver=None, method: str = "", on_method=None, mb=None,
-                 interval: float = 0.5, start: bool = True):
+                 interval: float = 0.5, start: bool = True, picker=None):
         self.mb = mb or _mb()
         self.resolver = resolver          # (artist, title) -> TIDAL track dict or None
         self.method = method if method in METHODS else ""
@@ -58,6 +60,8 @@ class AndroidBridge:
         self.busy = False
         self.starting = None              # {"title", "artist"} while VibeDeck starts a song
         self.attempts: list[dict] = []    # last tries, for /api/diag
+        self.picker = picker              # state -> best suggestion (for ⏭ with an empty queue)
+        self.history: list[dict] = []     # songs VibeDeck started, for ⏮
         self._ids: dict[str, dict | None] = {}
         self._resolving: set[str] = set()
         self._lock = threading.RLock()
@@ -215,12 +219,41 @@ class AndroidBridge:
         if action == "next":
             with self._lock:
                 item = self.queue[0] if self.queue else None
+            if not item and self.picker:
+                # TIDAL's own queue only holds the song VibeDeck started, so its ⏭ goes
+                # nowhere: take the best suggestion instead (what the Auto-DJ would pick)
+                try:
+                    pick = self.picker(self.state(queue_preview=0))
+                except Exception as e:  # noqa: BLE001
+                    log.debug("no pick for next: %s", e)
+                    pick = None
+                if pick and pick.get("id"):
+                    item = {"id": str(pick["id"]), "title": pick.get("title", ""), "artist": pick.get("artist", ""),
+                            "album": pick.get("album", ""), "art": pick.get("cover") or pick.get("art") or ""}
+                    with self._lock:
+                        self.queue.insert(0, item)
             if item:
                 self._advance_async(manual=True)
                 return {"starting": True, "title": item["title"], "artist": item["artist"]}
             self.mb.command("next", 0.0)
             return {"player": True}
-        if action not in ("play", "pause", "toggle", "previous", "seek", "volume"):
+        if action == "previous":
+            r = self.raw()
+            prev = None
+            with self._lock:
+                if (r.get("position_ms") or 0) < 5000 and len(self.history) >= 2:
+                    prev = self.history[-2]
+            if prev:   # TIDAL can't go back either: VibeDeck replays the song before
+                cur = self.history.pop()
+                self.history.pop()
+                with self._lock:
+                    self.queue.insert(0, cur)
+                    self.queue.insert(0, prev)
+                self._advance_async(manual=False)
+                return {"starting": True, "title": prev["title"], "artist": prev["artist"]}
+            self.mb.command("seek", 0.0)     # first tap: back to the start of this song
+            return {"player": True, "restart": True}
+        if action not in ("play", "pause", "toggle", "seek", "volume"):
             raise ValueError(f"unknown action {action}")
         v = float(value) if value not in (None, "") else 0.0
         if not self.mb.command(action, v):
@@ -335,6 +368,7 @@ class AndroidBridge:
     def _started(self, item: dict, method: str):
         with self._lock:
             self.current = item
+            self.history = (self.history + [item])[-50:]
             self.played.append(item["id"])
             self.played = self.played[-1000:]
             self.error = ""

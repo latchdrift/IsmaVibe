@@ -951,7 +951,7 @@ def test_android_finds_and_remembers_method():
     mb, saved = FakeMB(accepts="intent"), []
     b = _bridge(mb, on_method=saved.append)
     assert b.play({"id": "1", "title": "Fuel", "artist": "Metallica"})
-    assert mb.tries == ["uri_tidal", "uri_web", "search", "scheme", "link", "intent"]
+    assert mb.tries == ["search", "uri_tidal", "uri_web", "scheme", "link", "intent"]
     assert b.method == "intent" and saved == ["intent"]
     mb.tries.clear()
     assert b.play({"id": "2", "title": "One", "artist": "Metallica"})
@@ -1000,7 +1000,7 @@ def test_android_next_and_controls():
     mb = FakeMB()
     b = _bridge(mb)
     b.control("next")
-    assert mb.cmds == [("next", 0.0)]              # empty queue: TIDAL's own next
+    assert mb.cmds == [("next", 0.0)]              # empty queue, no picker: TIDAL's own next
     b.control("volume", 55)
     assert mb.cmds[-1] == ("volume", 55.0)
 
@@ -1041,3 +1041,26 @@ def test_android_artist_dash_title_lookup():
             break
         time.sleep(0.05)
     assert b.state()["tidal_id"] == "9" and ("Charanjit Singh", "Raga Bhairav") in seen
+
+
+def test_android_next_with_empty_queue_takes_best_pick_and_previous_goes_back():
+    mb = FakeMB(accepts="search")
+    b = _bridge(mb, picker=lambda st: {"id": "42", "title": "Fuel", "artist": "Metallica"})
+    b.history = [{"id": "1", "title": "Enter Sandman", "artist": "Metallica"}]
+    r = b.control("next")
+    assert r["starting"] and r["title"] == "Fuel"
+    for _ in range(40):
+        if not b.busy:
+            break
+        time.sleep(0.05)
+    assert mb.s["title"] == "Fuel"
+    mb.s["position_ms"] = 20000
+    assert b.control("previous").get("restart") and mb.cmds[-1] == ("seek", 0.0)
+    mb.s["position_ms"] = 1000
+    r = b.control("previous")
+    assert r["starting"] and r["title"] == "Enter Sandman"
+    for _ in range(40):
+        if not b.busy:
+            break
+        time.sleep(0.05)
+    assert mb.s["title"] == "Enter Sandman" and b.upcoming_ids() == ["42"]
