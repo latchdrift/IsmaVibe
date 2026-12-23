@@ -203,6 +203,35 @@ class TidalClient:
         tracks = self.get_tracks(ids)
         return [t for t in tracks if t["id"] != str(track_id)]
 
+    def search_tracks(self, query: str, limit: int = 10) -> list[dict]:
+        """Several tracks for a free query (an artist name, for the country explorer)."""
+        q = (query or "").strip()
+        if not q:
+            return []
+        doc = None
+        for path, params in (
+            (f"/searchResults/{quote(q, safe='')}/relationships/tracks", {}),
+            ("/searchResults", {"filter[query]": q, "include": "tracks"}),
+        ):
+            try:
+                doc = self._get(path, params)
+                break
+            except requests.HTTPError as e:
+                log.debug("search variant failed: %s", e)
+        if not doc:
+            return []
+        ids = []
+        data = doc.get("data") or []
+        if isinstance(data, dict):
+            data = [data]
+        for d in data:
+            if d.get("type") == "tracks":
+                ids.append(d["id"])
+            else:
+                for t in ((d.get("relationships") or {}).get("tracks") or {}).get("data") or []:
+                    ids.append(t["id"])
+        return self.get_tracks(ids[:limit]) if ids else []
+
     def search_track(self, artist: str, title: str) -> dict | None:
         """Best-effort lookup of a track by artist + title."""
         q = f"{artist} {title}".strip()

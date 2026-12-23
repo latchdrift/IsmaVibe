@@ -37,6 +37,7 @@ I play music at home through Sonos and TIDAL. At parties I wanted a big screen w
 - **Closer = better.** The best matches hug the center record; the rest sit on an outer line.
 - **Energy filter.** *All*, *Keep ⇔*, *Raise ⇧* or *Lower ⇩* lights up the records going that way, so you can steer the party. *Keep* also stays in the same kind of music or a close one (rock with metal, salsa with merengue; never rock to salsa or country), and Auto-DJ follows it too.
 - **Country.** Pick a country and only its artists show, searched across the song's whole radio (not just the records on screen). Auto-DJ gives them priority and, if there are none, keeps the music going with the rest. The playing artist's country shows as a flag next to BPM and key.
+- **Explore a country (🌎).** Pick any country and VibeDeck finds its music, puts first the songs closest to what's playing (BPM and key) and lets Auto-DJ take you on a trip there.
 - **DJ mode (⚡).** A pixel DJ fills the screen and plays the music for you: put on one song and he keeps the vibe going, moving to each song's beat, with the BPM, key, time and your city in the corner. Some bands hide a surprise.
 - **Artist info (ⓘ).** Tap the *i* next to who's playing: members (Wikidata) and a short review from Wikipedia, with the link to the article.
 - **Spanish or English.** Each screen follows its device's language, or pick one in *Temas → Idioma*.
@@ -163,6 +164,7 @@ VibeDeck is free software: anyone can use it, study it, share it and improve it.
 - Entre más cerca del vinilo central, mejor vibra; las que no caben van en una segunda línea más afuera.
 - Tiene un filtro de energía: **Todo**, **Mantener ⇔**, **Subir ⇧** o **Bajar ⇩**, que resalta los discos que van en esa dirección. **Mantener** además se queda en el mismo tipo de música o uno vecino (rock con metal, salsa con merengue; nunca de rock a salsa o country), y el Auto-DJ también lo respeta.
 - **País:** elige un país y solo salen sus artistas, buscados en toda la radio de la canción (no solo en los discos de la pantalla). El Auto-DJ les da prioridad y, si no hay ninguno, sigue con los demás. El país del artista que suena sale como bandera junto al BPM y la tonalidad.
+- **Explorar un país (🌎):** elige cualquier país y VibeDeck busca su música, pone primero las canciones más parecidas a lo que suena (BPM y tonalidad) y el Auto-DJ te lleva de viaje por allá.
 - **Modo DJ (⚡):** un DJ en pixeles llena la pantalla y pone la música por ti: pon una canción y él sigue con esa vibra, moviéndose al ritmo de cada canción, con BPM, tonalidad, la hora y tu ciudad en la esquina. Algunas bandas esconden una sorpresa.
 - **Info del artista (ⓘ):** toca la *i* junto a quien suena: integrantes (Wikidata) y una breve reseña de Wikipedia, con el enlace al artículo.
 - **Español o inglés:** cada pantalla sigue el idioma de su equipo, o lo eliges en *Temas → Idioma*.
