@@ -1,0 +1,257 @@
+package io.github.latchdrift.vibedeck
+
+import android.app.SearchManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.media.AudioManager
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
+import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.provider.MediaStore
+import android.provider.Settings
+import android.service.notification.NotificationListenerService
+import android.util.Log
+import androidx.core.app.NotificationManagerCompat
+import org.json.JSONObject
+
+/**
+ * Lets VibeDeck drive the TIDAL app on this same phone or tablet, the way
+ * a remote control does, through Android's public media session API
+ * (the same one used by Bluetooth headsets, Android Auto and smartwatches).
+ *
+ * Android only shares other apps' media sessions with apps the user has
+ * allowed as a "notification listener" (Settings → Notification access).
+ * VibeDeck's listener reads no notifications: it exists only to unlock
+ * MediaSessionManager.getActiveSessions().
+ *
+ * The Python server calls these functions through Chaquopy and gets
+ * plain JSON back. Ideas taken from open-source remotes: KDE Connect's
+ * MprisReceiver plugin (session discovery, position estimate) and
+ * Google's Media Controller Test app (play-from-search / play-from-URI).
+ */
+object MediaBridge {
+    private const val TAG = "VibeDeck/Media"
+    const val TIDAL = "com.aspiro.tidal"
+
+    private lateinit var app: Context
+    private val main = Handler(Looper.getMainLooper())
+
+    @JvmStatic
+    fun init(ctx: Context) {
+        app = ctx.applicationContext
+    }
+
+    // ---------------------------------------------------------- permission
+    @JvmStatic
+    fun hasAccess(): Boolean =
+        ::app.isInitialized && NotificationManagerCompat.getEnabledListenerPackages(app).contains(app.packageName)
+
+    /** Opens Android's "Notification access" screen so the user can allow VibeDeck. */
+    @JvmStatic
+    fun openAccessSettings() {
+        val i = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try { app.startActivity(i) } catch (e: Exception) { Log.w(TAG, "no access settings screen", e) }
+    }
+
+    @JvmStatic
+    fun tidalInstalled(): Boolean = try {
+        app.packageManager.getPackageInfo(TIDAL, 0); true
+    } catch (e: Exception) { false }
+
+    @JvmStatic
+    fun openTidal() {
+        app.packageManager.getLaunchIntentForPackage(TIDAL)?.let {
+            it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            try { app.startActivity(it) } catch (e: Exception) { Log.w(TAG, "can't open TIDAL", e) }
+        }
+    }
+
+    /** Brings VibeDeck back to the front (after a deep link opened TIDAL). */
+    @JvmStatic
+    fun showDeck() {
+        val i = Intent(app, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+        try { app.startActivity(i) } catch (e: Exception) { Log.d(TAG, "can't return to the deck", e) }
+    }
+
+    // ------------------------------------------------------------ sessions
+    private fun sessions(): List<MediaController> {
+        if (!hasAccess()) return emptyList()
+        return try {
+            val msm = app.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
+            msm.getActiveSessions(ComponentName(app, MediaListener::class.java))
+        } catch (e: SecurityException) {
+            emptyList()
+        }
+    }
+
+    /** TIDAL's session if it has one, otherwise whatever is playing (any player app). */
+    private fun controller(): MediaController? {
+        val all = sessions()
+        return all.firstOrNull { it.packageName == TIDAL }
+            ?: all.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+            ?: all.firstOrNull()
+    }
+
+    private fun audio() = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+
+    /** Where the song is now: Android only reports the position at the last
+     *  change, so add the time since then (as every remote does). */
+    private fun position(ps: PlaybackState?): Long {
+        if (ps == null) return 0
+        var pos = ps.position
+        if (ps.state == PlaybackState.STATE_PLAYING && ps.lastPositionUpdateTime > 0) {
+            pos += ((SystemClock.elapsedRealtime() - ps.lastPositionUpdateTime) * ps.playbackSpeed).toLong()
+        }
+        return maxOf(0L, pos)
+    }
+
+    private fun stateName(s: Int?): String = when (s) {
+        PlaybackState.STATE_PLAYING, PlaybackState.STATE_BUFFERING,
+        PlaybackState.STATE_CONNECTING, PlaybackState.STATE_FAST_FORWARDING,
+        PlaybackState.STATE_REWINDING, PlaybackState.STATE_SKIPPING_TO_NEXT,
+        PlaybackState.STATE_SKIPPING_TO_PREVIOUS,
+        PlaybackState.STATE_SKIPPING_TO_QUEUE_ITEM -> if (s == PlaybackState.STATE_PLAYING) "PLAYING" else "TRANSITIONING"
+        PlaybackState.STATE_PAUSED -> "PAUSED_PLAYBACK"
+        else -> "STOPPED"
+    }
+
+    private fun artUri(md: MediaMetadata?): String {
+        if (md == null) return ""
+        for (k in listOf(MediaMetadata.METADATA_KEY_ALBUM_ART_URI, MediaMetadata.METADATA_KEY_ART_URI,
+                         MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI)) {
+            val v = md.getString(k)
+            if (!v.isNullOrBlank() && (v.startsWith("http://") || v.startsWith("https://"))) return v
+        }
+        return ""
+    }
+
+    /** Everything the deck needs, as JSON. Cheap: one binder call per field. */
+    @JvmStatic
+    fun state(): String {
+        val o = JSONObject()
+        o.put("access", hasAccess())
+        o.put("tidal_installed", tidalInstalled())
+        val am = audio()
+        val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        o.put("volume", am.getStreamVolume(AudioManager.STREAM_MUSIC) * 100 / max)
+        val c = controller() ?: return o.put("state", "STOPPED").toString()
+        val md = c.metadata
+        val ps = c.playbackState
+        o.put("package", c.packageName)
+        o.put("state", stateName(ps?.state))
+        o.put("title", md?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: md?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE) ?: "")
+        o.put("artist", md?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: md?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST) ?: "")
+        o.put("album", md?.getString(MediaMetadata.METADATA_KEY_ALBUM) ?: "")
+        o.put("media_id", md?.getString(MediaMetadata.METADATA_KEY_MEDIA_ID) ?: "")
+        o.put("art", artUri(md))
+        o.put("duration_ms", md?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L)
+        o.put("position_ms", position(ps))
+        o.put("actions", ps?.actions ?: 0L)
+        return o.toString()
+    }
+
+    // ------------------------------------------------------------ controls
+    @JvmStatic
+    fun command(action: String, value: Double): Boolean {
+        if (action == "volume") {
+            val am = audio()
+            val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            am.setStreamVolume(AudioManager.STREAM_MUSIC, (value.coerceIn(0.0, 100.0) * max / 100.0).toInt(), 0)
+            return true
+        }
+        val c = controller() ?: return false
+        val t = c.transportControls
+        when (action) {
+            "play" -> t.play()
+            "pause" -> t.pause()
+            "toggle" -> if (c.playbackState?.state == PlaybackState.STATE_PLAYING) t.pause() else t.play()
+            "next" -> t.skipToNext()
+            "previous" -> t.skipToPrevious()
+            "seek" -> t.seekTo((value * 1000).toLong().coerceAtLeast(0))
+            else -> return false
+        }
+        return true
+    }
+
+    // ------------------------------------------- play one particular track
+    /**
+     * Asks the player to start one TIDAL track. There is no public "play this
+     * id" call for another app, so VibeDeck tries the standard ways one at a
+     * time; the Python side checks which one really changed the song and
+     * remembers it. Returns false when the method can't even be sent.
+     *
+     *   uri_tidal   playFromUri(tidal://track/<id>)
+     *   uri_web     playFromUri(https://tidal.com/browse/track/<id>)
+     *   search      playFromSearch("title artist") with title/artist extras
+     *   intent      the Google Assistant "play from search" intent
+     *   link        opens the track's link in TIDAL, presses play, comes back
+     */
+    @JvmStatic
+    fun playTrack(method: String, id: String, title: String, artist: String, album: String): Boolean {
+        val c = controller()
+        val actions = c?.playbackState?.actions ?: 0L
+        val query = "$title $artist".trim()
+        return try {
+            when (method) {
+                "uri_tidal", "uri_web" -> {
+                    if (c == null || c.packageName != TIDAL || actions and PlaybackState.ACTION_PLAY_FROM_URI == 0L) return false
+                    val u = if (method == "uri_tidal") "tidal://track/$id" else "https://tidal.com/browse/track/$id"
+                    c.transportControls.playFromUri(Uri.parse(u), Bundle())
+                    true
+                }
+                "search" -> {
+                    if (c == null || c.packageName != TIDAL || actions and PlaybackState.ACTION_PLAY_FROM_SEARCH == 0L) return false
+                    c.transportControls.playFromSearch(query, searchExtras(title, artist, album))
+                    true
+                }
+                "intent" -> {
+                    val i = Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
+                        .setPackage(TIDAL)
+                        .putExtra(SearchManager.QUERY, query)
+                        .putExtras(searchExtras(title, artist, album))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    if (i.resolveActivity(app.packageManager) == null) return false
+                    app.startActivity(i)
+                    main.postDelayed({ showDeck() }, 3500)
+                    true
+                }
+                "link" -> {
+                    val i = Intent(Intent.ACTION_VIEW, Uri.parse("https://tidal.com/browse/track/$id?play=true"))
+                        .setPackage(TIDAL)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    if (i.resolveActivity(app.packageManager) == null) return false
+                    app.startActivity(i)
+                    // some versions only open the track page: press play for it, then come back
+                    main.postDelayed({
+                        val cc = controller()
+                        if (cc != null && cc.playbackState?.state != PlaybackState.STATE_PLAYING) cc.transportControls.play()
+                    }, 2500)
+                    main.postDelayed({ showDeck() }, 4000)
+                    true
+                }
+                else -> false
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "playTrack $method failed", e)
+            false
+        }
+    }
+
+    private fun searchExtras(title: String, artist: String, album: String) = Bundle().apply {
+        putString(MediaStore.EXTRA_MEDIA_FOCUS, MediaStore.Audio.Media.ENTRY_CONTENT_TYPE)
+        putString(MediaStore.EXTRA_MEDIA_TITLE, title)
+        putString(MediaStore.EXTRA_MEDIA_ARTIST, artist)
+        if (album.isNotBlank()) putString(MediaStore.EXTRA_MEDIA_ALBUM, album)
+    }
+}
+
+/** Only here so Android shares media sessions with VibeDeck. Reads nothing. */
+class MediaListener : NotificationListenerService()

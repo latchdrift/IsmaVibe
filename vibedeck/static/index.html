@@ -121,6 +121,18 @@ select{background:var(--panel);color:var(--txt);border:1px solid var(--line);bor
   border:2px solid rgb(var(--a1) / .85);box-shadow:0 0 22px rgb(var(--a1) / .45),inset 0 0 18px rgb(var(--a2) / .25);
   animation:exblink 1.6s ease-in-out infinite}
 #explore[hidden]{display:none}
+/* TIDAL on this device: permission / "open TIDAL" notice */
+#andro{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:12px;
+  max-width:min(620px,92vw);padding:10px 14px;border-radius:16px;background:rgba(12,12,18,.88);border:1px solid rgba(var(--a1),.55);
+  box-shadow:0 6px 24px rgba(0,0,0,.45);color:#fff}
+#andro[hidden]{display:none}
+#andro .atx{display:flex;flex-direction:column;min-width:0;flex:1}
+#andro b{font-size:16px}
+#andro small{font-size:13px;opacity:.75;margin-top:2px}
+#andro button{flex:none;border:0;border-radius:12px;padding:9px 14px;font-weight:700;font-size:14px;cursor:pointer;
+  background:linear-gradient(90deg,rgb(var(--a1)),rgb(var(--a2)));color:#fff}
+#andro.small{top:auto;bottom:12px;padding:7px 12px}
+#andro.small b{font-size:14px}
 #explore .eglobe{font-size:30px;line-height:1;animation:exspin 3s linear infinite;display:inline-block}
 #explore .etx{display:flex;flex-direction:column;min-width:0;flex:1}
 #explore b{font-size:17px;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -499,6 +511,7 @@ html.djon #djbtn,html.djon #djbtn::after{animation:none}
       </svg>
     </div>
     <div id="msg">Esperando la canción actual…</div>
+    <div id="andro" role="status" aria-live="polite" hidden><span style="font-size:26px">📱</span><span class="atx"><b id="anT"></b><small id="anS"></small></span><button id="anB" type="button"></button></div>
     <div id="explore" role="status" aria-live="polite" hidden><span class="eglobe">🌍</span><span class="etx"><b id="exT"></b><small id="exS"></small></span><span class="ebar"><i id="exB"></i></span></div>
     <div id="lyrinfo"><div class="ladj" id="lyradj"></div><div class="chips" id="lyrchips"></div><div class="genre" id="lyrgenre"></div></div>
     <div id="lyrbox">
@@ -1037,6 +1050,37 @@ function renderExplore(){
   exShown = key; exPhase = busy ? ex.phase : "";
 }
 
+// ---- TIDAL on this device (no Sonos): ask for the permission, or to open TIDAL
+let anAct = "";
+function renderAndroid(){
+  const a = S && S.android, box = $("#andro");
+  if (!a){ box.hidden = true; return; }
+  const EN = window.VDLANG === "en";
+  let t = "", sub = "", btn = "", act = "", small = false;
+  if (!a.access){
+    t = EN ? "Let VibeDeck see what TIDAL is playing" : "Dale permiso a VibeDeck para ver lo que suena en TIDAL";
+    sub = EN ? "Android → Notification access → VibeDeck. It reads no notifications, it's only how Android shares the player."
+             : "Android → Acceso a notificaciones → VibeDeck. No lee tus notificaciones: es la forma en que Android comparte el reproductor.";
+    btn = EN ? "Allow" : "Dar permiso"; act = "access";
+  } else if (!a.tidal && !S.title){
+    t = EN ? "Install TIDAL on this device" : "Instala TIDAL en este dispositivo";
+    sub = EN ? "VibeDeck plays through the TIDAL app, signed in with your account." : "VibeDeck suena a través de la app de TIDAL, con tu cuenta.";
+  } else if (!S.title){
+    t = EN ? "Open TIDAL and play any song" : "Abre TIDAL y pon cualquier canción";
+    sub = EN ? "VibeDeck picks it up from there, Auto-DJ included." : "VibeDeck sigue desde ahí, Auto-DJ incluido.";
+    btn = EN ? "Open TIDAL" : "Abrir TIDAL"; act = "tidal";
+  } else if (a.error){
+    t = a.error; btn = EN ? "Open TIDAL" : "Abrir TIDAL"; act = "tidal"; small = true;
+  } else if (a.busy){
+    t = EN ? "Starting the next song in TIDAL…" : "Poniendo la siguiente canción en TIDAL…"; small = true;
+  }
+  box.hidden = !t || !$("#explore").hidden;
+  box.classList.toggle("small", small);
+  $("#anT").textContent = t; $("#anS").textContent = sub; $("#anS").hidden = !sub;
+  $("#anB").textContent = btn; $("#anB").hidden = !btn; anAct = act;
+}
+$("#anB").onclick = () => { if (anAct) api("/api/android", {action: anAct}).catch(e => toast(e.message)); };
+
 async function softReload(){
   try { const r = await api("/api/suggest"); if (r && r.source !== "error"){ r._key = lastKey; sugg = r; renderSugg(); } } catch(e){}
 }
@@ -1103,7 +1147,7 @@ async function poll(){
     S = await api("/api/state");
     posBase = S.position; posAt = performance.now();
     $("#dot").className = "dot on"; setOnline(true);
-    renderState(); renderAdj(S.autodj); renderExplore(); renderFavBtn();
+    renderState(); renderAdj(S.autodj); renderExplore(); renderAndroid(); renderFavBtn();
     if (S.fav_rev != null && S.fav_rev !== favRev) loadFavs();   // another screen saved or removed one
     if (S.match){
       if (matchRev !== null && S.match.rev !== matchRev) softReload(); else renderCur();

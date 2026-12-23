@@ -1,3 +1,5 @@
+import json
+import time
 """Offline tests: no speakers or network needed (python -m pytest tests)."""
 from types import SimpleNamespace
 
@@ -904,3 +906,104 @@ def test_favorites_add_remove_keep_order_and_survive_restart(tmp_path):
     rev = f.rev
     assert f.remove("2") and not f.remove("2") and f.rev == rev + 1
     assert Favorites(tmp_path / "fav.json").ids() == ["1"]          # kept on disk
+
+
+# ------------------------------------------------ TIDAL on this device
+class FakeMB:
+    """Stands in for MediaBridge.kt: a TIDAL app that only obeys one method."""
+    def __init__(self, accepts="search"):
+        self.accepts = accepts
+        self.s = {"access": True, "tidal_installed": True, "volume": 40, "package": "com.aspiro.tidal",
+                  "state": "PLAYING", "title": "Enter Sandman", "artist": "Metallica", "album": "",
+                  "art": "", "duration_ms": 330000, "position_ms": 100000, "actions": 0}
+        self.tries = []
+        self.cmds = []
+
+    def state(self):
+        import json as _j
+        return _j.dumps(self.s)
+
+    def hasAccess(self):
+        return True
+
+    def command(self, action, value):
+        self.cmds.append((action, value))
+        return True
+
+    def playTrack(self, method, tid, title, artist, album):
+        self.tries.append(method)
+        if method in ("uri_tidal", "uri_web"):
+            return False                     # not offered by this player
+        if method == self.accepts:
+            self.s.update(title=title, artist=artist, position_ms=0, state="PLAYING", duration_ms=200000)
+        return True
+
+
+def _bridge(mb, **kw):
+    from vibedeck import android_bridge as ab
+    ab.WAIT.update({m: 0.9 for m in ab.WAIT})
+    return ab.AndroidBridge(mb=mb, start=False, **kw)
+
+
+def test_android_finds_and_remembers_method():
+    mb, saved = FakeMB(accepts="intent"), []
+    b = _bridge(mb, on_method=saved.append)
+    assert b.play({"id": "1", "title": "Fuel", "artist": "Metallica"})
+    assert mb.tries == ["uri_tidal", "uri_web", "search", "intent"]
+    assert b.method == "intent" and saved == ["intent"]
+    mb.tries.clear()
+    assert b.play({"id": "2", "title": "One", "artist": "Metallica"})
+    assert mb.tries == ["intent"]          # straight to what worked
+
+
+def test_android_queue_and_end_of_song():
+    mb = FakeMB(accepts="search")
+    b = _bridge(mb, resolver=lambda a, t: {"id": "77", "title": t, "artist": a, "cover": "c.jpg"})
+    b.enqueue_tidal("5", "end", title="Fuel", artist="Metallica")
+    b.enqueue_tidal("6", "next", title="One", artist="Metallica")
+    assert b.upcoming_ids() == ["6", "5"]
+    st = b.state()
+    assert st["from_queue"] and st["queue_left"] == 2 and st["next"][0]["title"] == "One"
+    q = b.queue_list()
+    assert [i["n"] for i in q["items"]] == [1, 2, 3] and q["current"] == 1
+    b.tick(json.loads(mb.state()))                 # middle of the song: nothing happens
+    assert not b.busy and mb.tries == []
+    mb.s["position_ms"] = 329000                   # the last second
+    b.tick(json.loads(mb.state()))
+    for _ in range(40):
+        if not b.busy:
+            break
+        time.sleep(0.05)
+    assert mb.s["title"] == "One" and b.upcoming_ids() == ["5"]
+    assert b.state()["tidal_id"] == "6"            # the song VibeDeck started keeps its id
+
+
+def test_android_tidal_jumps_on_its_own():
+    mb = FakeMB(accepts="search")
+    b = _bridge(mb)
+    b.enqueue_tidal("6", "end", title="One", artist="Metallica")
+    mb.s["position_ms"] = 325000
+    b.tick(json.loads(mb.state()))                 # 5 s left: wait
+    assert not b.busy
+    mb.s.update(title="Some Radio Song", artist="Other", position_ms=500)
+    b.tick(json.loads(mb.state()))                 # TIDAL moved on by itself: ours goes first
+    for _ in range(40):
+        if not b.busy:
+            break
+        time.sleep(0.05)
+    assert mb.s["title"] == "One"
+
+
+def test_android_next_and_controls():
+    mb = FakeMB()
+    b = _bridge(mb)
+    b.control("next")
+    assert mb.cmds == [("next", 0.0)]              # empty queue: TIDAL's own next
+    b.control("volume", 55)
+    assert mb.cmds[-1] == ("volume", 55.0)
+
+
+def test_android_same_title():
+    from vibedeck.android_bridge import same_title
+    assert same_title("Enter Sandman", "Enter Sandman (Remastered 2021)")
+    assert not same_title("One", "Fuel")

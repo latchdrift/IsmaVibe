@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.11.0
+
+- **No Sonos? TIDAL on this device (beta, Android app).** Setup now asks *where the music plays*. Choose **TIDAL on this device** and VibeDeck drives the TIDAL app on the same phone or tablet, like a remote, with every deck feature: suggestions, BPM and key, Auto-DJ, DJ mode, Explore a country and favorites.
+  - Reads and controls TIDAL (song, cover, position, play/pause, next, previous, seek, volume) through Android's public media-session API. Needs *Notification access* once; VibeDeck reads no notifications.
+  - VibeDeck keeps its own "up next" and starts each song when the current one is about to end (or right when TIDAL jumps to a song of its own at the end).
+  - To start a particular song it tries play-from-link, play-from-search, the Assistant's play intent and the song's link, and remembers the one TIDAL accepts.
+  - The deck shows a notice with a button when the permission is missing or TIDAL isn't playing yet.
+  - Ideas from KDE Connect and Google's Media Controller Test (open source).
+- Performance: very light. A local call twice a second to read the player, no extra network.
+
 ## 0.10.4
 
 - **Favorites (♥).** Tap ♥ next to the playing song, or in any suggested record's window, to save it. The ♥ button at the top opens your list: ▶ plays one now, ⏭ after the current song, ✕ removes it, and ＋ All sends them all to the queue. They're kept on the PC in `vibedeck-favorites.json`, so every screen sees the same list (and the PC updater never touches it). Performance: a tiny file, read only when the list is opened or changes.

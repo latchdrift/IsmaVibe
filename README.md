@@ -77,6 +77,21 @@ You can also download the `.apk` directly from the [Releases](https://github.com
 
 **Android TV / Google TV:** install the `.apk` with the *Downloader* app (or any file manager). VibeDeck shows up in the TV's app row and works with the remote: the arrows move between records and buttons, OK plays, Back closes panels, and left/right on the progress bar jumps 10 seconds. Weak TVs get a lighter drawing mode automatically, strong ones the full look (you can choose in Setup → *Visual effects*).
 
+### No Sonos? TIDAL on this device (beta)
+
+Away from home, or no Sonos around: VibeDeck can drive the **TIDAL app on the same Android phone or tablet**, like a remote. The music plays through the device's speaker, headphones or Bluetooth, and the deck works as usual: vibe suggestions, BPM and key, Auto-DJ, DJ mode, Explore a country and favorites.
+
+1. Install TIDAL on the device and sign in.
+2. In VibeDeck's setup choose **Where does the music play? → TIDAL on this device** (your TIDAL developer keys are still needed for suggestions).
+3. The deck asks for **Notification access**. Android only shares other apps' players with apps allowed there. VibeDeck reads no notifications; it's the same permission smartwatches and car apps use to show and control what's playing.
+4. Open TIDAL, play any song, and come back.
+
+How it works: reading and controlling TIDAL (play, pause, next, seek, volume) uses Android's public media-session API. A remote can't add songs to TIDAL's own queue, so VibeDeck keeps its own "up next" and starts each song when the current one is about to end. To start one particular song it tries the standard ways Android offers (play from link, play from search, the Assistant's play intent, opening the song's link) and remembers the one your TIDAL version accepts. If TIDAL opens the song's page instead of playing it, VibeDeck presses play and comes back to the deck.
+
+Only on Android: iPhone and iPad don't let apps control other apps' players. Performance: very light. Reading the player is a local call twice a second, with no network; the heavy parts (BPM lookups, exploring a country) are the same as with Sonos.
+
+Ideas taken from open-source remotes: [KDE Connect](https://invent.kde.org/network/kdeconnect-android) (reading other apps' media sessions) and Google's [Media Controller Test](https://github.com/googlesamples/android-media-controller) (play from search / URI).
+
 ## Quick start (PC or Termux)
 
 **Just try it (demo):**
@@ -187,6 +202,8 @@ VibeDeck is free software: anyone can use it, study it, share it and improve it.
 - Para probar sin parlantes: `python -m vibedeck --demo`
 
 **Conteo de usuarios activos:** VibeDeck **no recolecta información personal**. Cada 24 horas, tu VibeDeck envía una sola señal diminuta (desde una de sus pantallas abiertas; el PC se asegura de que sea una sola al día por instalación) para saber cuántas personas lo están usando. Lleva solamente un número de instalación al azar (creado la primera vez que corre VibeDeck; no dice nada de ti, de tu PC, de tu música ni de tu casa), la edición y la versión. Eso es todo: ni nombres, ni canciones, ni historial, ni datos del equipo, ni cookies. El conteo llega a [GoatCounter](https://www.goatcounter.com), un contador de código abierto: como cualquier sitio web ve la IP que envía la señal, y [no la guarda](https://www.goatcounter.com/help/sessions). El número vive en `vibedeck-id.json` junto a tu configuración; si borras ese archivo, se crea uno nuevo. El código está en [`vibedeck/heartbeat.py`](vibedeck/heartbeat.py). El modo demo no envía nada.
+
+**¿Sin Sonos? TIDAL en este dispositivo (beta):** en la configuración de la app elige *¿Dónde suena la música? → TIDAL en este dispositivo*. VibeDeck maneja la app de TIDAL del mismo celular o tablet como un control remoto (suena por su parlante, audífonos o Bluetooth) y todo lo demás funciona igual: sugerencias, BPM y tonalidad, Auto-DJ, Modo DJ, Explorar un país y favoritos. Android te pide el *acceso a notificaciones*: VibeDeck no lee tus notificaciones, es el mismo permiso que usan los relojes y los carros para mostrar y controlar lo que suena. Como un control remoto no puede meter canciones en la cola de TIDAL, VibeDeck lleva su propia cola y pone cada canción cuando la anterior está por terminar. Solo Android (iPhone y iPad no lo permiten). Muy liviano: leer el reproductor es una consulta local dos veces por segundo, sin red.
 
 **Notas honestas**
 - Leer el Sonos es estable.

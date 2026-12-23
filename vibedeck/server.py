@@ -107,11 +107,22 @@ class Engine:
             self.bridge, self.tidal = DemoBridge(), DemoTidal()
             self.demo = True
         else:
-            from .sonos_bridge import SonosBridge
             from .tidal_client import TidalClient
-            self.bridge = SonosBridge(cfg.get("room", ""), cfg.get("speaker_ip", ""))
+            old = self.bridge
+            if old is not None and hasattr(old, "close"):
+                old.close()
             self.tidal = TidalClient(cfg.get("tidal_client_id", ""),
                                      cfg.get("tidal_client_secret", ""), cfg.get("country", "CO"))
+            if cfg.get("player") == "android" and on_android():
+                # TIDAL on this same phone/tablet, controlled like a remote (no Sonos)
+                from .android_bridge import AndroidBridge
+                self.bridge = AndroidBridge(
+                    resolver=lambda artist, title: self.tidal.search_track(artist, title) if self.tidal.enabled else None,
+                    method=cfg.get("android_method", ""),
+                    on_method=lambda m: remember(self, "android_method", m))
+            else:
+                from .sonos_bridge import SonosBridge
+                self.bridge = SonosBridge(cfg.get("room", ""), cfg.get("speaker_ip", ""))
             self.demo = False
         self.lastfm = LastFm(cfg.get("lastfm_api_key", ""))
         base = Path(self.cfg_path).parent if getattr(self, "cfg_path", None) else Path.home()
@@ -618,6 +629,17 @@ def make_handler(engine: Engine):
                     return self._json({"country": engine.set_country(str(b.get("country") or ""))})
                 if u.path == "/api/filter":
                     return self._json({"filter": engine.set_filter(str(b.get("filter", "")))})
+                if u.path == "/api/android":
+                    act = b.get("action")
+                    if not hasattr(engine.bridge, "open_access"):
+                        raise ValueError("VibeDeck is not using TIDAL on this device")
+                    if act == "access":
+                        engine.bridge.open_access()
+                    elif act == "tidal":
+                        engine.bridge.open_tidal()
+                    else:
+                        raise ValueError("action must be access or tidal")
+                    return self._json({"ok": True})
                 if u.path == "/api/room":
                     engine.bridge.set_room(b.get("name", ""))
                     remember_room(engine, b.get("name", ""))
@@ -632,13 +654,22 @@ def make_handler(engine: Engine):
     return Handler
 
 
-EDITABLE = ("room", "speaker_ip", "tidal_client_id", "tidal_client_secret",
+EDITABLE = ("player", "room", "speaker_ip", "tidal_client_id", "tidal_client_secret",
             "country", "lastfm_api_key", "getsongbpm_api_key", "demo", "auto_match", "bpm_range")
 SECRETS = ("tidal_client_secret", "lastfm_api_key", "getsongbpm_api_key")
 
 
 BPM_RANGES = ("off", "78-156", "90-180")
 BPM_RANGE_DEFAULT = "off"   # how the deck *shows* BPM; the vibe math always allows half/double time
+
+
+def on_android() -> bool:
+    """True inside the Android app (Chaquopy), where the TIDAL app can be driven."""
+    try:
+        import java  # noqa: F401
+        return True
+    except ImportError:
+        return False
 
 
 def public_config(engine) -> dict:
@@ -653,6 +684,8 @@ def public_config(engine) -> dict:
     out["bpm_range"] = cfg.get("bpm_range") or BPM_RANGE_DEFAULT
     out["configured"] = bool(cfg.get("tidal_client_id") and cfg.get("tidal_client_secret")) or out["demo"]
     out["version"] = __version__
+    out["player"] = cfg.get("player") if cfg.get("player") == "android" else "sonos"
+    out["android"] = on_android()   # this server runs inside the Android app
     return out
 
 

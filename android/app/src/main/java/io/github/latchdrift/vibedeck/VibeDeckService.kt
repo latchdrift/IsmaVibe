@@ -36,6 +36,7 @@ class VibeDeckService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        MediaBridge.init(this)
         startInForeground()
         acquireLocks()
         startServer()
