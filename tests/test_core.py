@@ -1007,3 +1007,35 @@ def test_android_same_title():
     from vibedeck.android_bridge import same_title
     assert same_title("Enter Sandman", "Enter Sandman (Remastered 2021)")
     assert not same_title("One", "Fuel")
+
+
+def test_android_skip_feedback_and_no_double_skip():
+    mb = FakeMB(accepts="search")
+    b = _bridge(mb)
+    b.enqueue_tidal("6", "end", title="One", artist="Metallica")
+    r = b.control("next")
+    assert r["starting"] and r["title"] == "One"
+    r2 = b.control("next")                         # tapped again while it starts
+    assert r2.get("busy") and ("next", 0.0) not in mb.cmds   # TIDAL's own next was NOT pressed
+    for _ in range(40):
+        if not b.busy:
+            break
+        time.sleep(0.05)
+    assert mb.s["title"] == "One"
+
+
+def test_android_artist_dash_title_lookup():
+    seen = []
+
+    def resolver(a, t):
+        seen.append((a, t))
+        return {"id": "9", "title": "Raga Bhairav", "artist": "Charanjit Singh"} if a == "Charanjit Singh" else None
+    mb = FakeMB()
+    mb.s.update(title="Charanjit Singh - Raga Bhairav", artist="Raj")
+    b = _bridge(mb, resolver=resolver)
+    b.state()
+    for _ in range(40):
+        if b.state()["tidal_id"]:
+            break
+        time.sleep(0.05)
+    assert b.state()["tidal_id"] == "9" and ("Charanjit Singh", "Raga Bhairav") in seen

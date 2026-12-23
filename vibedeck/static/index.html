@@ -126,6 +126,8 @@ select{background:var(--panel);color:var(--txt);border:1px solid var(--line);bor
   max-width:min(620px,92vw);padding:10px 14px;border-radius:16px;background:rgba(12,12,18,.88);border:1px solid rgba(var(--a1),.55);
   box-shadow:0 6px 24px rgba(0,0,0,.45);color:#fff}
 #andro[hidden]{display:none}
+#next.tapped,#prev.tapped{transform:scale(.88);transition:transform .15s}
+#next.wait,#prev.wait{opacity:.45}
 #andro .atx{display:flex;flex-direction:column;min-width:0;flex:1}
 #andro b{font-size:16px}
 #andro small{font-size:13px;opacity:.75;margin-top:2px}
@@ -1072,8 +1074,13 @@ function renderAndroid(){
   } else if (a.error){
     t = a.error; btn = EN ? "Open TIDAL" : "Abrir TIDAL"; act = "tidal"; small = true;
   } else if (a.busy){
-    t = EN ? "Starting the next song in TIDAL…" : "Poniendo la siguiente canción en TIDAL…"; small = true;
+    const s = a.starting && a.starting.title ? `«${a.starting.title}»` : "";
+    t = s ? (EN ? `Starting ${s} in TIDAL…` : `Poniendo ${s} en TIDAL…`)
+          : (EN ? "Starting the next song in TIDAL…" : "Poniendo la siguiente canción en TIDAL…");
+    sub = EN ? "One moment" : "Un momento"; small = true;
   }
+  // while a song is starting, ⏭ and ⏮ wait (no double skips)
+  $("#next").classList.toggle("wait", !!a.busy); $("#prev").classList.toggle("wait", !!a.busy);
   box.hidden = !t || !$("#explore").hidden;
   box.classList.toggle("small", small);
   $("#anT").textContent = t; $("#anS").textContent = sub; $("#anS").hidden = !sub;
@@ -1551,8 +1558,21 @@ window.vdBack = () => {
 };
 
 async function control(action, value){
-  try { await api("/api/control", {action, value}); setTimeout(poll, 250); }
+  const EN = window.VDLANG === "en";
+  const skip = action === "next" || action === "previous";
+  if (skip) $("#" + (action === "next" ? "next" : "prev")).classList.add("tapped");
+  try {
+    const r = await api("/api/control", {action, value});
+    if (skip){   // say what the tap did (TIDAL on this device can take a few seconds)
+      const song = r.title ? `«${r.title}»${r.artist ? " – " + r.artist : ""}` : "";
+      if (r.busy) toast(EN ? `Hold on, still starting ${song}…` : `Espera, todavía estoy poniendo ${song}…`, 2600);
+      else if (r.starting) toast(EN ? `⏭ Starting ${song} in TIDAL…` : `⏭ Poniendo ${song} en TIDAL…`, 3200);
+      else if (S && S.android) toast(action === "next" ? (EN ? "⏭ Next" : "⏭ Siguiente") : (EN ? "⏮ Previous" : "⏮ Anterior"), 1400);
+    }
+    setTimeout(poll, 250);
+  }
   catch(e){ toast("No se pudo: " + e.message); }
+  finally { if (skip) setTimeout(() => $("#" + (action === "next" ? "next" : "prev")).classList.remove("tapped"), 600); }
 }
 
 async function loadRooms(){

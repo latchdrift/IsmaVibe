@@ -56,6 +56,7 @@ class AndroidBridge:
         self.current: dict | None = None  # the song VibeDeck started last
         self.error = ""
         self.busy = False
+        self.starting = None              # {"title", "artist"} while VibeDeck starts a song
         self._ids: dict[str, dict | None] = {}
         self._resolving: set[str] = set()
         self._lock = threading.RLock()
@@ -98,12 +99,18 @@ class AndroidBridge:
 
         def run():
             hit = None
-            try:
-                t = self.resolver(artist, title)
-                if t and t.get("id") and same_title(title, t.get("title", "")) and same_artist(artist, t.get("artist", "")):
-                    hit = t
-            except Exception as e:  # noqa: BLE001
-                log.debug("TIDAL lookup failed for %s - %s: %s", artist, title, e)
+            tries = [(artist, title)]
+            if " - " in title:      # some uploads come as "Artist - Title" with another name as artist
+                a2, t2 = title.split(" - ", 1)
+                tries.append((a2.strip(), t2.strip()))
+            for a, t_ in tries:
+                try:
+                    t = self.resolver(a, t_)
+                    if t and t.get("id") and same_title(t_, t.get("title", "")) and same_artist(a, t.get("artist", "")):
+                        hit = t
+                        break
+                except Exception as e:  # noqa: BLE001
+                    log.debug("TIDAL lookup failed for %s - %s: %s", a, t_, e)
             with self._lock:
                 self._ids[k] = hit
                 self._resolving.discard(k)
@@ -148,7 +155,8 @@ class AndroidBridge:
             "title": title,
             "artist": r.get("artist", ""),
             "album": r.get("album") or t.get("album", ""),
-            "art": r.get("art") or t.get("cover") or t.get("art") or "",
+            "art": r.get("art") or (f"/api/localart?k={r['art_local']}" if r.get("art_local") else "")
+                   or t.get("cover") or t.get("art") or "",
             "position": int((r.get("position_ms") or 0) / 1000),
             "duration": int((r.get("duration_ms") or 0) / 1000),
             "uri": "",
@@ -162,7 +170,7 @@ class AndroidBridge:
             "speaker_ip": "",
             "android": {"access": bool(r.get("access")), "tidal": bool(r.get("tidal_installed")),
                         "app": r.get("package", ""), "method": self.method, "busy": self.busy,
-                        "error": self.error},
+                        "starting": self.starting, "error": self.error},
         }
 
     def queue_list(self, max_items: int = 300) -> dict:
@@ -189,20 +197,34 @@ class AndroidBridge:
             return set(self.played[-max_items:]) | {i["id"] for i in self.queue}
 
     # ------------------------------------------------------- controls
+    def local_art(self) -> bytes:
+        """The cover TIDAL shares as a picture (not a link), as JPEG."""
+        try:
+            data = self.mb.artBytes()
+            return bytes(data) if data is not None else b""
+        except Exception as e:  # noqa: BLE001
+            log.debug("no local art: %s", e)
+            return b""
+
     def control(self, action: str, value=None):
+        """Returns what happened, so the deck can say it (pressing ⏭ shows feedback)."""
+        if action in ("next", "previous") and self.busy:
+            s = self.starting or {}
+            return {"busy": True, "title": s.get("title", ""), "artist": s.get("artist", "")}
         if action == "next":
             with self._lock:
-                has = bool(self.queue)
-            if has:
+                item = self.queue[0] if self.queue else None
+            if item:
                 self._advance_async()
-                return
+                return {"starting": True, "title": item["title"], "artist": item["artist"]}
             self.mb.command("next", 0.0)
-            return
+            return {"player": True}
         if action not in ("play", "pause", "toggle", "previous", "seek", "volume"):
             raise ValueError(f"unknown action {action}")
         v = float(value) if value not in (None, "") else 0.0
         if not self.mb.command(action, v):
             raise RuntimeError("TIDAL no está abierto en este dispositivo. Ábrelo y pon una canción.")
+        return {"player": True}
 
     # ------------------------------------------------------- queueing
     def enqueue_tidal(self, track_id: str, mode: str = "next", title: str = "",
@@ -239,6 +261,7 @@ class AndroidBridge:
                 return
             self.busy = True
             item = self.queue.pop(0)
+            self.starting = {"title": item.get("title", ""), "artist": item.get("artist", "")}
         threading.Thread(target=self._play_guarded, args=(item,), daemon=True).start()
 
     def _play_guarded(self, item: dict):
@@ -249,6 +272,7 @@ class AndroidBridge:
                     if not any(i["id"] == item["id"] for i in self.queue):
                         self.queue.insert(0, item)
         finally:
+            self.starting = None
             self.busy = False
 
     def _order(self) -> list[str]:

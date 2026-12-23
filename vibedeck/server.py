@@ -563,6 +563,17 @@ def make_handler(engine: Engine):
                     q = engine.bridge.queue_list()
                     q["items"] = [dict(i, art=proxy_art(i.get("art", ""))) for i in q["items"]]
                     return self._json(q)
+                if u.path == "/api/localart":
+                    data = engine.bridge.local_art() if hasattr(engine.bridge, "local_art") else b""
+                    if not data:
+                        return self._json({"error": "no art"}, 404)
+                    self.send_response(200)
+                    self.send_header("Content-Type", "image/jpeg")
+                    self.send_header("Cache-Control", "max-age=3600")
+                    self.send_header("Content-Length", str(len(data)))
+                    self.end_headers()
+                    self.wfile.write(data)
+                    return
                 if u.path == "/api/rooms":
                     return self._json({"rooms": engine.bridge.rooms(),
                                        "current": engine.bridge.room})
@@ -602,8 +613,8 @@ def make_handler(engine: Engine):
             try:
                 b = self._body()
                 if u.path == "/api/control":
-                    engine.bridge.control(b.get("action", ""), b.get("value"))
-                    return self._json({"ok": True})
+                    res = engine.bridge.control(b.get("action", ""), b.get("value"))
+                    return self._json(dict(res or {}, ok=True))
                 if u.path == "/api/favorites":
                     act = b.get("action")
                     if act == "add":

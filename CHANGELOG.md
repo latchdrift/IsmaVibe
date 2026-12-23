@@ -8,6 +8,9 @@
   - To start a particular song it tries play-from-link, play-from-search, the Assistant's play intent and the song's link, and remembers the one TIDAL accepts.
   - The deck shows a notice with a button when the permission is missing or TIDAL isn't playing yet.
   - Ideas from KDE Connect and Google's Media Controller Test (open source).
+  - Tapping ⏭ or ⏮ now says what it did ("Starting «song» in TIDAL…"), and taps while a song is starting are ignored, so there are no double skips.
+  - The center record shows TIDAL's cover even when TIDAL shares it as a picture instead of a link (one small image per song).
+  - Songs whose title comes as "Artist - Title" are found in the catalog too (BPM, key and suggestions).
 - Performance: very light. A local call twice a second to read the player, no extra network.
 
 ## 0.10.4

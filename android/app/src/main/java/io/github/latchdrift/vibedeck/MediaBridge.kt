@@ -4,6 +4,7 @@ import android.app.SearchManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaController
@@ -20,6 +21,7 @@ import android.service.notification.NotificationListenerService
 import android.util.Log
 import androidx.core.app.NotificationManagerCompat
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 
 /**
  * Lets VibeDeck drive the TIDAL app on this same phone or tablet, the way
@@ -133,6 +135,36 @@ object MediaBridge {
         return ""
     }
 
+    // The cover, when the player shares it as a picture instead of a link.
+    // Made once per song (a small JPEG), served by the deck at /api/localart.
+    @Volatile private var artKey = ""
+    @Volatile private var artJpeg: ByteArray? = null
+
+    private fun localArt(md: MediaMetadata?, key: String): String {
+        if (md == null || key.isBlank()) return ""
+        if (key == artKey) return if (artJpeg != null) key.hashCode().toUInt().toString(16) else ""
+        val bmp: Bitmap? = md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+            ?: md.getBitmap(MediaMetadata.METADATA_KEY_ART)
+            ?: md.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+        artKey = key
+        artJpeg = null
+        if (bmp == null) return ""
+        return try {
+            val side = maxOf(bmp.width, bmp.height)
+            val small = if (side > 600) Bitmap.createScaledBitmap(
+                bmp, bmp.width * 600 / side, bmp.height * 600 / side, true) else bmp
+            val out = ByteArrayOutputStream()
+            small.compress(Bitmap.CompressFormat.JPEG, 85, out)
+            artJpeg = out.toByteArray()
+            key.hashCode().toUInt().toString(16)
+        } catch (e: Exception) {
+            Log.d(TAG, "cover not readable", e); ""
+        }
+    }
+
+    @JvmStatic
+    fun artBytes(): ByteArray? = artJpeg
+
     /** Everything the deck needs, as JSON. Cheap: one binder call per field. */
     @JvmStatic
     fun state(): String {
@@ -151,7 +183,14 @@ object MediaBridge {
         o.put("artist", md?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: md?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST) ?: "")
         o.put("album", md?.getString(MediaMetadata.METADATA_KEY_ALBUM) ?: "")
         o.put("media_id", md?.getString(MediaMetadata.METADATA_KEY_MEDIA_ID) ?: "")
-        o.put("art", artUri(md))
+        val art = artUri(md)
+        o.put("art", art)
+        if (art.isEmpty()) {
+            val key = (md?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: "") + "|" +
+                (md?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: "") + "|" +
+                (md?.getString(MediaMetadata.METADATA_KEY_ALBUM) ?: "")
+            o.put("art_local", localArt(md, key))
+        }
         o.put("duration_ms", md?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L)
         o.put("position_ms", position(ps))
         o.put("actions", ps?.actions ?: 0L)
