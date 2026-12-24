@@ -31,7 +31,17 @@ Runs on your PC or an Android tablet, and you use it from any browser on your ho
 
 ## Why I built this
 
-I play music at home through Sonos and TIDAL. At parties I wanted a big screen with the song that's playing and a few good options for what comes next, and one tap to queue them. The Sonos app wasn't made for that, so I built IsmaVibe.
+I've always been a DJ in silence. The kind of person who, at a gathering, is already thinking about the next song: reading the room, knowing when to turn it up and when to let the music breathe, without ever having had a booth.
+
+IsmaVibe was born from that: wanting the music at home to sound like someone was taking care of it. One song leading into the next without breaking the vibe, and anyone, from a tablet or a phone, able to join in.
+
+I built it on nights and weekends, with my family as its first audience. My kids pitched in: one wanted the DJ to travel the world, and another laughed at a zombie hand that looked like a Pac-Man ghost, until we got it right. My friends tested it song by song. That's why IsmaVibe carries a little of each of them.
+
+It's free and it will stay free. It isn't a product: it's my way of thanking music for everything it has given me. If a song it suggested ever made you close your eyes or pull someone up to dance, it was worth it.
+
+Thanks for letting it play in your home.
+
+— **Isma** · *latchdrift* · Bogotá · [github.com/latchdrift/IsmaVibe-Sonos](https://github.com/latchdrift/IsmaVibe-Sonos) · free software (GPL)
 
 ## What it does
 
@@ -152,14 +162,38 @@ That's all. No names, no songs, no listening history, no device details, no cook
 
 See [docs/ROADMAP.md](docs/ROADMAP.md). Ideas, issues and pull requests are welcome.
 
-## Credits
+## Thanks
 
-- Music catalog and similar tracks: [TIDAL](https://developer.tidal.com).
-- BPM and key data: [GetSongBPM](https://getsongbpm.com) and [Deezer](https://www.deezer.com).
-- Genres: [Deezer](https://www.deezer.com) and [MusicBrainz](https://musicbrainz.org) (community genres).
-- Lyrics: [LRCLIB](https://lrclib.net), the free and open lyrics database. Lyrics belong to their authors and publishers.
-- Artist info: members, years and country from [Wikidata](https://www.wikidata.org) (CC0), with [MusicBrainz](https://musicbrainz.org) as a fallback; reviews from [Wikipedia](https://www.wikipedia.org) (CC BY-SA 4.0). Each card credits and links its article.
-- Styles and Colors: designed and built by [SERRAFON](https://github.com/SERRAFON) ([his module](https://github.com/Serrafon/Style-and-Colors----VibeDeck-Rebel-Edition-for-YM-)).
+**Thanks to…** For a song to play and the next ones to show up, many pieces have to work together. These are them:
+
+**The ones that make the music play**
+
+- **[Sonos](https://www.sonos.com) and the free [SoCo](https://github.com/SoCo/SoCo) library**, for letting a home-made program find the speakers on your Wi-Fi, read what's playing and build the queue as if it were the official app.
+- **[TIDAL](https://developer.tidal.com) and its developer API**, for the catalog, the covers and each song's "radio", where the suggestions come from.
+- **Android's media-session API**, the one watches and cars use, for letting IsmaVibe drive the TIDAL app on your phone like a remote. The idea came from two open projects: [KDE Connect](https://invent.kde.org/network/kdeconnect-android) and Google's [Media Controller Test](https://github.com/googlesamples/android-media-controller).
+
+**The ones that give each song meaning**
+
+- **[GetSongBPM](https://getsongbpm.com) and [Deezer](https://www.deezer.com)**, for BPM and key. With them and the **Camelot wheel**, the one DJs use to mix in harmony, IsmaVibe decides whether a song keeps, raises or lowers the energy.
+- **[Last.fm](https://www.last.fm)**, for similar songs when the catalog falls short.
+- **[MusicBrainz](https://musicbrainz.org) and Deezer**, for the genres made by the community and music lovers.
+- **[LRCLIB](https://lrclib.net)**, the free and open lyrics database.
+- **[Wikidata](https://www.wikidata.org) and [Wikipedia](https://www.wikipedia.org)**, for each artist's members, country and story. Thanks to them, *Explore a country* can travel through the music of any corner of the world.
+
+**The ones that make it work on any screen**
+
+- **[Python](https://www.python.org)**, the heart of IsmaVibe, and **[Chaquopy](https://chaquo.com/chaquopy/)**, which carries all of it inside an Android app.
+- **Kotlin and Android's WebView**, for the TV, tablet and phone app.
+- **[GitHub Actions](https://github.com/features/actions)**, which builds and signs every version in the cloud, and **[Obtainium](https://github.com/ImranR98/Obtainium)**, which delivers it to everyone without app stores.
+- **[GoatCounter](https://www.goatcounter.com)**, for counting active users without collecting a single piece of personal data.
+
+**The ones who gave it a soul**
+
+- **[SERRAFON](https://github.com/SERRAFON)**, who designed and built *Styles and Colors* and tests every version before anyone else.
+- **My family**, who listened to it, criticized it and gave it ideas: a DJ who travels the world, and a zombie hand that had to stop looking like a Pac-Man ghost.
+- The **pixel DJ**, his 210 flags, his landscapes and his graveyard: all drawn by hand, dot by dot, copied from no one.
+
+*Data licenses:* Wikidata facts are CC0; Wikipedia reviews are CC BY-SA 4.0, and each card credits and links its article. Lyrics belong to their authors and publishers.
 
 ## License
 
@@ -213,3 +247,48 @@ IsmaVibe is free software: anyone can use it, study it, share it and improve it.
 - Leer el Sonos es estable.
 - Meter canciones de TIDAL a la cola usa el mismo formato interno que la app de Sonos. Ese formato no es una API pública, así que si Sonos lo cambia, los botones de cola pueden fallar, pero la pantalla sigue funcionando.
 - Antes de usarlo, pon al menos una canción de TIDAL desde la app de Sonos, para que IsmaVibe copie el formato de tu cuenta.
+
+### Por qué lo hice
+
+Siempre fui un DJ en silencio. De esos que en una reunión están pendientes de la siguiente canción, que leen el ambiente y saben cuándo subirle y cuándo dejar que la música respire, aunque nunca hayan tenido una cabina.
+
+IsmaVibe nació de eso: de querer que la música de mi casa sonara como si alguien la estuviera cuidando. Que una canción llevara a la otra sin cortar la vibra, y que cualquiera, desde una tablet o un celular, pudiera sumarse.
+
+Lo construí en mis noches y fines de semana, con mi familia como primer público. Mis hijos le pusieron ideas. Uno quiso que el DJ viajara por el mundo y otro se rió de una mano de zombi que parecía un fantasma de Pac-Man, hasta que quedó bien. Mis amigos lo probaron canción por canción. Por eso IsmaVibe tiene un poco de cada uno de ellos.
+
+Es gratis y lo seguirá siendo. No es un producto: es mi forma de agradecerle a la música todo lo que me ha dado. Si alguna vez una canción que te sugirió te hizo cerrar los ojos o sacar a bailar a alguien, ya valió la pena.
+
+Gracias por dejarlo sonar en tu casa.
+
+— **Isma** · *latchdrift* · Bogotá · [github.com/latchdrift/IsmaVibe-Sonos](https://github.com/latchdrift/IsmaVibe-Sonos) · software libre (GPL)
+
+### Agradecimientos
+
+**Gracias a…** Para que suene una canción y aparezcan las siguientes, muchas piezas tienen que trabajar juntas. Estas son:
+
+**Los que hacen sonar la música**
+
+- **[Sonos](https://www.sonos.com) y la librería libre [SoCo](https://github.com/SoCo/SoCo)**, por dejar que un programa casero encuentre los parlantes en tu Wi-Fi, lea qué suena y arme la cola como si fuera la app oficial.
+- **[TIDAL](https://developer.tidal.com) y su API para desarrolladores**, por el catálogo, las portadas y la «radio» de cada canción, de donde salen las sugerencias.
+- **Android y su API de sesiones de medios**, la misma que usan los relojes y los carros, por dejar que IsmaVibe maneje la app de TIDAL de tu celular como un control remoto. La idea salió de dos proyectos abiertos: [KDE Connect](https://invent.kde.org/network/kdeconnect-android) y el [Media Controller Test](https://github.com/googlesamples/android-media-controller) de Google.
+
+**Los que le dan sentido a cada canción**
+
+- **[GetSongBPM](https://getsongbpm.com) y [Deezer](https://www.deezer.com)**, por el BPM y la tonalidad. Con esos datos y la **rueda de Camelot**, la misma que usan los DJ para mezclar en armonía, IsmaVibe decide si una canción mantiene, sube o baja la energía.
+- **[Last.fm](https://www.last.fm)**, por las canciones parecidas cuando el catálogo no alcanza.
+- **[MusicBrainz](https://musicbrainz.org) y Deezer**, por los géneros que hacen la comunidad y los melómanos.
+- **[LRCLIB](https://lrclib.net)**, la base de letras libre y abierta.
+- **[Wikidata](https://www.wikidata.org) y [Wikipedia](https://www.wikipedia.org)**, por los integrantes, el país y la historia de cada artista. Gracias a ellas, *Explorar un país* puede recorrer la música de cualquier rincón del mundo.
+
+**Los que lo hacen funcionar en cualquier pantalla**
+
+- **[Python](https://www.python.org)**, el corazón de IsmaVibe, y **[Chaquopy](https://chaquo.com/chaquopy/)**, que lo lleva completo adentro de una app de Android.
+- **Kotlin y el WebView de Android**, por la app de TV, tablet y celular.
+- **[GitHub Actions](https://github.com/features/actions)**, que compila y firma cada versión en la nube, y **[Obtainium](https://github.com/ImranR98/Obtainium)**, que se la lleva a todos sin tiendas de por medio.
+- **[GoatCounter](https://www.goatcounter.com)**, por contar usuarios activos sin recoger un solo dato personal.
+
+**Los que le pusieron alma**
+
+- **[SERRAFON](https://github.com/SERRAFON)**, que diseñó y programó *Estilos y Colores* y prueba cada versión antes que nadie.
+- **Mi familia**, que lo escuchó, lo criticó y le dio ideas: un DJ que viaja por el mundo, y una mano de zombi que tuvo que dejar de parecer un fantasma de Pac-Man.
+- El **DJ en pixeles**, sus 210 banderas, sus paisajes y su cementerio: todo dibujado a mano, punto por punto, sin copiar a nadie.

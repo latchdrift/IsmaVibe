@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **About.** The quick guide (❓) ends with an *About* section: technical thanks to every piece IsmaVibe stands on, grouped and folded (the music services, the data that gives each song meaning, what makes it run on any screen, and the people who gave it a soul), followed by why it was built, signed by Isma. Same text in the README, in English and Spanish. Performance: none, it's text shown only when the guide is open.
+
 ## 0.12.0
 
 - **New name: VibeDeck is now IsmaVibe.** We found that many other projects already use the name VibeDeck for very different things (music player apps in the stores, a dating app, a hardware controller, AI-coding tools and dozens of GitHub repositories), so the project now has a name of its own: **IsmaVibe**, from Ismael. Same app and features. The Android app updates as usual and keeps your settings, favorites and saved countries, and the old GitHub links redirect to the new ones.
