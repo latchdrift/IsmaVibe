@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.12.1
 
 - **Fixed: the suggestions kept refreshing every couple of seconds** when the playing song has no BPM in the databases and nothing can estimate it (the phone app, or a song with no preview). IsmaVibe tried to listen to it again on every rebuild, and every try redrew the records. Now each song is tried at most once every 10 minutes, and the records only redraw when something new was learned. Performance: better, fewer lookups and redraws.
 - **About.** The quick guide (❓) ends with an *About* section: technical thanks to every piece IsmaVibe stands on, grouped and folded (the music services, the data that gives each song meaning, what makes it run on any screen, and the people who gave it a soul), followed by why it was built, signed by Isma. Same text in the README, in English and Spanish. Performance: none, it's text shown only when the guide is open.
