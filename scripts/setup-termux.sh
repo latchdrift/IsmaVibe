@@ -1,5 +1,5 @@
 #!/data/data/com.termux/files/usr/bin/bash
-# VibeDeck - first-time setup on Android (Termux)
+# IsmaVibe - first-time setup on Android (Termux)
 set -e
 cd "$(dirname "$0")/.."
 pkg update -y

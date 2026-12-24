@@ -5,7 +5,7 @@ adds TIDAL tracks to the Sonos queue.
 
 Adding a TIDAL track uses the same URI format the Sonos app itself
 puts in the queue (x-sonos-http:track%2f<ID>.flac?sid=174...). That
-format is not part of a public Sonos API: VibeDeck copies it from a
+format is not part of a public Sonos API: IsmaVibe copies it from a
 TIDAL track already in your queue, so it keeps your own account
 values. If Sonos changes it, reading still works and only queueing
 fails.

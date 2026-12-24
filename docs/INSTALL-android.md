@@ -1,4 +1,4 @@
-# VibeDeck en Android (Termux) · Android setup
+# IsmaVibe en Android (Termux) · Android setup
 
 Con esto todo corre en la misma tablet o celular, sin PC. El servidor queda corriendo en Termux y la consola la abres en Chrome.
 
@@ -13,15 +13,15 @@ Tienes dos opciones:
 - **Desde GitHub:**
   ```bash
   pkg install -y git
-  git clone https://github.com/latchdrift/Sonos-VibeDeck
-  cd Sonos-VibeDeck
+  git clone https://github.com/latchdrift/IsmaVibe-Sonos
+  cd IsmaVibe-Sonos
   ```
 - **Desde un zip:** copia el zip a Descargas. Luego, en Termux:
   ```bash
   termux-setup-storage            # acepta el permiso
   pkg install -y unzip
-  unzip ~/storage/downloads/Sonos-VibeDeck-v0.1.0.zip -d ~
-  cd ~/Sonos-VibeDeck
+  unzip ~/storage/downloads/IsmaVibe-Sonos-v0.1.0.zip -d ~
+  cd ~/IsmaVibe-Sonos
   ```
 
 ## 3. Instalar dependencias
@@ -41,13 +41,13 @@ nano config.json
 ```
 - `tidal_client_id` y `tidal_client_secret`: sácalos de developer.tidal.com → Dashboard → *Create app*.
 - `country`: `CO`.
-- `speaker_ip`: **recomendado en Android.** Es la IP de cualquier parlante Sonos. La encuentras en la app de Sonos → Configuración → Sistema → Acerca de mi sistema. Android suele bloquear la búsqueda automática (multicast). Si lo dejas vacío, VibeDeck escanea la red, pero eso tarda más.
+- `speaker_ip`: **recomendado en Android.** Es la IP de cualquier parlante Sonos. La encuentras en la app de Sonos → Configuración → Sistema → Acerca de mi sistema. Android suele bloquear la búsqueda automática (multicast). Si lo dejas vacío, IsmaVibe escanea la red, pero eso tarda más.
 - `room`: el nombre de la zona tal como aparece en Sonos (ej. `Sala`). Si lo dejas vacío, usa la zona que esté sonando.
 
 Para guardar en nano: `Ctrl+O`, Enter, y luego `Ctrl+X` para salir.
 
 ## 6. Antes de la fiesta
-1. En la app de Sonos, pon cualquier canción o playlist de **TIDAL**. Así queda en la cola una pista de TIDAL de la que VibeDeck copia el formato.
+1. En la app de Sonos, pon cualquier canción o playlist de **TIDAL**. Así queda en la cola una pista de TIDAL de la que IsmaVibe copia el formato.
 2. Arranca el servidor:
    ```bash
    bash scripts/start-termux.sh
@@ -57,12 +57,12 @@ Para guardar en nano: `Ctrl+O`, Enter, y luego `Ctrl+X` para salir.
 ## Consejos
 - **Que Android no cierre Termux:** en Ajustes → Apps → Termux → Batería, elige "Sin restricciones". El script ya activa `termux-wake-lock`.
 - **Pantalla siempre encendida:** el botón ⛶ de la consola pide mantener la pantalla prendida. En localhost funciona.
-- **Usar otro celular como control:** si VibeDeck corre en la tablet, desde el celular abre `http://IP-de-la-tablet:5000`. El servidor imprime esa dirección al arrancar.
+- **Usar otro celular como control:** si IsmaVibe corre en la tablet, desde el celular abre `http://IP-de-la-tablet:5000`. El servidor imprime esa dirección al arrancar.
 
 ## En un TV con Android
 1. En el TV instala la app **Downloader** desde Google Play.
 2. Escribe el enlace del `.apk` de la última versión (está en *Releases*) y descárgalo. Si pide permiso para instalar apps de fuentes desconocidas, actívalo para Downloader.
-3. VibeDeck aparece en la fila de apps del TV. Se maneja con el control: flechas para moverte, OK para elegir y Atrás para cerrar paneles.
+3. IsmaVibe aparece en la fila de apps del TV. Se maneja con el control: flechas para moverte, OK para elegir y Atrás para cerrar paneles.
 
 ## Problemas comunes
 | Síntoma | Solución |

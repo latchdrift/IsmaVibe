@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0b10">
 <link rel="icon" href="/static/icon.svg">
-<title>VibeDeck · Configuración</title>
+<title>IsmaVibe · Configuración</title>
 <style>
 :root{--bg:#0b0b10;--panel:rgba(22,22,30,.9);--line:rgba(255,255,255,.09);--txt:#f4f4f7;--mut:#9a9aab;--acc:#ff3d7f;--acc2:#7c5cff}
 *{box-sizing:border-box}
@@ -53,7 +53,7 @@ button{flex:1;padding:15px;border-radius:14px;border:0;font:inherit;font-weight:
 </head>
 <body>
 <div class="wrap">
-  <h1>Vibe<b>Deck</b> · Configuración</h1>
+  <h1>Isma<b>Vibe</b> · Configuración</h1>
   <p class="sub">Se guarda solo en este dispositivo.</p>
 
   <div class="card">
@@ -65,7 +65,7 @@ button{flex:1;padding:15px;border-radius:14px;border:0;font:inherit;font-weight:
 
   <div class="card">
     <h2>Efectos visuales en esta pantalla</h2>
-    <p>Completo: fondo con la carátula difuminada y todos los discos girando. Liviano: igual de bonito pero más simple, para TVs y equipos con poca potencia. En automático VibeDeck elige solo.</p>
+    <p>Completo: fondo con la carátula difuminada y todos los discos girando. Liviano: igual de bonito pero más simple, para TVs y equipos con poca potencia. En automático IsmaVibe elige solo.</p>
     <div class="fx" id="fx">
       <label><input type="radio" name="fx" value="auto"><span>Automático</span></label>
       <label><input type="radio" name="fx" value="full"><span>Completo</span></label>
@@ -78,16 +78,16 @@ button{flex:1;padding:15px;border-radius:14px;border:0;font:inherit;font-weight:
   <div id="real">
     <div class="card" id="playercard" hidden>
       <h2>¿Dónde suena la música?</h2>
-      <p>Con un Sonos en este Wi-Fi, VibeDeck lo controla. Sin Sonos, VibeDeck puede manejar la app de TIDAL de este mismo celular o tablet, como un control remoto: suena por su parlante, audífonos o Bluetooth.</p>
+      <p>Con un Sonos en este Wi-Fi, IsmaVibe lo controla. Sin Sonos, IsmaVibe puede manejar la app de TIDAL de este mismo celular o tablet, como un control remoto: suena por su parlante, audífonos o Bluetooth.</p>
       <div class="fx" id="player">
         <label><input type="radio" name="player" value="sonos"><span>Sonos</span></label>
         <label><input type="radio" name="player" value="android"><span>TIDAL en este dispositivo</span></label>
       </div>
-      <p id="playerhelp" hidden style="margin:12px 0 0">Necesitas la app de TIDAL instalada y con tu cuenta. La primera vez Android te pedirá dar a VibeDeck el <b>acceso a notificaciones</b>: no lee tus notificaciones, es la única forma en que Android le deja ver y controlar lo que suena. Las llaves de TIDAL de abajo siguen haciendo falta para las sugerencias.</p>
+      <p id="playerhelp" hidden style="margin:12px 0 0">Necesitas la app de TIDAL instalada y con tu cuenta. La primera vez Android te pedirá dar a IsmaVibe el <b>acceso a notificaciones</b>: no lee tus notificaciones, es la única forma en que Android le deja ver y controlar lo que suena. Las llaves de TIDAL de abajo siguen haciendo falta para las sugerencias.</p>
     </div>
     <div class="card" id="sonoscard">
       <h2>Sonos</h2>
-      <p>Normalmente VibeDeck encuentra tus parlantes solo. Si no los encuentra, escribe la IP de cualquiera de ellos (app de Sonos → Configuración → Sistema → Acerca de mi sistema).</p>
+      <p>Normalmente IsmaVibe encuentra tus parlantes solo. Si no los encuentra, escribe la IP de cualquiera de ellos (app de Sonos → Configuración → Sistema → Acerca de mi sistema).</p>
       <div class="row">
         <div><label for="speaker_ip">IP de un parlante (opcional)</label><input type="text" id="speaker_ip" inputmode="decimal" placeholder="192.168.1.50"></div>
         <div><label for="room">Zona (opcional)</label><input type="text" id="room" placeholder="Sala"></div>
@@ -99,7 +99,7 @@ button{flex:1;padding:15px;border-radius:14px;border:0;font:inherit;font-weight:
       <p>Las sugerencias usan el catálogo de TIDAL. Necesitas tus propias llaves de desarrollador (gratis, toma 2 minutos). No es tu contraseña de TIDAL.</p>
       <ol>
         <li>Entra a <a href="https://developer.tidal.com/dashboard" target="_blank" rel="noopener">developer.tidal.com/dashboard</a> con tu cuenta de TIDAL (Google, Apple o correo).</li>
-        <li>Toca <b>Create New App</b>, ponle un nombre (por ejemplo "VibeDeck") y créala.</li>
+        <li>Toca <b>Create New App</b>, ponle un nombre (por ejemplo "IsmaVibe") y créala.</li>
         <li>Copia el <b>Client ID</b> y el <b>Client Secret</b> aquí abajo.</li>
       </ol>
       <label for="tidal_client_id">Client ID</label><input type="text" id="tidal_client_id" autocomplete="off" spellcheck="false">
@@ -115,19 +115,19 @@ button{flex:1;padding:15px;border-radius:14px;border:0;font:inherit;font-weight:
       <p>Para que la vibra use el tempo y la tonalidad (rueda Camelot). El BPM llega de Deezer sin hacer nada; la tonalidad necesita una llave gratuita de <a href="https://getsongbpm.com" target="_blank" rel="noopener">GetSongBPM.com</a>.</p>
       <ol>
         <li>Entra a <a href="https://getsongbpm.com/api" target="_blank" rel="noopener">getsongbpm.com/api</a> y pide tu llave con tu correo.</li>
-        <li>Como enlace de vuelta (backlink) puedes usar la página del proyecto: <b>github.com/latchdrift/Sonos-VibeDeck#credits</b>.</li>
+        <li>Como enlace de vuelta (backlink) puedes usar la página del proyecto: <b>github.com/latchdrift/IsmaVibe-Sonos#credits</b>.</li>
         <li>Activa la llave desde el correo y pégala aquí.</li>
       </ol>
       <label for="getsongbpm_api_key">API key de GetSongBPM</label><input type="password" id="getsongbpm_api_key" autocomplete="off" spellcheck="false">
       <h2 style="font-size:15px;margin-top:16px">Rango del BPM en pantalla</h2>
-      <p style="margin:0 0 10px">Las bases de datos a veces dan el doble o la mitad del tempo que se siente. Con un rango, VibeDeck muestra cada BPM dentro de él, como hacen muchos programas de DJ. Solo cambia el número en pantalla: la vibra y el Auto-DJ ya cuentan mitad y doble tiempo como compatibles. Viene apagado porque con TIDAL las canciones se identifican por su código ISRC y los tempos llegan casi siempre bien.</p>
+      <p style="margin:0 0 10px">Las bases de datos a veces dan el doble o la mitad del tempo que se siente. Con un rango, IsmaVibe muestra cada BPM dentro de él, como hacen muchos programas de DJ. Solo cambia el número en pantalla: la vibra y el Auto-DJ ya cuentan mitad y doble tiempo como compatibles. Viene apagado porque con TIDAL las canciones se identifican por su código ISRC y los tempos llegan casi siempre bien.</p>
       <div class="fx" id="bpmr">
         <label><input type="radio" name="bpmr" value="off"><span>Como viene</span></label>
         <label><input type="radio" name="bpmr" value="78-156"><span>78–156</span></label>
         <label><input type="radio" name="bpmr" value="90-180"><span>90–180 (rápidos)</span></label>
       </div>
       <div class="toggle" style="margin-top:14px">
-        <div><h2 style="font-size:15px">Manual matching automático</h2><p style="margin:0">Cuando una canción no tiene BPM ni tonalidad, VibeDeck escucha su muestra de 30 s y los estima solo (salen con ~).</p></div>
+        <div><h2 style="font-size:15px">Manual matching automático</h2><p style="margin:0">Cuando una canción no tiene BPM ni tonalidad, IsmaVibe escucha su muestra de 30 s y los estima solo (salen con ~).</p></div>
         <label class="switch"><input type="checkbox" id="auto_match"><span class="slider"></span></label>
       </div>
       <p style="margin:10px 0 0;font-size:12px">Datos de BPM y tonalidad: <a href="https://getsongbpm.com" target="_blank" rel="noopener">GetSongBPM.com</a> y Deezer.</p>
@@ -240,7 +240,7 @@ $("#save").onclick = async () => {
     const r = await (await fetch("/api/config", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)})).json();
     if (r.ok === false) throw new Error(r.error || "error");
     if (!r.configured){ $("#msg").textContent = "Guardado. Faltan las llaves de TIDAL para tener sugerencias (o activa el modo demo)."; return; }
-    $("#msg").textContent = "¡Listo! Abriendo VibeDeck…";
+    $("#msg").textContent = "¡Listo! Abriendo IsmaVibe…";
     setTimeout(() => location.href = "/", 600);
   }catch(e){ $("#msg").textContent = "No se pudo guardar: " + e.message; }
 };

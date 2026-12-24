@@ -52,7 +52,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Only so Android shares the TIDAL app's media session with VibeDeck
+        <!-- Only so Android shares the TIDAL app's media session with IsmaVibe
              (Settings → Notification access). It reads no notifications. -->
         <service
             android:name=".MediaListener"

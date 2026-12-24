@@ -6,7 +6,7 @@ from .server import load_config, run
 
 
 def main():
-    p = argparse.ArgumentParser(prog="vibedeck", description="VibeDeck for Sonos")
+    p = argparse.ArgumentParser(prog="vibedeck", description="IsmaVibe for Sonos")
     p.add_argument("--config", default=str(Path(__file__).resolve().parent.parent / "config.json"))
     p.add_argument("--demo", action="store_true", help="fake speakers and music, no setup needed")
     p.add_argument("--port", type=int)

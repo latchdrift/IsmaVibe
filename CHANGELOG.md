@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.0
+
+- **New name: VibeDeck is now IsmaVibe.** We found that many other projects already use the name VibeDeck for very different things (music player apps in the stores, a dating app, a hardware controller, AI-coding tools and dozens of GitHub repositories), so the project now has a name of its own: **IsmaVibe**, from Ismael. Same app and features. The Android app updates as usual and keeps your settings, favorites and saved countries, and the old GitHub links redirect to the new ones.
+- The "TIDAL on this device" notice fits phone screens (button below the text).
+- Performance: no change.
+
 ## 0.11.0
 
 - **No Sonos? TIDAL on this device (beta, Android app).** Setup now asks *where the music plays*. Choose **TIDAL on this device** and VibeDeck drives the TIDAL app on the same phone or tablet, like a remote, with every deck feature: suggestions, BPM and key, Auto-DJ, DJ mode, Explore a country and favorites.

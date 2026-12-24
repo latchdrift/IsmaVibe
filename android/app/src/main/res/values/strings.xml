@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">VibeDeck</string>
-    <string name="notif_channel">VibeDeck</string>
-    <string name="notif_title">VibeDeck is running</string>
+    <string name="app_name">IsmaVibe</string>
+    <string name="notif_channel">IsmaVibe</string>
+    <string name="notif_title">IsmaVibe is running</string>
     <string name="notif_text">Keeping Auto-DJ and your deck connected to Sonos</string>
     <string name="notif_stop">Stop</string>
-    <string name="starting">Starting VibeDeck…</string>
+    <string name="starting">Starting IsmaVibe…</string>
 </resources>

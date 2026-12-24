@@ -1,6 +1,6 @@
 name: Android APK
 
-# Builds the VibeDeck Android app.
+# Builds the IsmaVibe Android app.
 #  - Manual run (Actions tab → "Android APK" → Run workflow): builds a test APK
 #    you can download from the run's "Artifacts".
 #  - Pushing a tag like v0.4.0: builds a signed release APK and attaches it to
@@ -78,15 +78,15 @@ jobs:
           mkdir -p dist
           VERSION="${GITHUB_REF_NAME}"
           if [ "${{ steps.sign.outputs.signed }}" = "true" ]; then
-            cp android/app/build/outputs/apk/release/app-release.apk "dist/VibeDeck-${VERSION}.apk"
+            cp android/app/build/outputs/apk/release/app-release.apk "dist/IsmaVibe-${VERSION}.apk"
           else
-            cp android/app/build/outputs/apk/debug/app-debug.apk "dist/VibeDeck-${VERSION}-debug.apk"
+            cp android/app/build/outputs/apk/debug/app-debug.apk "dist/IsmaVibe-${VERSION}-debug.apk"
           fi
           ls -la dist
 
       - uses: actions/upload-artifact@v4
         with:
-          name: VibeDeck-apk
+          name: IsmaVibe-apk
           path: dist/*.apk
 
       - name: Publish GitHub Release

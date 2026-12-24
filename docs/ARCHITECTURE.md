@@ -39,7 +39,7 @@ It acts once per song. The best match is the highest vibe score among the sugges
 - **Energy arrow.** Candidate BPM vs. current BPM (octave-normalized): more than +4 is ⇧, below −4 is ⇩, anything in between is ⇔.
 
 ## Queueing TIDAL on Sonos
-No public Sonos API takes a TIDAL track ID. The Sonos app queues TIDAL tracks as `x-sonos-http:track%2f<ID>.flac?sid=174&flags=…&sn=<account>`, with DIDL metadata whose `<desc>` holds the service account token (`SA_RINCON44551_…`). VibeDeck finds an existing TIDAL item (the current track or any queue item), uses its URI as a template with the new ID swapped in, copies its `<desc>`, and calls `AVTransport.AddURIToQueue`:
+No public Sonos API takes a TIDAL track ID. The Sonos app queues TIDAL tracks as `x-sonos-http:track%2f<ID>.flac?sid=174&flags=…&sn=<account>`, with DIDL metadata whose `<desc>` holds the service account token (`SA_RINCON44551_…`). IsmaVibe finds an existing TIDAL item (the current track or any queue item), uses its URI as a template with the new ID swapped in, copies its `<desc>`, and calls `AVTransport.AddURIToQueue`:
 - `next`: `DesiredFirstTrackNumberEnqueued = current + 1`, `EnqueueAsNext = 1`
 - `end`: position 0 (append)
 - `now`: append, then `play_from_queue(n-1)`

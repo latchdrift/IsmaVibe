@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "VibeDeck"
+rootProject.name = "IsmaVibe"
 include(":app")

@@ -1,4 +1,4 @@
-"""Create the signing key for the VibeDeck Android app.
+"""Create the signing key for the IsmaVibe Android app.
 
 Run once on your own PC:
     python -m pip install cryptography

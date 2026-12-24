@@ -4,7 +4,7 @@ Used when the setup page says "Player: TIDAL on this device" (no Sonos).
 The Android side (MediaBridge.kt) reads and controls TIDAL through
 Android's public media session API, like a Bluetooth remote does.
 
-What a remote can't do is put songs in TIDAL's own queue. So VibeDeck
+What a remote can't do is put songs in TIDAL's own queue. So IsmaVibe
 keeps its own queue here and starts each song itself when the current
 one is about to end. To start one particular song it tries the standard
 ways Android offers (play-from-URI, play-from-search, the Assistant's
@@ -53,15 +53,15 @@ class AndroidBridge:
         self.resolver = resolver          # (artist, title) -> TIDAL track dict or None
         self.method = method if method in METHODS else ""
         self.on_method = on_method        # called when a working method is found
-        self.queue: list[dict] = []       # VibeDeck's own "up next"
-        self.played: list[str] = []       # ids started by VibeDeck this session
-        self.current: dict | None = None  # the song VibeDeck started last
+        self.queue: list[dict] = []       # IsmaVibe's own "up next"
+        self.played: list[str] = []       # ids started by IsmaVibe this session
+        self.current: dict | None = None  # the song IsmaVibe started last
         self.error = ""
         self.busy = False
-        self.starting = None              # {"title", "artist"} while VibeDeck starts a song
+        self.starting = None              # {"title", "artist"} while IsmaVibe starts a song
         self.attempts: list[dict] = []    # last tries, for /api/diag
         self.picker = picker              # state -> best suggestion (for ⏭ with an empty queue)
-        self.history: list[dict] = []     # songs VibeDeck started, for ⏮
+        self.history: list[dict] = []     # songs IsmaVibe started, for ⏮
         self._ids: dict[str, dict | None] = {}
         self._resolving: set[str] = set()
         self._lock = threading.RLock()
@@ -220,7 +220,7 @@ class AndroidBridge:
             with self._lock:
                 item = self.queue[0] if self.queue else None
             if not item and self.picker:
-                # TIDAL's own queue only holds the song VibeDeck started, so its ⏭ goes
+                # TIDAL's own queue only holds the song IsmaVibe started, so its ⏭ goes
                 # nowhere: take the best suggestion instead (what the Auto-DJ would pick)
                 try:
                     pick = self.picker(self.state(queue_preview=0))
@@ -243,7 +243,7 @@ class AndroidBridge:
             with self._lock:
                 if (r.get("position_ms") or 0) < 5000 and len(self.history) >= 2:
                     prev = self.history[-2]
-            if prev:   # TIDAL can't go back either: VibeDeck replays the song before
+            if prev:   # TIDAL can't go back either: IsmaVibe replays the song before
                 cur = self.history.pop()
                 self.history.pop()
                 with self._lock:
@@ -348,7 +348,7 @@ class AndroidBridge:
                     return True
             self._note(m, "sent, song didn't change: " + self.raw().get("title", ""), item)
             log.info("TIDAL did not start %s with %s", item.get("title"), m)
-        self.error = ("TIDAL no aceptó la canción que eligió VibeDeck. Abre TIDAL, pon cualquier "
+        self.error = ("TIDAL no aceptó la canción que eligió IsmaVibe. Abre TIDAL, pon cualquier "
                       "canción y vuelve a intentarlo.")
         return False
 

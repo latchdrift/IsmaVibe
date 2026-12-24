@@ -1,4 +1,4 @@
-"""VibeDeck HTTP server: serves the tablet UI and a small JSON API."""
+"""IsmaVibe HTTP server: serves the tablet UI and a small JSON API."""
 
 from __future__ import annotations
 
@@ -462,7 +462,7 @@ class Engine:
 
 
 def proxy_art(url: str) -> str:
-    """Route Sonos speaker artwork (http://<lan-ip>:1400/...) through VibeDeck
+    """Route Sonos speaker artwork (http://<lan-ip>:1400/...) through IsmaVibe
     so any browser can show it; leave other URLs untouched."""
     if url and _sonos_art_ok(url):
         return "/art?u=" + quote(url, safe="")
@@ -481,7 +481,7 @@ def _sonos_art_ok(url: str) -> bool:
 
 def make_handler(engine: Engine):
     class Handler(BaseHTTPRequestHandler):
-        server_version = f"VibeDeck/{__version__}"
+        server_version = f"IsmaVibe/{__version__}"
 
         def log_message(self, fmt, *args):  # quieter console
             log.debug("%s - %s", self.address_string(), fmt % args)
@@ -655,7 +655,7 @@ def make_handler(engine: Engine):
                 if u.path == "/api/android":
                     act = b.get("action")
                     if not hasattr(engine.bridge, "open_access"):
-                        raise ValueError("VibeDeck is not using TIDAL on this device")
+                        raise ValueError("IsmaVibe is not using TIDAL on this device")
                     if act == "access":
                         engine.bridge.open_access()
                     elif act == "tidal":
@@ -790,7 +790,7 @@ def build(cfg: dict, demo: bool = False, cfg_path: Path | None = None):
 def run(cfg: dict, demo: bool = False, cfg_path: Path | None = None):
     engine, srv = build(cfg, demo, cfg_path)
     url = f"http://localhost:{cfg['port']}"
-    print(f"\n  VibeDeck {__version__}{' (DEMO)' if engine.demo else ''} running")
+    print(f"\n  IsmaVibe {__version__}{' (DEMO)' if engine.demo else ''} running")
     print(f"  On this device: {url}")
     try:
         import socket

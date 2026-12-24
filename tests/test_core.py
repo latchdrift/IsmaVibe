@@ -331,7 +331,7 @@ def test_lyrics_lookup_and_cache(tmp_path):
                         "syncedLyrics": "[00:05.00] uno\n[00:09.50] dos"}])
     s = S(script)
     ly = Lyrics(tmp_path / "ly.json", session=s)
-    assert "VibeDeck/" in s.headers["User-Agent"]
+    assert "IsmaVibe/" in s.headers["User-Agent"]
     out = ly.get("Bebete Vãobora (Remastered)", "Jorge Ben Jor", "Ao Vivo", 180)
     assert out["status"] == "synced" and out["lines"] == [[5.0, "uno"], [9.5, "dos"]]
     n = len(s.calls)
@@ -378,7 +378,7 @@ def test_genres_deezer_plus_musicbrainz(tmp_path, monkeypatch):
            ("/artist/A1", R(200, {"genres": [{"name": "rock", "count": 9}, {"name": "hard rock", "count": 7},
                                             {"name": "glam metal", "count": 4}, {"name": "blues rock", "count": 1}]}))])
     g = G.Genres(tmp_path / "g.json", session=s)
-    assert "VibeDeck/" in s.headers["User-Agent"]
+    assert "IsmaVibe/" in s.headers["User-Agent"]
     out = g.get("USGF18700001", "Sweet Child O' Mine", "Guns N' Roses")
     assert out["main"] == "Rock" and out["subs"] == ["Hard rock", "Glam metal"] and out["from"] == "artist"
     n = len(s.calls)
@@ -977,7 +977,7 @@ def test_android_queue_and_end_of_song():
             break
         time.sleep(0.05)
     assert mb.s["title"] == "One" and b.upcoming_ids() == ["5"]
-    assert b.state()["tidal_id"] == "6"            # the song VibeDeck started keeps its id
+    assert b.state()["tidal_id"] == "6"            # the song IsmaVibe started keeps its id
 
 
 def test_android_tidal_jumps_on_its_own():

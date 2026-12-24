@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The UI talks to the VibeDeck server running inside the app on localhost.
+<!-- The UI talks to the IsmaVibe server running inside the app on localhost.
      Everything else (TIDAL, cover art) stays HTTPS-only. -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false" />

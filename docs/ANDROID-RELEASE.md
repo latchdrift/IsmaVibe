@@ -26,7 +26,7 @@ GitHub → **Actions → Android APK → Run workflow**. Al terminar, el APK que
 
 1. Sube el número de versión en `android/app/build.gradle.kts` (`versionCode` +1 y `versionName`) y en `vibedeck/__init__.py`.
 2. Crea un tag con esa versión, por ejemplo `v0.4.0` (GitHub → Releases → *Draft a new release* → *Choose a tag* → escribe `v0.4.0` → *Create new tag* → *Publish*). El workflow compila el APK firmado y lo adjunta al Release.
-3. Obtainium lo detecta solo en los dispositivos que ya tienen VibeDeck.
+3. Obtainium lo detecta solo en los dispositivos que ya tienen IsmaVibe.
 
 ---
 
