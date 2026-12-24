@@ -189,7 +189,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md). Ideas, issues and pull requests are welc
 
 **The ones who gave it a soul**
 
-- **[SERRAFON](https://github.com/SERRAFON)**, who designed and built *Styles and Colors* and tests every version before anyone else.
+- **[SERRAFON](https://github.com/SERRAFON)**, who designed and built *Styles and Colors* ([his module](https://github.com/Serrafon/Style-and-Colors----VibeDeck-Rebel-Edition-for-YM-)) and tests every version before anyone else.
 - **My family**, who listened to it, criticized it and gave it ideas: a DJ who travels the world, and a zombie hand that had to stop looking like a Pac-Man ghost.
 - The **pixel DJ**, his 210 flags, his landscapes and his graveyard: all drawn by hand, dot by dot, copied from no one.
 
@@ -289,6 +289,6 @@ Gracias por dejarlo sonar en tu casa.
 
 **Los que le pusieron alma**
 
-- **[SERRAFON](https://github.com/SERRAFON)**, que diseñó y programó *Estilos y Colores* y prueba cada versión antes que nadie.
+- **[SERRAFON](https://github.com/SERRAFON)**, que diseñó y programó *Estilos y Colores* ([su módulo](https://github.com/Serrafon/Style-and-Colors----VibeDeck-Rebel-Edition-for-YM-)) y prueba cada versión antes que nadie.
 - **Mi familia**, que lo escuchó, lo criticó y le dio ideas: un DJ que viaja por el mundo, y una mano de zombi que tuvo que dejar de parecer un fantasma de Pac-Man.
 - El **DJ en pixeles**, sus 210 banderas, sus paisajes y su cementerio: todo dibujado a mano, punto por punto, sin copiar a nadie.
