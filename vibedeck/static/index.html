@@ -434,6 +434,15 @@ html.lite .genre .gload{animation:none}
   .seek{padding:6px 0}
   .vb{height:34px;width:40px;font-size:20px}
 }
+/* phones: never cut the player off. With big system fonts or a tall header the deck
+   scrolls instead, and the bottom keeps clear of Android's swipe-up gesture area. */
+@media (max-width:820px){
+  .app{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
+}
+@media (max-width:820px) and (pointer:coarse){
+  .app{padding-bottom:calc(max(10px,env(safe-area-inset-bottom)) + 28px)}
+  .seek{touch-action:pan-y}
+}
 @media (max-width:820px) and (max-height:900px){
   #curchips{margin:2px 0}
   .now .mmnote{display:none}
@@ -1383,13 +1392,26 @@ let seekDrag = null;
   const el = $("#seek");
   const frac = e => { const r = el.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); };
   const show = f => { seekDrag = f; const t = $("#seektip"); t.textContent = fmt(f * S.duration); t.style.left = f * 100 + "%"; };
+  // on touch screens a swipe up or down that starts on the bar (Android's home
+  // gesture, scrolling the deck) must never move the song: only taps and sideways drags do
+  let x0 = 0, y0 = 0, touch = false;
+  const cancel = () => { seekDrag = null; el.classList.remove("drag"); };
   el.addEventListener("pointerdown", e => {
     if (!S || !S.duration) return;
+    touch = e.pointerType === "touch" || e.pointerType === "pen";
+    if (touch && e.clientY > innerHeight - 30) return;      // the system's gesture strip
+    x0 = e.clientX; y0 = e.clientY;
     el.setPointerCapture(e.pointerId); el.classList.add("drag"); show(frac(e));
   });
-  el.addEventListener("pointermove", e => { if (seekDrag !== null) show(frac(e)); });
+  el.addEventListener("pointermove", e => {
+    if (seekDrag === null) return;
+    const dx = Math.abs(e.clientX - x0), dy = Math.abs(e.clientY - y0);
+    if (touch && dy > 12 && dy > dx){ cancel(); return; }
+    show(frac(e));
+  });
   const done = async e => {
     if (seekDrag === null) return;
+    if (touch && Math.abs(e.clientY - y0) > 12 && Math.abs(e.clientY - y0) > Math.abs(e.clientX - x0)){ cancel(); return; }
     const secs = Math.round(seekDrag * S.duration);
     el.classList.remove("drag");
     posBase = secs; posAt = performance.now(); seekDrag = null;   // move the bar right away
@@ -1397,7 +1419,7 @@ let seekDrag = null;
     catch(err){ toast("No se pudo mover la canción"); poll(); }
   };
   el.addEventListener("pointerup", done);
-  el.addEventListener("pointercancel", () => { seekDrag = null; el.classList.remove("drag"); });
+  el.addEventListener("pointercancel", cancel);
 })();
 
 // ---- TV remote / arrow keys: move focus to the nearest control in that direction

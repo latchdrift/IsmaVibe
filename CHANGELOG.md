@@ -7,6 +7,7 @@
   - In the Android app, *Pear on a PC* finds the PC on your Wi-Fi and shows its deck; one tap on the mode brings IsmaVibe back to the phone.
   - The BPM display range follows the catalog: as it comes with TIDAL, 78–156 with YouTube Music (both can be changed in Settings).
 - **A "now playing" notification on Android**, also on the lock screen: what the DJ is doing (*DJ in charge*, *DJ on standby* or *DJ only suggests*, plus the energy filter, the country you're exploring and where it plays), the song now with its cover, the next one (from the queue, or the one the DJ will pick) and **⏮ ⏯ ⏭** and **Stop**. Spanish or English, following the phone. Works in all four modes, also when the app shows a PC's deck. Performance: very light; a summary of a few hundred bytes every 2 s with the screen on and every 5 s with it off, redrawn only when something changes, each cover downloaded once as a small thumbnail. Off on TVs in *Pear on a PC*.
+- Phones: the deck scrolls when it doesn't fit (big system fonts, a header on three rows) instead of cutting the player off, and the bottom stays clear of Android's swipe-up gesture. Swiping up or down on the progress bar no longer moves the song: only a tap or a sideways drag does. Performance: none.
 - The active-user signal now says the mode (`sonos`, `tidal`, `ytmusic` or `pear`) instead of the edition. Still nothing personal.
 - The repository is now **github.com/latchdrift/IsmaVibe** (old links redirect).
 
