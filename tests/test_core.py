@@ -1740,3 +1740,44 @@ def test_notification_summary_shows_dj_now_and_next():
     assert n["next"] is None or n["next_by"] == "dj"
     e.autodj.set_mode("off")
     assert e.notice()["next"] is None                # Auto-DJ off: IsmaVibe won't pick the next one
+
+
+def test_android_song_the_app_refuses_is_skipped_not_retried():
+    """TIDAL obeys 'search', but one song never starts: IsmaVibe must not
+    open TIDAL in front (link/scheme/intent) nor retry it forever; it skips it
+    and plays the next suggestion."""
+    import time as _t
+
+    class Picky(FakeMB):
+        def playTrack(self, method, tid, title, artist, album):
+            self.tries.append(method)
+            if method == "search" and tid != "666":
+                self.s.update(title=title, artist=artist, position_ms=0, state="PLAYING", duration_ms=200000)
+            return True
+
+    mb = Picky(accepts="search", tidal=True)
+    picks = iter([{"id": "222", "title": "Fuel", "artist": "Metallica"}])
+    b = _bridge(mb, method="search", picker=lambda st: next(picks, None))
+    b.enqueue_tidal("666", title="Promises (Skrillex & Nero Remix)", artist="NERO")
+    b._advance_async()
+    for _ in range(80):
+        if not b.busy:
+            break
+        _t.sleep(0.05)
+    assert not b.busy
+    assert not any(m in ("scheme", "link", "intent") for m in mb.tries)    # TIDAL never thrown in front
+    assert mb.s["title"] == "Fuel"                                          # moved on to the next pick
+    assert "666" in b.skipped and "666" in b.queue_ids() and not b.queue and not b.error
+
+
+def test_android_remix_credited_to_other_artist_counts_as_started():
+    mb = FakeMB(accepts="search", tidal=True)
+    b = _bridge(mb, method="search")
+    real = mb.playTrack
+
+    def credited(method, tid, title, artist, album):
+        ok = real(method, tid, title, artist, album)
+        mb.s["artist"] = "Skrillex"           # TIDAL credits the remixer
+        return ok
+    mb.playTrack = credited
+    assert b.play({"id": "7", "title": "Promises (Skrillex & Nero Remix)", "artist": "NERO"})

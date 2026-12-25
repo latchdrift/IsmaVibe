@@ -48,6 +48,8 @@ TIDAL = {
     "id_in_media": False,
 }
 APPS = {"ytmusic": YTMUSIC, "tidal": TIDAL}
+# these bring the app to the front (they open a link or a screen in it)
+LOUD = ("scheme", "link", "intent")
 WAIT = {"media_id": 6.0, "search": 7.0, "link": 9.0, "uri_web": 6.0, "intent": 9.0,
         "uri_tidal": 6.0, "scheme": 9.0}
 END_MS = 1500          # start the next song this close to the end
@@ -104,6 +106,8 @@ class AndroidBridge:
         self.starting = None              # {"title", "artist"} while IsmaVibe starts a song
         self.attempts: list[dict] = []    # last tries, for /api/diag
         self.mid_tpl = ""                 # how the app writes media ids, e.g. "{id}" or "vid:{id}"
+        self.skipped: list[str] = []      # songs the app wouldn't start (not suggested again)
+        self.song_failed = False
         self.last_lookup = ""             # last catalog lookup problem, for /api/diag
         self.picker = picker              # state -> best suggestion (for ⏭ with an empty queue)
         self.history: list[dict] = []     # songs IsmaVibe started, for ⏮
@@ -280,7 +284,7 @@ class AndroidBridge:
 
     def queue_ids(self, max_items: int = 1000) -> set[str]:
         with self._lock:
-            return set(self.played[-max_items:]) | {i["id"] for i in self.queue}
+            return set(self.played[-max_items:]) | {i["id"] for i in self.queue} | set(self.skipped)
 
     # ------------------------------------------------------- controls
     def local_art(self) -> bytes:
@@ -303,14 +307,8 @@ class AndroidBridge:
             if not item and self.picker:
                 # the app's own queue only holds the song IsmaVibe started, so its ⏭ goes
                 # nowhere: take the best suggestion instead (what the Auto-DJ would pick)
-                try:
-                    pick = self.picker(self.state(queue_preview=0))
-                except Exception as e:  # noqa: BLE001
-                    log.debug("no pick for next: %s", e)
-                    pick = None
-                if pick and pick.get("id"):
-                    item = {"id": str(pick["id"]), "title": pick.get("title", ""), "artist": pick.get("artist", ""),
-                            "album": pick.get("album", ""), "art": pick.get("cover") or pick.get("art") or ""}
+                item = self._pick_item()
+                if item:
                     with self._lock:
                         self.queue.insert(0, item)
             if item:
@@ -379,9 +377,18 @@ class AndroidBridge:
             self.starting = {"title": item.get("title", ""), "artist": item.get("artist", "")}
         threading.Thread(target=self._play_guarded, args=(item, manual), daemon=True).start()
 
-    def _play_guarded(self, item: dict, manual: bool = False):
+    def _play_guarded(self, item: dict, manual: bool = False, retries: int = 2):
+        nxt = None
         try:
             ok = self.play(item)
+            if not ok and getattr(self, "song_failed", False):
+                # this song won't play in the app: drop it and go on with the next
+                # one (the queue's, or the best suggestion), a couple of times at most
+                with self._lock:
+                    nxt = self.queue.pop(0) if self.queue else None
+                if nxt is None:
+                    nxt = self._pick_item()
+                return
             if not ok and manual:
                 self.mb.command("next", 0.0)   # ⏭ always moves on, even if the app refused our pick
             if not ok:
@@ -389,8 +396,26 @@ class AndroidBridge:
                     if not any(i["id"] == item["id"] for i in self.queue):
                         self.queue.insert(0, item)
         finally:
-            self.starting = None
-            self.busy = False
+            if nxt and retries > 0:
+                self.starting = {"title": nxt.get("title", ""), "artist": nxt.get("artist", "")}
+                self._play_guarded(nxt, manual, retries - 1)
+            else:
+                self.starting = None
+                self.busy = False
+
+    def _pick_item(self) -> dict | None:
+        """The best suggestion as a queue item (skipping songs the app refused)."""
+        if not self.picker:
+            return None
+        try:
+            pick = self.picker(self.state(queue_preview=0))
+        except Exception as e:  # noqa: BLE001
+            log.debug("no pick: %s", e)
+            return None
+        if not pick or not pick.get("id") or str(pick["id"]) in self.skipped:
+            return None
+        return {"id": str(pick["id"]), "title": pick.get("title", ""), "artist": pick.get("artist", ""),
+                "album": pick.get("album", ""), "art": pick.get("cover") or pick.get("art") or ""}
 
     def _order(self) -> list[str]:
         return ([self.method] if self.method else []) + [m for m in self.app["methods"] if m != self.method]
@@ -400,17 +425,32 @@ class AndroidBridge:
         title = r.get("title", "")
         if not title or not same_title(item["title"], title):
             return False
-        if item.get("artist") and r.get("artist") and not same_artist(item["artist"], r["artist"]):
+        if (item.get("artist") and r.get("artist") and not same_artist(item["artist"], r["artist"])
+                and title == before):
+            # a new song with the right title counts even if the app credits other
+            # artists (remixes: "Promises (Skrillex & Nero Remix)" by Skrillex vs NERO)
             return False
         if must_change and title == before and (r.get("position_ms") or 0) > 8000:
             return False    # still the old copy of the same song
         return r.get("state") in ("PLAYING", "TRANSITIONING")
 
     def play(self, item: dict) -> bool:
-        """Start one track in the app, trying each method until the song really changes."""
-        before = self.raw().get("title", "")
+        """Start one track in the app, trying each method until the song really changes.
+
+        Once IsmaVibe knows the method this app obeys, a song that still doesn't
+        start is that song's problem (not in the app's catalog, another version
+        answers the search): only the quiet methods are tried, never the ones that
+        bring the app to the front, and self.song_failed says to skip it."""
+        self.song_failed = False
+        r0 = self.raw()
+        before = r0.get("title", "")
         must_change = same_title(item["title"], before)
-        for m in self._order():
+        known = self.method and bool(before)       # the app is open and we know what it obeys
+        order = self._order()
+        if known:
+            order = [m for m in order if m == self.method or m not in LOUD]
+        tried_known = False
+        for m in order:
             if m == "media_id" and not self.mid_tpl:
                 continue
             ident = self.mid_tpl.replace("{id}", item["id"]) if m == "media_id" else item["id"]
@@ -432,6 +472,12 @@ class AndroidBridge:
                     return True
             self._note(m, "sent, song didn't change: " + self.raw().get("title", ""), item)
             log.info("the app did not start %s with %s", item.get("title"), m)
+            tried_known = tried_known or m == self.method
+        if known and tried_known:
+            self.song_failed = True
+            self.skipped = (self.skipped + [item["id"]])[-200:]
+            log.info("%s couldn't start %s: skipping it", self.room, item.get("title"))
+            return False
         self.error = (f"{self.room} no aceptó la canción que eligió IsmaVibe. Abre {self.room}, pon cualquier "
                       "canción y vuelve a intentarlo.")
         return False
