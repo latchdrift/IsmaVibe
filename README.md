@@ -1,4 +1,4 @@
-# IsmaVibe for Sonos
+# IsmaVibe
 
 ```
         |       |
@@ -20,8 +20,12 @@
 >
 > **Nuevo nombre: VibeDeck ahora es IsmaVibe.** Este proyecto nació como *VibeDeck*. En diciembre de 2026 nos dimos cuenta de que muchos otros desarrollos ya usan ese nombre para cosas muy distintas: dos reproductores de música en las tiendas de apps, una app de citas, un control de hardware, varias herramientas para programar con IA y decenas de repositorios en GitHub. Para darle identidad propia, ahora se llama **IsmaVibe**, por mi nombre, Ismael. Es la misma app, con las mismas funciones y actualizaciones: para ti no cambia nada y los enlaces anteriores siguen funcionando.
 
-**A DJ-style "now playing" deck for Sonos, with next-song suggestions that follow the vibe of what's playing.**
-Runs on your PC or an Android tablet, and you use it from any browser on your home network: a tablet, a phone or the PC itself. Works with TIDAL.
+> **One app for every situation.** Until version 0.12 there were two editions: *IsmaVibe for Sonos* (Sonos + TIDAL) and *IsmaVibe Rebel Edition* (YouTube Music through Pear Desktop). From 0.13 they are **one app**: you pick where the music plays (🏠 Sonos at home, 📱 TIDAL on this phone, 📱 YouTube Music on this phone, or 💻 Pear on a PC) and switch whenever you want. If you used the Sonos edition, the app updates as always and keeps your settings. The Rebel Edition repository stays online but won't get new versions.
+>
+> **Una sola app para cada situación.** Hasta la versión 0.12 había dos ediciones: *IsmaVibe for Sonos* (Sonos + TIDAL) e *IsmaVibe Rebel Edition* (YouTube Music con Pear Desktop). Desde la 0.13 son **una sola app**: eliges dónde suena la música (🏠 Sonos en casa, 📱 TIDAL en este celular, 📱 YouTube Music en este celular o 💻 Pear en un PC) y cambias cuando quieras. Si usabas la edición de Sonos, la app se actualiza como siempre y conserva tu configuración. El repositorio de la Rebel Edition sigue en línea, pero ya no recibe versiones nuevas.
+
+**A DJ-style "now playing" deck with next-song suggestions that follow the vibe of what's playing.**
+At home with Sonos and TIDAL, on the go with TIDAL or YouTube Music on your Android phone, or with YouTube Music in Pear Desktop on a PC. You use it from the Android app or any browser on your home network: a tablet, a TV, a phone or the PC itself.
 
 *[Español abajo](#español)*
 
@@ -41,7 +45,7 @@ It's free and it will stay free. It isn't a product: it's my way of thanking mus
 
 Thanks for letting it play in your home.
 
-— **Isma** · *latchdrift* · Bogotá · [github.com/latchdrift/IsmaVibe-Sonos](https://github.com/latchdrift/IsmaVibe-Sonos) · free software (GPL)
+— **Isma** · *latchdrift* · Bogotá · [github.com/latchdrift/IsmaVibe](https://github.com/latchdrift/IsmaVibe) · free software (GPL)
 
 ## What it does
 
@@ -67,44 +71,82 @@ Thanks for letting it play in your home.
 - **Any screen, any browser.** Landscape layout for tablets and PCs, single column for phones, full screen, and you can add it to the Android home screen.
 - **Demo mode.** Try the whole UI with no speakers and no API keys.
 
+## Where the music plays
+
+Tap the mode under the logo (or *Settings → Where does the music play?*) and pick your situation. The deck, the suggestions, Auto-DJ, DJ mode, favorites and *Explore a country* work the same in all four.
+
+| Mode | Where it sounds | Songs and suggestions from | You need |
+|---|---|---|---|
+| 🏠 **Sonos at home** | Your Sonos speakers | TIDAL | Sonos on the same Wi-Fi + free TIDAL developer keys |
+| 📱 **TIDAL here** | This Android phone or tablet (speaker, headphones, Bluetooth) | TIDAL | The TIDAL app signed in + the same TIDAL keys |
+| 📱 **YouTube Music here** | This Android phone or tablet | YouTube Music | The YouTube Music app with **Premium** (without it, it pauses when it's not on screen) |
+| 💻 **Pear on a PC** | The PC running [Pear Desktop](https://github.com/pear-devs/pear-desktop) (and, if you want, the TV) | YouTube Music | Pear Desktop + IsmaVibe on that PC |
+
+The two "here" modes exist only in the Android app (iPhone and iPad don't let apps control other apps' players). In the Android app, *Pear on a PC* means the app finds the PC on your Wi-Fi and shows its deck.
+
+**Performance of switching modes:** none while you use it. Only the chosen mode runs; switching rebuilds the player and the catalog once (a second or two).
+
+### The notification (Android)
+
+While IsmaVibe runs, Android shows a notification, also on the lock screen, with:
+
+- **what the DJ is doing**: *DJ in charge* (Auto-DJ always), *DJ on standby* (adds a song when the queue runs out) or *DJ only suggests*, plus the energy filter, the country you're exploring and where it plays (*Sonos Living room*, *TIDAL here*…);
+- **the song now** with its cover;
+- **the next song**: the next one in the queue, or the one the DJ will pick;
+- **⏮ ⏯ ⏭** and **Stop**.
+
+Performance: very light. The app asks its server for a tiny summary (a few hundred bytes) every 2 seconds with the screen on and every 5 seconds with it off, redraws only when something changes and downloads each cover once, as a small thumbnail. The DJ's next pick is worked out once per song, from suggestions the deck already has. On TVs it stays off in *Pear on a PC* mode, where nobody would see it.
+
 ## How it works
 
 ```
- Tablet / phone browser  ──HTTP──►  IsmaVibe (Python)  ──UPnP/SoCo──►  Sonos speakers (your LAN)
-                                         │
-                                         ├──HTTPS──►  TIDAL catalog API (similar tracks, popularity, cover art)
-                                         └──HTTPS──►  Deezer + GetSongBPM (BPM and key, cached)
-                                                      Last.fm (optional fallback)
+ Tablet / phone / TV  ──HTTP──►  IsmaVibe (Python)  ──►  the player:  Sonos (UPnP/SoCo)
+                                       │                              TIDAL or YouTube Music app (Android media session)
+                                       │                              Pear Desktop (its local API)
+                                       ├──HTTPS──►  the catalog: TIDAL API or YouTube Music (ytmusicapi)
+                                       └──HTTPS──►  Deezer + GetSongBPM (BPM and key, cached), Last.fm (optional)
 ```
 
 IsmaVibe is a small Python server that runs on any device on your home network: an Android tablet or phone (with Termux), or a Windows/Mac/Linux PC. Sonos speakers only accept control from inside the local network, so it has to run at home. More detail in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Android app
 
-The easiest way: install the **IsmaVibe app** on your Android tablet or phone. The server runs inside the app, so you don't need a PC.
+The easiest way: install the **IsmaVibe app** on your Android tablet, phone or TV. The server runs inside the app, so you don't need a PC (except for *Pear on a PC*).
 
 1. Install [Obtainium](https://github.com/ImranR98/Obtainium) (it installs and updates apps straight from GitHub Releases).
-2. In Obtainium tap **Add app** and paste `https://github.com/latchdrift/IsmaVibe-Sonos`.
-3. Install IsmaVibe, open it and fill in the setup screen (or turn on demo mode to try it).
+2. In Obtainium tap **Add app** and paste `https://github.com/latchdrift/IsmaVibe`.
+3. Install IsmaVibe, open it and pick where the music plays (or turn on demo mode in Settings to try it).
 
-You can also download the `.apk` directly from the [Releases](https://github.com/latchdrift/IsmaVibe-Sonos/releases) page. Android 8.0+ on ARM, 64-bit or 32-bit.
+You can also download the `.apk` directly from the [Releases](https://github.com/latchdrift/IsmaVibe/releases) page. Android 8.0+ on ARM, 64-bit or 32-bit.
 
 **Android TV / Google TV:** install the `.apk` with the *Downloader* app (or any file manager). IsmaVibe shows up in the TV's app row and works with the remote: the arrows move between records and buttons, OK plays, Back closes panels, and left/right on the progress bar jumps 10 seconds. Weak TVs get a lighter drawing mode automatically, strong ones the full look (you can choose in Setup → *Visual effects*).
 
-### No Sonos? TIDAL on this device (beta)
+### TIDAL or YouTube Music on this device
 
-Away from home, or no Sonos around: IsmaVibe can drive the **TIDAL app on the same Android phone or tablet**, like a remote. The music plays through the device's speaker, headphones or Bluetooth, and the deck works as usual: vibe suggestions, BPM and key, Auto-DJ, DJ mode, Explore a country and favorites.
+Away from home, or no Sonos around: IsmaVibe can drive the **TIDAL or YouTube Music app on the same Android phone or tablet**, like a remote. The music plays through the device's speaker, headphones or Bluetooth, and the deck works as usual: vibe suggestions, BPM and key, Auto-DJ, DJ mode, Explore a country and favorites.
 
-1. Install TIDAL on the device and sign in.
-2. In IsmaVibe's setup choose **Where does the music play? → TIDAL on this device** (your TIDAL developer keys are still needed for suggestions).
+1. Install TIDAL (or YouTube Music, with Premium) on the device and sign in.
+2. Tap the mode under IsmaVibe's logo and choose **TIDAL here** or **YouTube Music here** (TIDAL still needs your TIDAL developer keys for suggestions; YouTube Music needs nothing else).
 3. The deck asks for **Notification access**. Android only shares other apps' players with apps allowed there. IsmaVibe reads no notifications; it's the same permission smartwatches and car apps use to show and control what's playing.
-4. Open TIDAL, play any song, and come back.
+4. Open the app, play any song, and come back.
 
-How it works: reading and controlling TIDAL (play, pause, next, seek, volume) uses Android's public media-session API. A remote can't add songs to TIDAL's own queue, so IsmaVibe keeps its own "up next" and starts each song when the current one is about to end. To start one particular song it tries the standard ways Android offers (play from link, play from search, the Assistant's play intent, opening the song's link) and remembers the one your TIDAL version accepts. If TIDAL opens the song's page instead of playing it, IsmaVibe presses play and comes back to the deck.
+How it works: reading and controlling the app (play, pause, next, seek, volume) uses Android's public media-session API. A remote can't add songs to the app's own queue, so IsmaVibe keeps its own "up next" and starts each song when the current one is about to end. To start one particular song it tries the standard ways Android offers (play from search, play from link, the Assistant's play intent, opening the song's link) and remembers the one your app version accepts. If TIDAL opens the song's page instead of playing it, IsmaVibe presses play and comes back to the deck. YouTube Music doesn't tell other apps the song's id, so IsmaVibe finds the playing song in the YouTube Music catalog by its name.
 
 Only on Android: iPhone and iPad don't let apps control other apps' players. Performance: very light. Reading the player is a local call twice a second, with no network; the heavy parts (BPM lookups, exploring a country) are the same as with Sonos.
 
 Ideas taken from open-source remotes: [KDE Connect](https://invent.kde.org/network/kdeconnect-android) (reading other apps' media sessions) and Google's [Media Controller Test](https://github.com/googlesamples/android-media-controller) (play from search / URI).
+
+### Pear on a PC (YouTube Music)
+
+1. Install Pear Desktop from its [releases page](https://github.com/pear-devs/pear-desktop/releases/latest) (on Windows the installer is still named `YouTube-Music-Web-Setup-….exe`) and sign in to YouTube Music in it.
+2. In Pear: **Plugins → API Server → on**. If you don't see the menu, press **Alt**.
+3. Install [Python 3.11+](https://www.python.org/downloads/), download this repo and run `scripts\start-windows.bat`. In the deck, pick **Pear on a PC**.
+4. Pear asks whether to allow IsmaVibe: press **Allow** (once).
+5. On the phone, tablet or TV, open the IsmaVibe app and pick **Pear on a PC**: it finds the PC on your Wi-Fi by itself. Or open the "From the tablet" address in any browser.
+
+**Sound on the TV.** In this mode, the speaker button (🔊 *Escuchar aquí*) sends Pear's sound to the TV too: only Pear's, never anything else from the PC. It arrives about half a second later than on the PC, so turn the PC down. Needs IsmaVibe and Pear on the same Windows 10 (2004 or later) or 11 PC; about 1.5 Mbps of Wi-Fi per device listening, and the capture only runs while someone listens.
+
+IsmaVibe never plays or downloads YouTube audio. It only tells Pear Desktop what to queue, the same way you would by clicking. Pear has plugins (ad blocking, downloads). IsmaVibe doesn't need or use any of them.
 
 ## Quick start (PC or Termux)
 
@@ -129,11 +171,14 @@ Step-by-step guides: **[Android (Termux)](docs/INSTALL-android.md)** · **[Windo
 
 | Key | What it is |
 |---|---|
+| `player` | Where the music plays: `sonos`, `tidal` (TIDAL app on this Android device), `ytmusic` (YouTube Music app on this Android device) or `pear` |
 | `tidal_client_id` / `tidal_client_secret` | Your TIDAL developer app (catalog access only, no account login) |
 | `country` | Two-letter country code for the TIDAL catalog, e.g. `CO`, `US` |
 | `room` | Sonos room to control. Empty = the one that is playing |
 | `speaker_ip` | IP address of any Sonos speaker. Use it if discovery fails (common on Android) |
-| `lastfm_api_key` | Optional. Last.fm suggestions when the current song is not from TIDAL |
+| `pear_host` / `pear_port` | Where Pear Desktop runs (default `127.0.0.1`, `26538`). Its access token is kept in `vibedeck-pear.json` |
+| `getsongbpm_api_key` | Free key for musical key (recommended) |
+| `lastfm_api_key` | Optional. Last.fm suggestions when the catalog has no radio for the song |
 | `suggestions` | Number of cards to show (default 8) |
 | `autodj` | Auto-DJ mode at start: `off`, `end` (default) or `always`. You can change it any time from the UI |
 | `autodj_lead_seconds` | How many seconds before a song ends Auto-DJ picks the next one (default 25) |
@@ -146,7 +191,7 @@ Each key can also be set with an environment variable, e.g. `VIBEDECK_SPEAKER_IP
 IsmaVibe collects **no personal information**. Once every 24 hours, your IsmaVibe sends one tiny signal (from one of its open screens; the PC makes sure it's only once a day for the whole install) so I can know how many people are actually using it. The signal carries only:
 
 - a random install number, made the first time IsmaVibe runs (it says nothing about you, your PC, your music or your home),
-- the edition and the version.
+- the mode (`sonos`, `tidal`, `ytmusic` or `pear`) and the version.
 
 That's all. No names, no songs, no listening history, no device details, no cookies. The count goes to [GoatCounter](https://www.goatcounter.com), an open-source counter: like any website it sees the IP address that sends the signal, and [it doesn't store it](https://www.goatcounter.com/help/sessions). The random number lives in `vibedeck-id.json` next to your config; delete that file and you get a new one. The code is in [`vibedeck/heartbeat.py`](vibedeck/heartbeat.py). Demo mode sends nothing.
 
@@ -156,7 +201,8 @@ That's all. No names, no songs, no listening history, no device details, no cook
 - **Queueing a TIDAL track is not a public Sonos API.** IsmaVibe copies the URI format of a TIDAL track that is already in your queue and swaps in the new track ID. This keeps your own account values. If Sonos changes that format, the deck keeps working and only the queue buttons fail.
 - If you're casting from the TIDAL app, Sonos isn't using its own queue. *Play next* will warn you, and *Play now* switches playback to the Sonos queue.
 - TIDAL's public catalog API doesn't return BPM or key, so IsmaVibe looks them up on Deezer and GetSongBPM and caches them. A few tracks aren't in those databases; they fall back to TIDAL similarity and popularity.
-- Not affiliated with Sonos or TIDAL. Sonos® and TIDAL® are trademarks of their owners.
+- Pear Desktop and ytmusicapi are community projects, not official. If Google changes YouTube Music, they may break until the community fixes them.
+- Not affiliated with Sonos, TIDAL or Google. Sonos® and TIDAL® are trademarks of their owners; YouTube, YouTube Music and Google are trademarks of Google LLC.
 
 ## Roadmap
 
@@ -170,7 +216,8 @@ See [docs/ROADMAP.md](docs/ROADMAP.md). Ideas, issues and pull requests are welc
 
 - **[Sonos](https://www.sonos.com) and the free [SoCo](https://github.com/SoCo/SoCo) library**, for letting a home-made program find the speakers on your Wi-Fi, read what's playing and build the queue as if it were the official app.
 - **[TIDAL](https://developer.tidal.com) and its developer API**, for the catalog, the covers and each song's "radio", where the suggestions come from.
-- **Android's media-session API**, the one watches and cars use, for letting IsmaVibe drive the TIDAL app on your phone like a remote. The idea came from two open projects: [KDE Connect](https://invent.kde.org/network/kdeconnect-android) and Google's [Media Controller Test](https://github.com/googlesamples/android-media-controller).
+- **[Pear Desktop](https://github.com/pear-devs/pear-desktop)**, the free YouTube Music app the community built, with the local API that lets other apps read the song and edit the queue, and **[ytmusicapi](https://github.com/sigma67/ytmusicapi)**, for YouTube Music's catalog and "radio". Together they opened the door YouTube Music never did.
+- **Android's media-session API**, the one watches and cars use, for letting IsmaVibe drive the TIDAL or YouTube Music app on your phone like a remote. The idea came from two open projects: [KDE Connect](https://invent.kde.org/network/kdeconnect-android) and Google's [Media Controller Test](https://github.com/googlesamples/android-media-controller).
 
 **The ones that give each song meaning**
 
@@ -183,13 +230,14 @@ See [docs/ROADMAP.md](docs/ROADMAP.md). Ideas, issues and pull requests are welc
 **The ones that make it work on any screen**
 
 - **[Python](https://www.python.org)**, the heart of IsmaVibe, and **[Chaquopy](https://chaquo.com/chaquopy/)**, which carries all of it inside an Android app.
-- **Kotlin and Android's WebView**, for the TV, tablet and phone app.
+- **Kotlin and Android's WebView**, for the TV, tablet and phone app that finds your PC on the network by itself.
+- **Windows and its per-process audio capture**, which sends only Pear's sound to the TV and nothing else, and its mixer, which lets the deck set Pear's volume.
 - **[GitHub Actions](https://github.com/features/actions)**, which builds and signs every version in the cloud, and **[Obtainium](https://github.com/ImranR98/Obtainium)**, which delivers it to everyone without app stores.
 - **[GoatCounter](https://www.goatcounter.com)**, for counting active users without collecting a single piece of personal data.
 
 **The ones who gave it a soul**
 
-- **[SERRAFON](https://github.com/SERRAFON)**, who designed and built *Styles and Colors* ([his module](https://github.com/Serrafon/Style-and-Colors----VibeDeck-Rebel-Edition-for-YM-)) and tests every version before anyone else.
+- **[SERRAFON](https://github.com/SERRAFON)**, who first pointed me to Pear Desktop (IsmaVibe plays YouTube Music too because of him), designed and built *Styles and Colors* ([his module](https://github.com/Serrafon/Style-and-Colors----VibeDeck-Rebel-Edition-for-YM-)) and tests every version before anyone else.
 - **My family**, who listened to it, criticized it and gave it ideas: a DJ who travels the world, and a zombie hand that had to stop looking like a Pac-Man ghost.
 - The **pixel DJ**, his 210 flags, his landscapes and his graveyard: all drawn by hand, dot by dot, copied from no one.
 
@@ -209,7 +257,20 @@ IsmaVibe is free software: anyone can use it, study it, share it and improve it.
 
 ## Español
 
-**IsmaVibe es una consola tipo DJ para Sonos.** En pantalla grande muestra la canción que está sonando y te sugiere las siguientes según la vibra. Con un toque las metes en la cola. Funciona con TIDAL. Corre en tu PC o en una tablet Android, y lo usas desde cualquier navegador de tu red de la casa: una tablet, un celular o el mismo PC.
+**IsmaVibe es una consola tipo DJ.** En pantalla grande muestra la canción que está sonando y te sugiere las siguientes según la vibra. Con un toque las metes en la cola. En casa con Sonos y TIDAL, en la calle con TIDAL o YouTube Music del celular Android, o con YouTube Music en Pear Desktop en un PC. La usas desde la app de Android o desde cualquier navegador de tu red: una tablet, un TV, un celular o el mismo PC.
+
+**Dónde suena la música:** toca el modo debajo del logo (o *Configuración → ¿Dónde suena la música?*) y elige tu situación. Todo lo demás funciona igual en los cuatro.
+
+| Modo | Dónde suena | Canciones y sugerencias de | Necesitas |
+|---|---|---|---|
+| 🏠 **Sonos en casa** | Tus parlantes Sonos | TIDAL | Sonos en el mismo Wi-Fi + llaves gratis de desarrollador de TIDAL |
+| 📱 **TIDAL aquí** | Este celular o tablet Android (parlante, audífonos, Bluetooth) | TIDAL | La app de TIDAL con tu cuenta + las mismas llaves |
+| 📱 **YouTube Music aquí** | Este celular o tablet Android | YouTube Music | La app de YouTube Music con **Premium** (sin él se pausa cuando no está en pantalla) |
+| 💻 **Pear en un PC** | El PC con [Pear Desktop](https://github.com/pear-devs/pear-desktop) (y si quieres, el TV) | YouTube Music | Pear Desktop + IsmaVibe en ese PC |
+
+Los dos modos "aquí" solo están en la app de Android. En la app, *Pear en un PC* significa que la app busca el PC en tu Wi-Fi y muestra su consola. Cambiar de modo no pesa nada mientras lo usas: solo corre el modo elegido, y al cambiar se arma el reproductor y el catálogo una vez (un segundo o dos).
+
+**La notificación (Android):** mientras IsmaVibe corre, Android muestra una notificación, también en la pantalla de bloqueo, con lo que está haciendo el DJ (*DJ al mando*, *DJ de respaldo* o *El DJ solo sugiere*, más el filtro de energía, el país que estás explorando y dónde suena), la canción actual con su carátula, la siguiente (la de la cola o la que va a elegir el DJ) y los botones **⏮ ⏯ ⏭** y **Detener**. Es muy liviana: pide un resumen de unos cientos de bytes cada 2 segundos con la pantalla prendida y cada 5 con la pantalla apagada, solo se redibuja cuando algo cambia y baja cada carátula una vez, pequeñita. En los TV no aparece en el modo *Pear en un PC*, porque nadie la vería.
 
 **Qué hace**
 - Muestra lo que suena en Sonos: carátula, título, artista, progreso (puedes arrastrarlo para moverte en la canción), controles y volumen.
@@ -232,19 +293,22 @@ IsmaVibe is free software: anyone can use it, study it, share it and improve it.
 - **Auto-DJ** con un switch arriba. *Apagado* solo sugiere. *Al final de la cola* (por defecto) respeta tu cola y, cuando se va a acabar, agrega la mejor sugerencia para que la música no pare. *Siempre* pone la mejor sugerencia después de cada canción, pero si alguien ya encoló algo, deja que suene primero lo suyo. Nunca repite el artista que está sonando ni canciones que ya están en la cola.
 - Funciona desde cualquier navegador: tablet o PC en horizontal, o celular, en pantalla completa, y se puede agregar al inicio de Android.
 
-**App Android:** instala [Obtainium](https://github.com/ImranR98/Obtainium), toca *Add app*, pega `https://github.com/latchdrift/IsmaVibe-Sonos` e instala IsmaVibe. Al abrirla te pide la configuración (o activa el modo demo). También puedes bajar el `.apk` desde *Releases*. En un **TV con Android** se instala con la app *Downloader*, aparece en la fila de apps y se maneja con el control: las flechas mueven entre discos y botones, OK selecciona y Atrás cierra los paneles.
+**App Android:** instala [Obtainium](https://github.com/ImranR98/Obtainium), toca *Add app*, pega `https://github.com/latchdrift/IsmaVibe` e instala IsmaVibe. Al abrirla te pregunta dónde suena la música (o activa el modo demo en la configuración). También puedes bajar el `.apk` desde *Releases*. En un **TV con Android** se instala con la app *Downloader*, aparece en la fila de apps y se maneja con el control: las flechas mueven entre discos y botones, OK selecciona y Atrás cierra los paneles.
 
 **Cómo arrancar**
 - Guía paso a paso en Android con Termux: [docs/INSTALL-android.md](docs/INSTALL-android.md)
 - En Windows: [docs/INSTALL-windows.md](docs/INSTALL-windows.md)
 - Para probar sin parlantes: `python -m vibedeck --demo`
 
-**Conteo de usuarios activos:** IsmaVibe **no recolecta información personal**. Cada 24 horas, tu IsmaVibe envía una sola señal diminuta (desde una de sus pantallas abiertas; el PC se asegura de que sea una sola al día por instalación) para saber cuántas personas lo están usando. Lleva solamente un número de instalación al azar (creado la primera vez que corre IsmaVibe; no dice nada de ti, de tu PC, de tu música ni de tu casa), la edición y la versión. Eso es todo: ni nombres, ni canciones, ni historial, ni datos del equipo, ni cookies. El conteo llega a [GoatCounter](https://www.goatcounter.com), un contador de código abierto: como cualquier sitio web ve la IP que envía la señal, y [no la guarda](https://www.goatcounter.com/help/sessions). El número vive en `vibedeck-id.json` junto a tu configuración; si borras ese archivo, se crea uno nuevo. El código está en [`vibedeck/heartbeat.py`](vibedeck/heartbeat.py). El modo demo no envía nada.
+**Conteo de usuarios activos:** IsmaVibe **no recolecta información personal**. Cada 24 horas, tu IsmaVibe envía una sola señal diminuta (desde una de sus pantallas abiertas; el PC se asegura de que sea una sola al día por instalación) para saber cuántas personas lo están usando. Lleva solamente un número de instalación al azar (creado la primera vez que corre IsmaVibe; no dice nada de ti, de tu PC, de tu música ni de tu casa), el modo (`sonos`, `tidal`, `ytmusic` o `pear`) y la versión. Eso es todo: ni nombres, ni canciones, ni historial, ni datos del equipo, ni cookies. El conteo llega a [GoatCounter](https://www.goatcounter.com), un contador de código abierto: como cualquier sitio web ve la IP que envía la señal, y [no la guarda](https://www.goatcounter.com/help/sessions). El número vive en `vibedeck-id.json` junto a tu configuración; si borras ese archivo, se crea uno nuevo. El código está en [`vibedeck/heartbeat.py`](vibedeck/heartbeat.py). El modo demo no envía nada.
 
-**¿Sin Sonos? TIDAL en este dispositivo (beta):** en la configuración de la app elige *¿Dónde suena la música? → TIDAL en este dispositivo*. IsmaVibe maneja la app de TIDAL del mismo celular o tablet como un control remoto (suena por su parlante, audífonos o Bluetooth) y todo lo demás funciona igual: sugerencias, BPM y tonalidad, Auto-DJ, Modo DJ, Explorar un país y favoritos. Android te pide el *acceso a notificaciones*: IsmaVibe no lee tus notificaciones, es el mismo permiso que usan los relojes y los carros para mostrar y controlar lo que suena. Como un control remoto no puede meter canciones en la cola de TIDAL, IsmaVibe lleva su propia cola y pone cada canción cuando la anterior está por terminar. Solo Android (iPhone y iPad no lo permiten). Muy liviano: leer el reproductor es una consulta local dos veces por segundo, sin red.
+**¿Sin Sonos? TIDAL o YouTube Music en este dispositivo:** toca el modo debajo del logo y elige *TIDAL aquí* o *YouTube Music aquí* (YouTube Music necesita Premium). IsmaVibe maneja esa app del mismo celular o tablet como un control remoto (suena por su parlante, audífonos o Bluetooth) y todo lo demás funciona igual: sugerencias, BPM y tonalidad, Auto-DJ, Modo DJ, Explorar un país y favoritos. Android te pide el *acceso a notificaciones*: IsmaVibe no lee tus notificaciones, es el mismo permiso que usan los relojes y los carros para mostrar y controlar lo que suena. Como un control remoto no puede meter canciones en la cola de la app, IsmaVibe lleva su propia cola y pone cada canción cuando la anterior está por terminar. Solo Android (iPhone y iPad no lo permiten). Muy liviano: leer el reproductor es una consulta local dos veces por segundo, sin red.
+
+**Pear en un PC (YouTube Music):** instala [Pear Desktop](https://github.com/pear-devs/pear-desktop/releases/latest), entra con tu cuenta de YouTube Music y activa *Plugins → API Server*. Corre `scripts\start-windows.bat`, elige *Pear en un PC* en la consola y dale *Permitir* en Pear la primera vez. En el TV o el celular, la app de IsmaVibe encuentra el PC sola. Con el botón 🔊 *Escuchar aquí* el sonido de Pear (solo el de Pear) sale también por el TV. IsmaVibe nunca reproduce ni descarga audio de YouTube: solo le dice a Pear qué poner en la cola. Pear tiene plugins (bloqueo de anuncios, descargas). IsmaVibe no los necesita ni los usa.
 
 **Notas honestas**
 - Leer el Sonos es estable.
+- Pear Desktop y ytmusicapi son proyectos de la comunidad, no oficiales: si Google cambia YouTube Music, pueden fallar hasta que la comunidad los arregle.
 - Meter canciones de TIDAL a la cola usa el mismo formato interno que la app de Sonos. Ese formato no es una API pública, así que si Sonos lo cambia, los botones de cola pueden fallar, pero la pantalla sigue funcionando.
 - Antes de usarlo, pon al menos una canción de TIDAL desde la app de Sonos, para que IsmaVibe copie el formato de tu cuenta.
 
@@ -260,7 +324,7 @@ Es gratis y lo seguirá siendo. No es un producto: es mi forma de agradecerle a 
 
 Gracias por dejarlo sonar en tu casa.
 
-— **Isma** · *latchdrift* · Bogotá · [github.com/latchdrift/IsmaVibe-Sonos](https://github.com/latchdrift/IsmaVibe-Sonos) · software libre (GPL)
+— **Isma** · *latchdrift* · Bogotá · [github.com/latchdrift/IsmaVibe](https://github.com/latchdrift/IsmaVibe) · software libre (GPL)
 
 ### Agradecimientos
 
@@ -270,7 +334,8 @@ Gracias por dejarlo sonar en tu casa.
 
 - **[Sonos](https://www.sonos.com) y la librería libre [SoCo](https://github.com/SoCo/SoCo)**, por dejar que un programa casero encuentre los parlantes en tu Wi-Fi, lea qué suena y arme la cola como si fuera la app oficial.
 - **[TIDAL](https://developer.tidal.com) y su API para desarrolladores**, por el catálogo, las portadas y la «radio» de cada canción, de donde salen las sugerencias.
-- **Android y su API de sesiones de medios**, la misma que usan los relojes y los carros, por dejar que IsmaVibe maneje la app de TIDAL de tu celular como un control remoto. La idea salió de dos proyectos abiertos: [KDE Connect](https://invent.kde.org/network/kdeconnect-android) y el [Media Controller Test](https://github.com/googlesamples/android-media-controller) de Google.
+- **[Pear Desktop](https://github.com/pear-devs/pear-desktop)**, la app libre de YouTube Music que hizo la comunidad, con la API local que deja leer la canción y editar la cola, y **[ytmusicapi](https://github.com/sigma67/ytmusicapi)**, por el catálogo y la «radio» de YouTube Music. Entre las dos abrieron la puerta que YouTube Music nunca abrió.
+- **Android y su API de sesiones de medios**, la misma que usan los relojes y los carros, por dejar que IsmaVibe maneje la app de TIDAL o de YouTube Music de tu celular como un control remoto. La idea salió de dos proyectos abiertos: [KDE Connect](https://invent.kde.org/network/kdeconnect-android) y el [Media Controller Test](https://github.com/googlesamples/android-media-controller) de Google.
 
 **Los que le dan sentido a cada canción**
 
@@ -283,12 +348,13 @@ Gracias por dejarlo sonar en tu casa.
 **Los que lo hacen funcionar en cualquier pantalla**
 
 - **[Python](https://www.python.org)**, el corazón de IsmaVibe, y **[Chaquopy](https://chaquo.com/chaquopy/)**, que lo lleva completo adentro de una app de Android.
-- **Kotlin y el WebView de Android**, por la app de TV, tablet y celular.
+- **Kotlin y el WebView de Android**, por la app de TV, tablet y celular que encuentra tu PC sola en la red.
+- **Windows y su captura de audio por proceso**, que manda al TV solo el sonido de Pear, nada más, y su mezclador, que deja manejar el volumen de Pear desde la consola.
 - **[GitHub Actions](https://github.com/features/actions)**, que compila y firma cada versión en la nube, y **[Obtainium](https://github.com/ImranR98/Obtainium)**, que se la lleva a todos sin tiendas de por medio.
 - **[GoatCounter](https://www.goatcounter.com)**, por contar usuarios activos sin recoger un solo dato personal.
 
 **Los que le pusieron alma**
 
-- **[SERRAFON](https://github.com/SERRAFON)**, que diseñó y programó *Estilos y Colores* ([su módulo](https://github.com/Serrafon/Style-and-Colors----VibeDeck-Rebel-Edition-for-YM-)) y prueba cada versión antes que nadie.
+- **[SERRAFON](https://github.com/SERRAFON)**, que me mostró Pear Desktop (por él IsmaVibe también suena con YouTube Music), diseñó y programó *Estilos y Colores* ([su módulo](https://github.com/Serrafon/Style-and-Colors----VibeDeck-Rebel-Edition-for-YM-)) y prueba cada versión antes que nadie.
 - **Mi familia**, que lo escuchó, lo criticó y le dio ideas: un DJ que viaja por el mundo, y una mano de zombi que tuvo que dejar de parecer un fantasma de Pac-Man.
 - El **DJ en pixeles**, sus 210 banderas, sus paisajes y su cementerio: todo dibujado a mano, punto por punto, sin copiar a nadie.

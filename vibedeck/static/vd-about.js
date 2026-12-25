@@ -13,7 +13,8 @@
     [
      "<b><a href=\"https://www.sonos.com\" target=\"_blank\" rel=\"noopener\">Sonos</a> y la librería libre <a href=\"https://github.com/SoCo/SoCo\" target=\"_blank\" rel=\"noopener\">SoCo</a></b>, por dejar que un programa casero encuentre los parlantes en tu Wi-Fi, lea qué suena y arme la cola como si fuera la app oficial.",
      "<b><a href=\"https://developer.tidal.com\" target=\"_blank\" rel=\"noopener\">TIDAL</a> y su API para desarrolladores</b>, por el catálogo, las portadas y la «radio» de cada canción, de donde salen las sugerencias.",
-     "<b>Android y su API de sesiones de medios</b>, la misma que usan los relojes y los carros, por dejar que IsmaVibe maneje la app de TIDAL de tu celular como un control remoto. La idea salió de dos proyectos abiertos: <a href=\"https://invent.kde.org/network/kdeconnect-android\" target=\"_blank\" rel=\"noopener\">KDE Connect</a> y el <a href=\"https://github.com/googlesamples/android-media-controller\" target=\"_blank\" rel=\"noopener\">Media Controller Test</a> de Google."
+     "<b><a href=\"https://github.com/pear-devs/pear-desktop\" target=\"_blank\" rel=\"noopener\">Pear Desktop</a></b>, la app libre de YouTube Music que hizo la comunidad, con la API local que deja leer la canción y editar la cola, y <b><a href=\"https://github.com/sigma67/ytmusicapi\" target=\"_blank\" rel=\"noopener\">ytmusicapi</a></b>, por el catálogo y la «radio» de YouTube Music. Entre las dos abrieron la puerta que YouTube Music nunca abrió.",
+     "<b>Android y su API de sesiones de medios</b>, la misma que usan los relojes y los carros, por dejar que IsmaVibe maneje la app de TIDAL o de YouTube Music de tu celular como un control remoto. La idea salió de dos proyectos abiertos: <a href=\"https://invent.kde.org/network/kdeconnect-android\" target=\"_blank\" rel=\"noopener\">KDE Connect</a> y el <a href=\"https://github.com/googlesamples/android-media-controller\" target=\"_blank\" rel=\"noopener\">Media Controller Test</a> de Google."
     ]
    ],
    [
@@ -30,7 +31,8 @@
     "Los que lo hacen funcionar en cualquier pantalla",
     [
      "<b><a href=\"https://www.python.org\" target=\"_blank\" rel=\"noopener\">Python</a></b>, el corazón de IsmaVibe, y <b><a href=\"https://chaquo.com/chaquopy/\" target=\"_blank\" rel=\"noopener\">Chaquopy</a></b>, que lo lleva completo adentro de una app de Android.",
-     "<b>Kotlin y el WebView de Android</b>, por la app de TV, tablet y celular.",
+     "<b>Kotlin y el WebView de Android</b>, por la app de TV, tablet y celular que encuentra tu PC sola en la red.",
+     "<b>Windows y su captura de audio por proceso</b>, que manda a la TV solo el sonido de Pear, nada más, y su mezclador, que deja manejar el volumen de Pear desde la consola.",
      "<b><a href=\"https://github.com/features/actions\" target=\"_blank\" rel=\"noopener\">GitHub Actions</a></b>, que compila y firma cada versión en la nube, y <b><a href=\"https://github.com/ImranR98/Obtainium\" target=\"_blank\" rel=\"noopener\">Obtainium</a></b>, que se la lleva a todos sin tiendas de por medio.",
      "<b><a href=\"https://www.goatcounter.com\" target=\"_blank\" rel=\"noopener\">GoatCounter</a></b>, por contar usuarios activos sin recoger un solo dato personal."
     ]
@@ -38,7 +40,7 @@
    [
     "Los que le pusieron alma",
     [
-     "<b><a href=\"https://github.com/SERRAFON\" target=\"_blank\" rel=\"noopener\">SERRAFON</a></b>, que diseñó y programó <i>Estilos y Colores</i> y prueba cada versión antes que nadie.",
+     "<b><a href=\"https://github.com/SERRAFON\" target=\"_blank\" rel=\"noopener\">SERRAFON</a></b>, que me mostró Pear Desktop (por él IsmaVibe también suena con YouTube Music), diseñó y programó <i>Estilos y Colores</i> y prueba cada versión antes que nadie.",
      "<b>Mi familia</b>, que lo escuchó, lo criticó y le dio ideas: un DJ que viaja por el mundo, y una mano de zombi que tuvo que dejar de parecer un fantasma de Pac-Man.",
      "El <b>DJ en pixeles</b>, sus 210 banderas, sus paisajes y su cementerio: todo dibujado a mano, punto por punto, sin copiar a nadie."
     ]
@@ -46,7 +48,7 @@
   ],
   "why": "Por qué lo hice",
   "note": "<p>Siempre fui un DJ en silencio. De esos que en una reunión están pendientes de la siguiente canción, que leen el ambiente y saben cuándo subirle y cuándo dejar que la música respire, aunque nunca hayan tenido una cabina.</p>\n<p>IsmaVibe nació de eso: de querer que la música de mi casa sonara como si alguien la estuviera cuidando. Que una canción llevara a la otra sin cortar la vibra, y que cualquiera, desde una tablet o un celular, pudiera sumarse.</p>\n<p>Lo construí en mis noches y fines de semana, con mi familia como primer público. Mis hijos le pusieron ideas. Uno quiso que el DJ viajara por el mundo y otro se rió de una mano de zombi que parecía un fantasma de Pac-Man, hasta que quedó bien. Mis amigos lo probaron canción por canción. Por eso IsmaVibe tiene un poco de cada uno de ellos.</p>\n<p>Es gratis y lo seguirá siendo. No es un producto: es mi forma de agradecerle a la música todo lo que me ha dado. Si alguna vez una canción que te sugirió te hizo cerrar los ojos o sacar a bailar a alguien, ya valió la pena.</p>\n<p>Gracias por dejarlo sonar en tu casa.</p>",
-  "sign": "— <b>Isma</b> · <i>latchdrift</i> · Bogotá · <a href=\"https://github.com/latchdrift/IsmaVibe-Sonos\" target=\"_blank\" rel=\"noopener\">github.com/latchdrift/IsmaVibe-Sonos</a> · software libre (GPL)"
+  "sign": "— <b>Isma</b> · <i>latchdrift</i> · Bogotá · <a href=\"https://github.com/latchdrift/IsmaVibe\" target=\"_blank\" rel=\"noopener\">github.com/latchdrift/IsmaVibe</a> · software libre (GPL)"
  },
  "en": {
   "title": "About",
@@ -58,7 +60,8 @@
     [
      "<b><a href=\"https://www.sonos.com\" target=\"_blank\" rel=\"noopener\">Sonos</a> and the free <a href=\"https://github.com/SoCo/SoCo\" target=\"_blank\" rel=\"noopener\">SoCo</a> library</b>, for letting a home-made program find the speakers on your Wi-Fi, read what's playing and build the queue as if it were the official app.",
      "<b><a href=\"https://developer.tidal.com\" target=\"_blank\" rel=\"noopener\">TIDAL</a> and its developer API</b>, for the catalog, the covers and each song's \"radio\", where the suggestions come from.",
-     "<b>Android's media-session API</b>, the one watches and cars use, for letting IsmaVibe drive the TIDAL app on your phone like a remote. The idea came from two open projects: <a href=\"https://invent.kde.org/network/kdeconnect-android\" target=\"_blank\" rel=\"noopener\">KDE Connect</a> and Google's <a href=\"https://github.com/googlesamples/android-media-controller\" target=\"_blank\" rel=\"noopener\">Media Controller Test</a>."
+     "<b><a href=\"https://github.com/pear-devs/pear-desktop\" target=\"_blank\" rel=\"noopener\">Pear Desktop</a></b>, the free YouTube Music app the community built, with the local API that lets other apps read the song and edit the queue, and <b><a href=\"https://github.com/sigma67/ytmusicapi\" target=\"_blank\" rel=\"noopener\">ytmusicapi</a></b>, for YouTube Music's catalog and \"radio\". Together they opened the door YouTube Music never did.",
+     "<b>Android's media-session API</b>, the one watches and cars use, for letting IsmaVibe drive the TIDAL or YouTube Music app on your phone like a remote. The idea came from two open projects: <a href=\"https://invent.kde.org/network/kdeconnect-android\" target=\"_blank\" rel=\"noopener\">KDE Connect</a> and Google's <a href=\"https://github.com/googlesamples/android-media-controller\" target=\"_blank\" rel=\"noopener\">Media Controller Test</a>."
     ]
    ],
    [
@@ -75,7 +78,8 @@
     "The ones that make it work on any screen",
     [
      "<b><a href=\"https://www.python.org\" target=\"_blank\" rel=\"noopener\">Python</a></b>, the heart of IsmaVibe, and <b><a href=\"https://chaquo.com/chaquopy/\" target=\"_blank\" rel=\"noopener\">Chaquopy</a></b>, which carries all of it inside an Android app.",
-     "<b>Kotlin and Android's WebView</b>, for the TV, tablet and phone app.",
+     "<b>Kotlin and Android's WebView</b>, for the TV, tablet and phone app that finds your PC on the network by itself.",
+     "<b>Windows and its per-process audio capture</b>, which sends only Pear's sound to the TV and nothing else, and its mixer, which lets the deck set Pear's volume.",
      "<b><a href=\"https://github.com/features/actions\" target=\"_blank\" rel=\"noopener\">GitHub Actions</a></b>, which builds and signs every version in the cloud, and <b><a href=\"https://github.com/ImranR98/Obtainium\" target=\"_blank\" rel=\"noopener\">Obtainium</a></b>, which delivers it to everyone without app stores.",
      "<b><a href=\"https://www.goatcounter.com\" target=\"_blank\" rel=\"noopener\">GoatCounter</a></b>, for counting active users without collecting a single piece of personal data."
     ]
@@ -83,7 +87,7 @@
    [
     "The ones who gave it a soul",
     [
-     "<b><a href=\"https://github.com/SERRAFON\" target=\"_blank\" rel=\"noopener\">SERRAFON</a></b>, who designed and built <i>Styles and Colors</i> and tests every version before anyone else.",
+     "<b><a href=\"https://github.com/SERRAFON\" target=\"_blank\" rel=\"noopener\">SERRAFON</a></b>, who first pointed me to Pear Desktop (IsmaVibe plays YouTube Music too because of him), designed and built <i>Styles and Colors</i>, and tests every version before anyone else.",
      "<b>My family</b>, who listened to it, criticized it and gave it ideas: a DJ who travels the world, and a zombie hand that had to stop looking like a Pac-Man ghost.",
      "The <b>pixel DJ</b>, his 210 flags, his landscapes and his graveyard: all drawn by hand, dot by dot, copied from no one."
     ]
@@ -91,7 +95,7 @@
   ],
   "why": "Why I built it",
   "note": "<p>I've always been a DJ in silence. The kind of person who, at a gathering, is already thinking about the next song: reading the room, knowing when to turn it up and when to let the music breathe, without ever having had a booth.</p>\n<p>IsmaVibe was born from that: wanting the music at home to sound like someone was taking care of it. One song leading into the next without breaking the vibe, and anyone, from a tablet or a phone, able to join in.</p>\n<p>I built it on nights and weekends, with my family as its first audience. My kids pitched in: one wanted the DJ to travel the world, and another laughed at a zombie hand that looked like a Pac-Man ghost, until we got it right. My friends tested it song by song. That's why IsmaVibe carries a little of each of them.</p>\n<p>It's free and it will stay free. It isn't a product: it's my way of thanking music for everything it has given me. If a song it suggested ever made you close your eyes or pull someone up to dance, it was worth it.</p>\n<p>Thanks for letting it play in your home.</p>",
-  "sign": "— <b>Isma</b> · <i>latchdrift</i> · Bogotá · <a href=\"https://github.com/latchdrift/IsmaVibe-Sonos\" target=\"_blank\" rel=\"noopener\">github.com/latchdrift/IsmaVibe-Sonos</a> · free software (GPL)"
+  "sign": "— <b>Isma</b> · <i>latchdrift</i> · Bogotá · <a href=\"https://github.com/latchdrift/IsmaVibe\" target=\"_blank\" rel=\"noopener\">github.com/latchdrift/IsmaVibe</a> · free software (GPL)"
  }
 };
   function render() {

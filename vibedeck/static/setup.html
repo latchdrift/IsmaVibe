@@ -39,6 +39,10 @@ button{flex:1;padding:15px;border-radius:14px;border:0;font:inherit;font-weight:
 .sec{background:rgba(255,255,255,.08);color:var(--txt)}
 #msg{margin-top:12px;font-size:14px;color:var(--mut);min-height:20px}
 .dim{opacity:.45;pointer-events:none}
+[data-for]{display:none}
+#player.fx{flex-wrap:wrap}
+#player.fx label{flex:1 1 40%}
+#player label.off{opacity:.4;pointer-events:none}
 .fx{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .fx label{flex:1;min-width:110px}
 .fx input{position:absolute;opacity:0}
@@ -76,16 +80,22 @@ button{flex:1;padding:15px;border-radius:14px;border:0;font:inherit;font-weight:
   </div>
 
   <div id="real">
-    <div class="card" id="playercard" hidden>
+    <div class="card" id="playercard">
       <h2>¿Dónde suena la música?</h2>
-      <p>Con un Sonos en este Wi-Fi, IsmaVibe lo controla. Sin Sonos, IsmaVibe puede manejar la app de TIDAL de este mismo celular o tablet, como un control remoto: suena por su parlante, audífonos o Bluetooth.</p>
+      <p>Elige según dónde estés. Puedes cambiarlo cuando quieras desde el nombre del modo, debajo del logo de la consola.</p>
       <div class="fx" id="player">
-        <label><input type="radio" name="player" value="sonos"><span>Sonos</span></label>
-        <label><input type="radio" name="player" value="android"><span>TIDAL en este dispositivo</span></label>
+        <label><input type="radio" name="player" value="sonos"><span>🏠 Sonos en casa</span></label>
+        <label class="app"><input type="radio" name="player" value="tidal"><span>📱 TIDAL aquí</span></label>
+        <label class="app"><input type="radio" name="player" value="ytmusic"><span>📱 YouTube Music aquí</span></label>
+        <label><input type="radio" name="player" value="pear"><span>💻 Pear en un PC</span></label>
       </div>
-      <p id="playerhelp" hidden style="margin:12px 0 0">Necesitas la app de TIDAL instalada y con tu cuenta. La primera vez Android te pedirá dar a IsmaVibe el <b>acceso a notificaciones</b>: no lee tus notificaciones, es la única forma en que Android le deja ver y controlar lo que suena. Las llaves de TIDAL de abajo siguen haciendo falta para las sugerencias.</p>
+      <p id="apponly" hidden style="margin:12px 0 0;font-size:12px">TIDAL y YouTube Music en el celular solo están en la app de Android de IsmaVibe.</p>
+      <p data-for="sonos" style="margin:12px 0 0">Con un Sonos en este Wi-Fi, IsmaVibe lo controla. Las canciones salen de TIDAL.</p>
+      <p data-for="tidal" style="margin:12px 0 0">Necesitas la app de TIDAL instalada y con tu cuenta. La primera vez Android te pedirá dar a IsmaVibe el <b>acceso a notificaciones</b>: no lee tus notificaciones, es la única forma en que Android le deja ver y controlar lo que suena. Las llaves de TIDAL de abajo siguen haciendo falta para las sugerencias.</p>
+      <p data-for="ytmusic" style="margin:12px 0 0">Necesitas la app de YouTube Music con una cuenta <b>Premium</b>: sin Premium, YouTube Music se pausa cuando no está en pantalla, y aquí la pantalla la ocupa IsmaVibe. La primera vez Android te pedirá dar a IsmaVibe el <b>acceso a notificaciones</b>: no lee tus notificaciones, es la única forma en que Android le deja ver y controlar lo que suena.</p>
+      <p data-for="pearapp" style="margin:12px 0 0">Al guardar, esta app busca en tu Wi-Fi el PC que tiene IsmaVibe y Pear Desktop, y muestra su consola.</p>
     </div>
-    <div class="card" id="sonoscard">
+    <div class="card" data-for="sonos" id="sonoscard">
       <h2>Sonos</h2>
       <p>Normalmente IsmaVibe encuentra tus parlantes solo. Si no los encuentra, escribe la IP de cualquiera de ellos (app de Sonos → Configuración → Sistema → Acerca de mi sistema).</p>
       <div class="row">
@@ -94,7 +104,7 @@ button{flex:1;padding:15px;border-radius:14px;border:0;font:inherit;font-weight:
       </div>
     </div>
 
-    <div class="card">
+    <div class="card" data-for="sonos tidal">
       <h2>TIDAL</h2>
       <p>Las sugerencias usan el catálogo de TIDAL. Necesitas tus propias llaves de desarrollador (gratis, toma 2 minutos). No es tu contraseña de TIDAL.</p>
       <ol>
@@ -110,17 +120,33 @@ button{flex:1;padding:15px;border-radius:14px;border:0;font:inherit;font-weight:
       </div>
     </div>
 
+    <div class="card" data-for="pear" id="pearcard">
+      <h2>Pear Desktop (YouTube Music)</h2>
+      <p>En este modo IsmaVibe maneja YouTube Music a través de <a href="https://github.com/pear-devs/pear-desktop" target="_blank" rel="noopener">Pear Desktop</a>, la app libre que la comunidad construyó porque YouTube Music no ofrece una API.</p>
+      <ol>
+        <li>Instala Pear Desktop desde su <a href="https://github.com/pear-devs/pear-desktop/releases/latest" target="_blank" rel="noopener">página de descargas</a> (en Windows el instalador se llama <b>YouTube-Music-Web-Setup-….exe</b>) y entra con tu cuenta de YouTube Music.</li>
+        <li>En Pear, abre <b>Plugins → API Server</b> y actívalo (si no ves el menú, presiona <b>Alt</b>).</li>
+        <li>La primera vez que IsmaVibe se conecte, Pear te pregunta si lo permites: dale <b>Permitir</b>.</li>
+      </ol>
+      <div class="row">
+        <div><label for="pear_host">Equipo con Pear</label><input type="text" id="pear_host" inputmode="decimal" placeholder="127.0.0.1"></div>
+        <div><label for="pear_port">Puerto</label><input type="text" id="pear_port" inputmode="numeric" placeholder="26538"></div>
+      </div>
+      <p style="margin:10px 0 0;font-size:12px">Si Pear corre en este mismo PC, deja 127.0.0.1. Las sugerencias salen de la radio de YouTube Music, sin llaves ni cuentas extra.</p>
+    </div>
+
     <div class="card">
       <h2>BPM y tonalidad (recomendado)</h2>
       <p>Para que la vibra use el tempo y la tonalidad (rueda Camelot). El BPM llega de Deezer sin hacer nada; la tonalidad necesita una llave gratuita de <a href="https://getsongbpm.com" target="_blank" rel="noopener">GetSongBPM.com</a>.</p>
       <ol>
         <li>Entra a <a href="https://getsongbpm.com/api" target="_blank" rel="noopener">getsongbpm.com/api</a> y pide tu llave con tu correo.</li>
-        <li>Como enlace de vuelta (backlink) puedes usar la página del proyecto: <b>github.com/latchdrift/IsmaVibe-Sonos#credits</b>.</li>
+        <li>Como enlace de vuelta (backlink) puedes usar la página del proyecto: <b>github.com/latchdrift/IsmaVibe#credits</b>.</li>
         <li>Activa la llave desde el correo y pégala aquí.</li>
       </ol>
       <label for="getsongbpm_api_key">API key de GetSongBPM</label><input type="password" id="getsongbpm_api_key" autocomplete="off" spellcheck="false">
       <h2 style="font-size:15px;margin-top:16px">Rango del BPM en pantalla</h2>
-      <p style="margin:0 0 10px">Las bases de datos a veces dan el doble o la mitad del tempo que se siente. Con un rango, IsmaVibe muestra cada BPM dentro de él, como hacen muchos programas de DJ. Solo cambia el número en pantalla: la vibra y el Auto-DJ ya cuentan mitad y doble tiempo como compatibles. Viene apagado porque con TIDAL las canciones se identifican por su código ISRC y los tempos llegan casi siempre bien.</p>
+      <p style="margin:0 0 10px" data-for="sonos tidal">Las bases de datos a veces dan el doble o la mitad del tempo que se siente. Con un rango, IsmaVibe muestra cada BPM dentro de él, como hacen muchos programas de DJ. Solo cambia el número en pantalla: la vibra y el Auto-DJ ya cuentan mitad y doble tiempo como compatibles. Viene apagado porque con TIDAL las canciones se identifican por su código ISRC y los tempos llegan casi siempre bien.</p>
+      <p style="margin:0 0 10px" data-for="ytmusic pear">Las bases de datos a veces dan el doble o la mitad del tempo que se siente. Con un rango, IsmaVibe muestra cada BPM dentro de él, como hacen muchos programas de DJ. Solo cambia el número en pantalla: la vibra y el Auto-DJ ya cuentan mitad y doble tiempo como compatibles. Viene activado en 78–156 porque YouTube Music no entrega el código ISRC de las canciones: IsmaVibe las busca por nombre en Deezer y GetSongBPM, y así llegan más tempos al doble o a la mitad (una balada de bluegrass a 172 en vez de 86).</p>
       <div class="fx" id="bpmr">
         <label><input type="radio" name="bpmr" value="off"><span>Como viene</span></label>
         <label><input type="radio" name="bpmr" value="78-156"><span>78–156</span></label>
@@ -135,7 +161,8 @@ button{flex:1;padding:15px;border-radius:14px;border:0;font:inherit;font-weight:
 
     <div class="card">
       <h2>Last.fm (opcional)</h2>
-      <p>Solo para sugerir cuando la canción no viene de TIDAL.</p>
+      <p data-for="sonos tidal">Solo para sugerir cuando la canción no viene de TIDAL.</p>
+      <p data-for="ytmusic pear">Solo para sugerir cuando YouTube Music no da radio para la canción.</p>
       <label for="lastfm_api_key">API key de Last.fm</label><input type="password" id="lastfm_api_key" autocomplete="off" spellcheck="false">
     </div>
   </div>
@@ -148,11 +175,17 @@ button{flex:1;padding:15px;border-radius:14px;border:0;font:inherit;font-weight:
 </div>
 <script>
 const $ = s => document.querySelector(s);
-const F = ["speaker_ip","room","tidal_client_id","country"];
+const F = ["speaker_ip","room","tidal_client_id","country","pear_host","pear_port"];
+const APP = !!(window.VD && VD.usePC);      // inside the Android app
+let CFG = {};
 function syncDemo(){ $("#real").classList.toggle("dim", $("#demo").checked); }
+function player(){ const c = document.querySelector("input[name=player]:checked"); return c ? c.value : "sonos"; }
 function syncPlayer(){
-  const c = document.querySelector("input[name=player]:checked"), dev = !!c && c.value === "android";
-  $("#sonoscard").hidden = dev; $("#playerhelp").hidden = !dev;
+  // show only what the chosen mode needs; in the app "Pear" means a PC's console, so its card stays hidden
+  const m = player(), want = APP && m === "pear" ? "pearapp" : m;
+  document.querySelectorAll("[data-for]").forEach(el => {
+    el.style.display = el.dataset.for.split(" ").includes(want) ? "block" : "none";
+  });
 }
 $("#player").onchange = syncPlayer;
 async function load(){
@@ -167,9 +200,20 @@ async function load(){
     $("#lastfm_api_key").placeholder = c.lastfm_api_key_set ? "•••••• guardado" : "";
     $("#getsongbpm_api_key").placeholder = c.getsongbpm_api_key_set ? "•••••• guardado (déjalo vacío para no cambiarlo)" : "";
     if (!$("#country").value) $("#country").value = "CO";
-    $("#playercard").hidden = !c.android;
-    const pl = document.querySelector(`input[name=player][value="${c.player || "sonos"}"]`);
-    if (pl) pl.checked = true;
+    CFG = c;
+    const modes = c.modes || ["sonos", "pear"];
+    document.querySelectorAll("#player label").forEach(l => {
+      const ok = modes.includes(l.querySelector("input").value);
+      l.classList.toggle("off", !ok); l.querySelector("input").disabled = !ok;
+    });
+    $("#apponly").hidden = modes.includes("tidal");
+    const want = new URLSearchParams(location.search).get("mode");
+    const pl = document.querySelector(`input[name=player][value="${want || c.player || "sonos"}"]`);
+    if (pl && !pl.disabled) pl.checked = true;
+    if (!c.bpm_range_set){   // the default display range follows the catalog
+      const d = ["ytmusic", "pear"].includes(player()) ? "78-156" : "off";
+      const b = document.querySelector(`input[name=bpmr][value="${d}"]`); if (b) b.checked = true;
+    }
     syncPlayer();
   }catch(e){ $("#msg").textContent = "No se pudo leer la configuración: " + e.message; }
   syncDemo();
@@ -228,8 +272,8 @@ $("#save").onclick = async () => {
   const body = {demo: $("#demo").checked, auto_match: $("#auto_match").checked};
   const br = document.querySelector("input[name=bpmr]:checked");
   if (br) body.bpm_range = br.value;
-  const pl = document.querySelector("input[name=player]:checked");
-  if (pl && !$("#playercard").hidden) body.player = pl.value;
+  body.player = player();
+  if (APP && body.player === "pear"){ VD.usePC(); return; }     // the app shows the PC's console
   F.forEach(k => body[k] = $("#"+k).value.trim());
   body.country = (body.country || "CO").toUpperCase();
   body.tidal_client_secret = $("#tidal_client_secret").value.trim();
@@ -240,6 +284,7 @@ $("#save").onclick = async () => {
     const r = await (await fetch("/api/config", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)})).json();
     if (r.ok === false) throw new Error(r.error || "error");
     if (!r.configured){ $("#msg").textContent = "Guardado. Faltan las llaves de TIDAL para tener sugerencias (o activa el modo demo)."; return; }
+    if (APP && VD.modeChanged) VD.modeChanged(body.player);
     $("#msg").textContent = "¡Listo! Abriendo IsmaVibe…";
     setTimeout(() => location.href = "/", 600);
   }catch(e){ $("#msg").textContent = "No se pudo guardar: " + e.message; }

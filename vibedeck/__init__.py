@@ -1,3 +1,4 @@
-"""IsmaVibe for Sonos — a DJ-style now-playing deck with vibe-matched suggestions."""
+"""IsmaVibe — a DJ-style now-playing deck with vibe-matched suggestions, for
+Sonos + TIDAL, TIDAL or YouTube Music on an Android phone, and Pear Desktop."""
 
-__version__ = "0.12.1"
+__version__ = "0.13.0"

@@ -4,6 +4,8 @@
   "tidal_client_id": "",
   "tidal_client_secret": "",
   "country": "CO",
+  "pear_host": "127.0.0.1",
+  "pear_port": 26538,
   "lastfm_api_key": "",
   "getsongbpm_api_key": "",
   "suggestions": 8,

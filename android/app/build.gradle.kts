@@ -4,6 +4,11 @@ plugins {
     id("com.chaquo.python")
 }
 
+// IsmaVibe for Android TV, tablets and phones. One app, four situations:
+//  - Sonos at home, TIDAL on this device, YouTube Music on this device: the
+//    IsmaVibe server runs inside the app (Chaquopy).
+//  - Pear on a PC: the app finds the PC running IsmaVibe + Pear Desktop on the
+//    home network and shows its console.
 // The Python server lives at the repo root (../../vibedeck). Copy it into the
 // build so Chaquopy packages exactly that package and nothing else.
 val syncVibedeck by tasks.registering(Sync::class) {
@@ -24,8 +29,8 @@ android {
         applicationId = "io.github.latchdrift.vibedeck"
         minSdk = 26
         targetSdk = 36
-        versionCode = 36
-        versionName = "0.12.1"
+        versionCode = 37
+        versionName = "0.13.0-beta.1"
         ndk {
             // 64-bit phones/tablets plus 32-bit ARM, which most Android TVs run
             // (Chaquopy ships 32-bit ARM only up to Python 3.11)
@@ -74,6 +79,7 @@ chaquopy {
         pip {
             install("soco>=0.30")
             install("requests>=2.28")
+            install("ytmusicapi>=1.10")
         }
     }
     sourceSets {
@@ -86,4 +92,6 @@ chaquopy {
 dependencies {
     implementation("androidx.core:core-ktx:1.16.0")
     implementation("androidx.appcompat:appcompat:1.7.1")
+    // MediaStyle for the "now playing" notification (⏮ ⏯ ⏭)
+    implementation("androidx.media:media:1.7.0")
 }

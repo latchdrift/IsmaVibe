@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notif_title">IsmaVibe está corriendo</string>
+    <string name="notif_text">Manteniendo el Auto-DJ y tu consola conectados</string>
+    <string name="notif_stop">Detener</string>
+    <string name="notif_prev">Anterior</string>
+    <string name="notif_toggle">Reproducir o pausar</string>
+    <string name="notif_next">Siguiente</string>
+    <string name="notif_next_song">Sigue: %1$s</string>
+    <string name="notif_next_dj">Sigue (la elige el DJ): %1$s</string>
+    <string name="notif_next_none">Sigue: lo decide la app de música</string>
+    <string name="notif_nothing">Todavía no suena nada</string>
+    <string name="notif_pc_lost">Buscando tu PC…</string>
+    <string name="dj_always">DJ al mando</string>
+    <string name="dj_end">DJ de respaldo</string>
+    <string name="dj_off">El DJ solo sugiere</string>
+    <string name="vibe_keep">misma vibra</string>
+    <string name="vibe_up">subiendo la energía</string>
+    <string name="vibe_down">bajando la energía</string>
+    <string name="where_sonos">Sonos</string>
+    <string name="where_tidal">TIDAL aquí</string>
+    <string name="where_ytmusic">YouTube Music aquí</string>
+    <string name="where_pear">Pear en el PC</string>
+    <string name="starting">Iniciando IsmaVibe…</string>
+</resources>

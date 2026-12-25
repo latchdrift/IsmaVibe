@@ -13,11 +13,12 @@ from vibedeck.server import build, load_config
 
 PORT = 5000
 _srv = None
+_engine = None
 _lock = threading.Lock()
 
 
 def serve(files_dir: str) -> None:
-    global _srv
+    global _srv, _engine
     logging.basicConfig(level=logging.INFO,
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     cfg_path = Path(files_dir) / "config.json"
@@ -31,13 +32,27 @@ def serve(files_dir: str) -> None:
         if _srv is not None:
             return
         _engine, _srv = build(cfg, cfg_path=cfg_path)
-    _srv.serve_forever()
+        srv = _srv
+    srv.serve_forever()
 
 
 def stop() -> None:
-    global _srv
+    """Stop the server and everything it runs (Auto-DJ, the player's watcher),
+    e.g. when the app switches to showing a PC's console."""
+    global _srv, _engine
     with _lock:
         srv, _srv = _srv, None
+        eng, _engine = _engine, None
     if srv is not None:
         srv.shutdown()
         srv.server_close()
+    if eng is not None:
+        for part in (getattr(eng, "autodj", None), getattr(eng, "bridge", None)):
+            for name in ("stop", "close"):
+                fn = getattr(part, name, None)
+                if callable(fn):
+                    try:
+                        fn()
+                    except Exception:  # noqa: BLE001
+                        pass
+                    break

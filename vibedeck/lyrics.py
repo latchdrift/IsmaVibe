@@ -24,7 +24,7 @@ from . import __version__
 log = logging.getLogger("vibedeck.lyrics")
 
 API = "https://lrclib.net/api"
-UA = f"IsmaVibe/{__version__} (https://github.com/latchdrift/IsmaVibe-Sonos)"
+UA = f"IsmaVibe/{__version__} (https://github.com/latchdrift/IsmaVibe)"
 _LRC = re.compile(r"\[(\d+):(\d+(?:\.\d+)?)\]")
 NOT_FOUND_RETRY = 3 * 24 * 3600     # ask again for a missing song after 3 days
 

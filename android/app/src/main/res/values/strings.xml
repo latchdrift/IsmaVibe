@@ -3,7 +3,25 @@
     <string name="app_name">IsmaVibe</string>
     <string name="notif_channel">IsmaVibe</string>
     <string name="notif_title">IsmaVibe is running</string>
-    <string name="notif_text">Keeping Auto-DJ and your deck connected to Sonos</string>
+    <string name="notif_text">Keeping Auto-DJ and your deck connected</string>
     <string name="notif_stop">Stop</string>
+    <string name="notif_prev">Previous</string>
+    <string name="notif_toggle">Play or pause</string>
+    <string name="notif_next">Next</string>
+    <string name="notif_next_song">Next: %1$s</string>
+    <string name="notif_next_dj">Next (DJ\'s pick): %1$s</string>
+    <string name="notif_next_none">Next: the music app decides</string>
+    <string name="notif_nothing">Nothing playing yet</string>
+    <string name="notif_pc_lost">Looking for your PC…</string>
+    <string name="dj_always">DJ in charge</string>
+    <string name="dj_end">DJ on standby</string>
+    <string name="dj_off">DJ only suggests</string>
+    <string name="vibe_keep">same vibe</string>
+    <string name="vibe_up">raising the energy</string>
+    <string name="vibe_down">cooling down</string>
+    <string name="where_sonos">Sonos</string>
+    <string name="where_tidal">TIDAL here</string>
+    <string name="where_ytmusic">YouTube Music here</string>
+    <string name="where_pear">Pear on the PC</string>
     <string name="starting">Starting IsmaVibe…</string>
 </resources>

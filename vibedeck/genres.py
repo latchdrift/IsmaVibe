@@ -20,14 +20,14 @@ from pathlib import Path
 
 import requests
 
-from . import __version__
+from . import __version__, deezer_rate
 
 log = logging.getLogger("vibedeck.genres")
 
 DEEZER = "https://api.deezer.com"
 MB = "https://musicbrainz.org/ws/2"
 GSB_SEARCH = "https://api.getsong.co/search/"
-UA = f"IsmaVibe/{__version__} ( https://github.com/latchdrift/IsmaVibe-Sonos )"
+UA = f"IsmaVibe/{__version__} ( https://github.com/latchdrift/IsmaVibe )"
 MISS_RETRY = 3 * 24 * 3600
 MAX_SUBS = 2
 
@@ -185,13 +185,16 @@ class Genres:
             log.debug("genre cache not saved: %s", e)
 
     def _get(self, url: str, params: dict | None = None):
+        if url.startswith(DEEZER):
+            deezer_rate.wait()
         r = self.http.get(url, params=params or {}, timeout=8)
         if r.status_code == 404:
             return None
         if r.status_code in (429, 503):
             raise RuntimeError(f"busy ({r.status_code})")
         r.raise_for_status()
-        return r.json()
+        body = r.json()
+        return deezer_rate.check(body) if url.startswith(DEEZER) else body
 
     def _mb(self, path: str, params: dict):
         """MusicBrainz: one request at a time, at least 1.1 s apart; after a 503
@@ -222,8 +225,20 @@ class Genres:
             if tr and tr.get("error"):
                 tr = None
         if not tr and title:
-            res = self._get(f"{DEEZER}/search", {"q": f'artist:"{artist}" track:"{title}"', "limit": 1}) or {}
-            tr = (res.get("data") or [None])[0]
+            from .audio_features import _clean_title, _first_artist, _norm
+            art, ttl = _first_artist(artist), _clean_title(title)
+            want_a, want_t = _norm(art), _norm(ttl)
+            for q in (f'artist:"{art}" track:"{ttl}"', f"{art} {ttl}"):   # strict search misses some artists
+                res = self._get(f"{DEEZER}/search", {"q": q, "limit": 8}) or {}
+                for d in res.get("data") or []:
+                    got_a = _norm((d.get("artist") or {}).get("name", ""))
+                    got_t = _norm(_clean_title(d.get("title", "")))
+                    if got_a and (want_a in got_a or got_a in want_a) and got_t and (
+                            want_t == got_t or want_t in got_t or got_t in want_t):
+                        tr = d
+                        break
+                if tr:
+                    break
         alb = ((tr or {}).get("album") or {}).get("id")
         if not alb:
             return ""
@@ -363,11 +378,12 @@ class Genres:
             hit = None   # first GetSongBPM answers weighed alphabetical order: redo
         if hit and (hit.get("main") or hit.get("subs") or time.time() - hit.get("at", 0) < MISS_RETRY):
             return hit
+        deezer_failed = False
         try:
             main = self.deezer_genre(isrc, title, artist)
         except (requests.RequestException, RuntimeError, ValueError) as e:
             log.info("deezer genre failed for %s – %s: %s", artist, title, e)
-            main = ""
+            main, deezer_failed = "", True
         try:
             names, src = self.mb_genres(isrc, artist)
         except (requests.RequestException, RuntimeError, ValueError) as e:
@@ -399,6 +415,8 @@ class Genres:
             if len(subs) >= MAX_SUBS:
                 break
         out = {"main": main, "subs": subs, "from": src if (subs or src == "gsb") else "", "at": int(time.time()), "v": 2}
+        if deezer_failed and not main:
+            return dict(out, partial=True)     # Deezer busy: show what we have, don't remember it
         with self._lock:
             self._cache[k] = out
             if len(self._cache) > 3000:

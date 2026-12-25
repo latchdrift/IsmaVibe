@@ -8,6 +8,7 @@ import re
 import logging
 import mimetypes
 import os
+import queue
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -28,9 +29,36 @@ from .favorites import Favorites
 from .vibe import annotate, camelot
 from .genres import family_label, genre_fit
 from .artist_info import ArtistInfo, DemoArtistInfo
+from . import tv_audio
 
 log = logging.getLogger("vibedeck")
 STATIC = Path(__file__).parent / "static"
+CATALOGS = ("tidal", "ytmusic", "lastfm")
+
+# Where the music plays. One app, four situations:
+#   sonos    Sonos speakers at home, songs from TIDAL
+#   tidal    the TIDAL app on this phone/tablet (Android app only)
+#   ytmusic  the YouTube Music app on this phone/tablet (Android app only)
+#   pear     Pear Desktop (YouTube Music) on a PC
+PLAYERS = ("sonos", "tidal", "ytmusic", "pear")
+APP_PLAYERS = ("tidal", "ytmusic")          # only inside the Android app
+
+
+def player_mode(cfg: dict) -> str:
+    """The mode this config asks for, made possible on this device."""
+    p = str(cfg.get("player") or "")
+    if p == "android":                   # IsmaVibe for Sonos 0.11/0.12 wrote this for TIDAL on the device
+        p = "tidal"
+    if p in APP_PLAYERS and not on_android():
+        p = "sonos" if p == "tidal" else "pear"
+    return p if p in PLAYERS else "sonos"
+
+
+def mode_chosen(cfg: dict) -> bool:
+    """False on a fresh install: the deck asks "where does the music play?" first.
+    Older Sonos installs (TIDAL keys, no player) count as Sonos."""
+    return str(cfg.get("player") or "") in PLAYERS + ("android",) or bool(
+        cfg.get("tidal_client_id") and cfg.get("tidal_client_secret"))
 
 
 class LastFm:
@@ -72,7 +100,9 @@ def _sig(title: str, artist: str) -> tuple[str, str]:
 
 
 class Engine:
-    """Glue between Sonos, TIDAL and the vibe scoring."""
+    """Glue between the player (Sonos, Pear or an app on this phone), the
+    catalog (TIDAL or YouTube Music) and the vibe scoring. The catalog is
+    called self.tidal for history: it can be YouTube Music too."""
 
     def __init__(self, bridge, tidal, lastfm, n_suggestions=8):
         self.bridge = bridge
@@ -97,44 +127,69 @@ class Engine:
         self._last_built = {}
 
     def _best_pick(self, st: dict):
-        """What the Auto-DJ would choose now (⏭ on TIDAL with an empty queue)."""
+        """What the Auto-DJ would choose now (⏭ on the phone with an empty queue)."""
         if self.autodj:
             return self.autodj._pick(st)
         items = (self.suggestions(st) or {}).get("items") or []
         return items[0] if items else None
 
     def apply_config(self, cfg: dict, force_demo: bool = False):
-        """(Re)build the Sonos bridge and TIDAL client from a config dict.
+        """(Re)build the player and the catalog from a config dict.
         Used at start-up and whenever the setup page saves new values."""
         self.cfg = cfg
         self.filter = cfg.get("filter") if cfg.get("filter") in FILTERS else "all"
         cc = str(cfg.get("country_filter") or "").upper()   # not "country": that one is TIDAL's market
         self.country_filter = cc if len(cc) == 2 and cc.isalpha() else ""
+        base = Path(self.cfg_path).parent if getattr(self, "cfg_path", None) else Path.home()
+        self.mode = player_mode(cfg)
+        old = self.bridge
+        if old is not None and hasattr(old, "close"):
+            old.close()
+        old_tv = getattr(self, "tv_audio", None)
+        self.tv_audio = None
         if force_demo or str(cfg.get("demo", "")).lower() in ("1", "true", "yes"):
             from .demo import DemoBridge, DemoTidal
             self.bridge, self.tidal = DemoBridge(), DemoTidal()
             self.demo = True
         else:
-            from .tidal_client import TidalClient
-            old = self.bridge
-            if old is not None and hasattr(old, "close"):
-                old.close()
-            self.tidal = TidalClient(cfg.get("tidal_client_id", ""),
-                                     cfg.get("tidal_client_secret", ""), cfg.get("country", "CO"))
-            if cfg.get("player") == "android" and on_android():
-                # TIDAL on this same phone/tablet, controlled like a remote (no Sonos)
-                from .android_bridge import AndroidBridge
+            if self.mode in ("sonos", "tidal"):
+                from .tidal_client import TidalClient
+                self.tidal = TidalClient(cfg.get("tidal_client_id", ""),
+                                         cfg.get("tidal_client_secret", ""), cfg.get("country", "CO"))
+            else:
+                from .ytmusic_client import YTMusicClient
+                self.tidal = YTMusicClient(cfg.get("language", "es"))
+            if self.mode in APP_PLAYERS:
+                # an app on this same phone/tablet, controlled like a remote
+                from .android_bridge import APPS, AndroidBridge
+                cat = self.tidal
+                if self.mode == "tidal":
+                    resolver = lambda artist, title: cat.search_track(artist, title) if cat.enabled else None  # noqa: E731
+                else:
+                    resolver = lambda artist, title: cat.search_tracks(f"{artist} {title}".strip(), 5)  # noqa: E731
+                key = "android_method" if self.mode == "tidal" else "android_method_ytmusic"
                 self.bridge = AndroidBridge(
-                    resolver=lambda artist, title: self.tidal.search_track(artist, title) if self.tidal.enabled else None,
-                    method=cfg.get("android_method", ""),
-                    on_method=lambda m: remember(self, "android_method", m),
-                    picker=self._best_pick)
+                    resolver=resolver, method=cfg.get(key, ""),
+                    on_method=lambda m: remember(self, key, m),
+                    picker=self._best_pick, app=APPS[self.mode])
+            elif self.mode == "pear":
+                from .pear_bridge import PearBridge
+                self.bridge = PearBridge(cfg.get("pear_host", "127.0.0.1"), int(cfg.get("pear_port", 26538) or 26538),
+                                         token_file=base / "vibedeck-pear.json")
+                # Pear's sound for the TV: only where IsmaVibe runs next to Pear on Windows
+                local = str(cfg.get("pear_host", "127.0.0.1")) in ("127.0.0.1", "localhost", "::1")
+                if local and tv_audio.available():
+                    self.tv_audio = old_tv or tv_audio.AudioHub()
             else:
                 from .sonos_bridge import SonosBridge
                 self.bridge = SonosBridge(cfg.get("room", ""), cfg.get("speaker_ip", ""))
             self.demo = False
+        if old_tv is not None and self.tv_audio is not old_tv and hasattr(old_tv, "close"):
+            try:
+                old_tv.close()
+            except Exception:  # noqa: BLE001
+                pass
         self.lastfm = LastFm(cfg.get("lastfm_api_key", ""))
-        base = Path(self.cfg_path).parent if getattr(self, "cfg_path", None) else Path.home()
         self.features = None if self.demo else AudioFeatures(
             cfg.get("getsongbpm_api_key", ""), base / "vibedeck-features.json")
         self.lyrics = DemoLyrics() if self.demo else Lyrics(base / "vibedeck-lyrics.json")
@@ -146,7 +201,7 @@ class Engine:
             self.genres = Genres(base / "vibedeck-genres.json", gsb_key=cfg.get("getsongbpm_api_key", ""))
         # the ⓘ card: members (MusicBrainz) and a short review (Wikipedia)
         self.artists = DemoArtistInfo() if self.demo else ArtistInfo(self.genres, base / "vibedeck-artists.json")
-        self.heartbeat = None if self.demo else Heartbeat(base / "vibedeck-id.json", "sonos", __version__)
+        self.heartbeat = None if self.demo else Heartbeat(base / "vibedeck-id.json", self.mode, __version__)
         # favorite songs, kept on the PC and shared by every screen
         self.favorites = Favorites(None if self.demo else base / "vibedeck-favorites.json")
         # "explore a country": its music, ranked against what's playing (see explore.py)
@@ -254,11 +309,11 @@ class Engine:
         listening when they don't."""
         cur = res.get("current") or {}
         res["_key"] = key
-        if self.auto_match and res.get("source") in ("tidal", "lastfm"):
+        if self.auto_match and res.get("source") in CATALOGS:
             self._last_built = res
             self._schedule_estimates(res)
             return
-        if not self.match_on or res.get("source") not in ("tidal", "lastfm"):
+        if not self.match_on or res.get("source") not in CATALOGS:
             self._last_built = res
             return
         new_track = self._last_built.get("_key") != key
@@ -291,7 +346,7 @@ class Engine:
 
     def _exclude(self, st, items):
         played = set(self.history)
-        try:  # never suggest something that is already in the Sonos queue
+        try:  # never suggest something that is already in the queue
             played |= set(self.bridge.queue_ids())
         except Exception as e:  # noqa: BLE001
             log.debug("queue ids unavailable: %s", e)
@@ -308,6 +363,17 @@ class Engine:
 
     def _build(self, st: dict) -> dict:
         tid = st.get("tidal_id")
+        if not tid and st.get("title") and hasattr(self.bridge, "open_access") and self.tidal.enabled:
+            # on the phone the app may not share the song's id: find it in the catalog
+            try:
+                from .android_bridge import pick
+                cands = self.tidal.search_tracks(f"{st.get('artist', '')} {st.get('title', '')}".strip(), 5)
+                hit = pick(cands, st.get("artist", ""), st.get("title", ""))
+                if hit and hit.get("id"):
+                    tid = hit["id"]
+                    st = dict(st, tidal_id=tid)
+            except Exception as e:  # noqa: BLE001
+                log.info("catalog lookup for the playing song failed: %s", e)
         current = {"title": st.get("title"), "artist": st.get("artist")}
         try:
             if tid and self.tidal.enabled:
@@ -317,7 +383,7 @@ class Engine:
                 self._enrich([current] + items)
                 pool = annotate(current, items)
                 items = pool[: self.n]
-                src = "tidal"
+                src = getattr(self.tidal, "source", "tidal")
             elif self.lastfm.enabled and st.get("title"):
                 lf = self.lastfm.similar(st.get("artist", ""), st.get("title", ""), self.n * 2)
                 if self.tidal.enabled:
@@ -336,8 +402,7 @@ class Engine:
                              for t in lf][: self.n]
                 src = "lastfm"
             else:
-                return {"source": "none", "items": [], "current": current,
-                        "message": "Configure TIDAL (or Last.fm) in config.json to get suggestions."}
+                return {"source": "none", "items": [], "current": current, "message": self._no_suggestions()}
         except Exception as e:  # noqa: BLE001
             log.exception("suggestions failed")
             return {"source": "error", "items": [], "current": current, "message": str(e)}
@@ -345,6 +410,50 @@ class Engine:
         pool = locals().get("pool") or items
         self._mark_families(current, pool)
         return {"source": src, "items": items, "current": current, "message": "", "_pool": pool}
+
+    def notice(self) -> dict:
+        """What the phone's notification shows: the DJ's mode, the song now
+        and the next one. Cheap: the state the deck already reads, plus the
+        Auto-DJ's next pick worked out once per song in the background."""
+        st = self.bridge.state(queue_preview=1)
+        nxt, by = None, ""
+        if st.get("next"):
+            n0 = st["next"][0]
+            nxt, by = {"title": n0.get("title", ""), "artist": n0.get("artist", "")}, "queue"
+        adj = self.autodj.mode if self.autodj else "off"
+        key = self._key(st) if st.get("title") else ""
+        if not nxt and key and adj != "off":
+            pk = getattr(self, "_notice_pick", None)
+            if pk and pk[0] == key:
+                if pk[1]:
+                    nxt, by = pk[1], "dj"
+            elif not getattr(self, "_notice_busy", False):
+                self._notice_busy = True
+
+                def work(k=key, s0=st):
+                    try:
+                        p = self._best_pick(s0)
+                        self._notice_pick = (k, {"title": p.get("title", ""), "artist": p.get("artist", "")}
+                                             if p else None)
+                    except Exception as e:  # noqa: BLE001
+                        log.debug("no next pick for the notification: %s", e)
+                        self._notice_pick = (k, None)
+                    finally:
+                        self._notice_busy = False
+                self._pool.submit(work)
+        return {"mode": self.mode, "where": getattr(self.bridge, "room", "") or "",
+                "title": st.get("title", ""), "artist": st.get("artist", ""),
+                "playing": st.get("state") in ("PLAYING", "TRANSITIONING"),
+                "autodj": adj, "filter": self.filter, "country": self.country_filter,
+                "next": nxt, "next_by": by, "art": st.get("art", "") if st.get("title") else ""}
+
+    def _no_suggestions(self) -> str:
+        if self.mode in ("sonos", "tidal") and not self.tidal.enabled:
+            return "Add your TIDAL keys in Settings to get suggestions."
+        return {"tidal": "Play something in TIDAL to get suggestions.",
+                "ytmusic": "Play something in YouTube Music to get suggestions.",
+                "pear": "Play something in Pear Desktop to get suggestions."}.get(
+                    self.mode, "Play something to get suggestions.")
 
     # ------------------------------------------------------ genre families
     def _mark_families(self, current: dict, pool: list):
@@ -540,6 +649,31 @@ def make_handler(engine: Engine):
             self.end_headers()
             self.wfile.write(data)
 
+        def _audio_stream(self):
+            """Pear's sound as raw 16-bit stereo 48 kHz PCM, for as long as the
+            deck keeps listening."""
+            hub = getattr(engine, "tv_audio", None)
+            if not hub:
+                return self._json({"error": "TV audio needs IsmaVibe and Pear on the same Windows PC"}, 404)
+            q = hub.subscribe()
+            try:
+                self.send_response(200)
+                self.send_header("Content-Type", "application/octet-stream")
+                self.send_header("X-Audio-Format", f"s16le;{tv_audio.RATE};{tv_audio.CHANNELS}")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                while True:
+                    try:
+                        piece = q.get(timeout=1)
+                    except queue.Empty:
+                        piece = bytes(tv_audio.CHUNK)      # nothing yet: silence keeps the line open
+                    self.wfile.write(piece)
+                    self.wfile.flush()
+            except OSError:
+                pass   # the deck stopped listening
+            finally:
+                hub.unsubscribe(q)
+
         # ----------------------------------------------------------- routes
         def do_GET(self):
             u = urlparse(self.path)
@@ -551,6 +685,12 @@ def make_handler(engine: Engine):
                     return self._static("setup.html")
                 if u.path == "/api/config":
                     return self._json(public_config(engine))
+                if u.path == "/api/audio/stream":
+                    return self._audio_stream()
+                if u.path == "/api/notify":     # the phone's notification (see VibeDeckService.kt)
+                    n = engine.notice()
+                    n["art"] = proxy_art(n.get("art", ""))
+                    return self._json(n)
                 if u.path.startswith("/static/"):
                     return self._static(u.path[len("/static/"):])
                 if u.path == "/api/state":
@@ -561,7 +701,10 @@ def make_handler(engine: Engine):
                               autodj=engine.autodj.status() if engine.autodj else None,
                               match=engine.match_status(), filter=engine.filter, country=engine.country_filter,
                               explore=engine.explorer.status(engine.country_filter) if getattr(engine, "explorer", None) else {},
-                              fav_rev=engine.favorites.rev if getattr(engine, "favorites", None) else 0)
+                              fav_rev=engine.favorites.rev if getattr(engine, "favorites", None) else 0,
+                              mode=engine.mode,
+                              tv_audio=({"listeners": engine.tv_audio.listeners(), "error": engine.tv_audio.error}
+                                        if getattr(engine, "tv_audio", None) else None))
                     return self._json(st)
                 if u.path == "/api/suggest":
                     st = engine.bridge.state()
@@ -593,8 +736,8 @@ def make_handler(engine: Engine):
                     return self._json(q)
                 if u.path == "/api/diag":
                     if not hasattr(engine.bridge, "diag"):
-                        return self._json({"error": "only for TIDAL on this device"}, 404)
-                    return self._json(engine.bridge.diag())
+                        return self._json({"error": "only for an app on this device"}, 404)
+                    return self._json(engine.bridge.diag(search=(q.get("search") or [""])[0]))
                 if u.path == "/api/localart":
                     data = engine.bridge.local_art() if hasattr(engine.bridge, "local_art") else b""
                     if not data:
@@ -675,13 +818,13 @@ def make_handler(engine: Engine):
                 if u.path == "/api/android":
                     act = b.get("action")
                     if not hasattr(engine.bridge, "open_access"):
-                        raise ValueError("IsmaVibe is not using TIDAL on this device")
+                        raise ValueError("IsmaVibe is not playing through an app on this device")
                     if act == "access":
                         engine.bridge.open_access()
-                    elif act == "tidal":
-                        engine.bridge.open_tidal()
+                    elif act in ("tidal", "app"):
+                        engine.bridge.open_app()
                     else:
-                        raise ValueError("action must be access or tidal")
+                        raise ValueError("action must be access or app")
                     return self._json({"ok": True})
                 if u.path == "/api/room":
                     engine.bridge.set_room(b.get("name", ""))
@@ -698,7 +841,8 @@ def make_handler(engine: Engine):
 
 
 EDITABLE = ("player", "room", "speaker_ip", "tidal_client_id", "tidal_client_secret",
-            "country", "lastfm_api_key", "getsongbpm_api_key", "demo", "auto_match", "bpm_range")
+            "country", "pear_host", "pear_port", "language",
+            "lastfm_api_key", "getsongbpm_api_key", "demo", "auto_match", "bpm_range")
 SECRETS = ("tidal_client_secret", "lastfm_api_key", "getsongbpm_api_key")
 
 
@@ -707,7 +851,7 @@ BPM_RANGE_DEFAULT = "off"   # how the deck *shows* BPM; the vibe math always all
 
 
 def on_android() -> bool:
-    """True inside the Android app (Chaquopy), where the TIDAL app can be driven."""
+    """True inside the Android app (Chaquopy), where TIDAL or YouTube Music can be driven."""
     try:
         import java  # noqa: F401
         return True
@@ -724,11 +868,22 @@ def public_config(engine) -> dict:
         out[k + "_set"] = bool(cfg.get(k))
     out["demo"] = bool(getattr(engine, "demo", False))
     out["auto_match"] = bool(getattr(engine, "auto_match", True))
-    out["bpm_range"] = cfg.get("bpm_range") or BPM_RANGE_DEFAULT
-    out["configured"] = bool(cfg.get("tidal_client_id") and cfg.get("tidal_client_secret")) or out["demo"]
+    mode = getattr(engine, "mode", None) or player_mode(cfg)
+    tidal_keys = bool(cfg.get("tidal_client_id") and cfg.get("tidal_client_secret"))
+    out["configured"] = out["demo"] or (tidal_keys if mode in ("sonos", "tidal") else True)
+    out["tidal_keys"] = tidal_keys
+    # how the deck shows BPM: TIDAL gives ISRCs (tempos arrive right), YouTube Music
+    # songs are found by name (more doubled/halved tempos), so its default is a range
+    out["bpm_range"] = cfg.get("bpm_range") or ("78-156" if mode in ("ytmusic", "pear") else BPM_RANGE_DEFAULT)
+    out["bpm_range_set"] = bool(cfg.get("bpm_range"))
     out["version"] = __version__
-    out["player"] = cfg.get("player") if cfg.get("player") == "android" else "sonos"
+    out["player"] = mode
+    out["mode_chosen"] = mode_chosen(cfg) or out["demo"]
     out["android"] = on_android()   # this server runs inside the Android app
+    out["modes"] = list(PLAYERS) if out["android"] else ["sonos", "pear"]
+    out["tv_audio"] = bool(getattr(engine, "tv_audio", None))
+    out["pear_port"] = cfg.get("pear_port") or 26538
+    out["pear_host"] = cfg.get("pear_host") or "127.0.0.1"
     return out
 
 
@@ -741,6 +896,8 @@ def save_config(engine, body: dict) -> dict:
         if k in SECRETS and (v is None or v == ""):
             continue  # empty secret field = keep the current one
         if k == "bpm_range" and v not in BPM_RANGES:
+            continue
+        if k == "player" and v not in PLAYERS:
             continue
         cfg[k] = v.strip() if isinstance(v, str) else v
     path = getattr(engine, "cfg_path", None)
@@ -784,6 +941,7 @@ def remember_room(engine, name: str):
 def load_config(path: Path) -> dict:
     cfg = {"host": "0.0.0.0", "port": 5000, "room": "", "speaker_ip": "",
            "tidal_client_id": "", "tidal_client_secret": "", "country": "CO",
+           "pear_host": "127.0.0.1", "pear_port": 26538, "language": "es",
            "lastfm_api_key": "", "getsongbpm_api_key": "", "suggestions": 8,
            "autodj": "end", "autodj_lead_seconds": 25, "demo": False}
     if path.is_file():
@@ -821,6 +979,10 @@ def run(cfg: dict, demo: bool = False, cfg_path: Path | None = None):
     except OSError:
         pass
     print(f"  Auto-DJ: {engine.autodj.mode}")
+    print(f"  Music plays on: {engine.mode}")
+    from . import discovery
+    if discovery.start(int(cfg["port"])):
+        print("  TV app: finds this PC by itself on your Wi-Fi")
     print("  Ctrl+C to stop\n")
     try:
         srv.serve_forever()

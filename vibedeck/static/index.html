@@ -39,6 +39,31 @@ header{display:flex;align-items:center;gap:10px;min-height:44px;flex:none;flex-w
 .logo{font-weight:800;letter-spacing:.5px;font-size:18px}
 .logo{display:flex;flex-direction:column;line-height:1}
 .logo small{font-size:9px;font-weight:600;letter-spacing:.6px;color:var(--mut);margin-top:2px;text-align:right}
+.logo small.ed{font-size:10px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:#e9e6f5;margin-top:3px;white-space:nowrap}
+/* the mode under the logo: tap to change where the music plays */
+.logo button.ed{font:inherit;font-size:10px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:#e9e6f5;background:none;border:1px solid var(--line);
+  border-radius:8px;padding:2px 7px;margin-top:4px;cursor:pointer;white-space:nowrap}
+.logo button.ed:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+/* guide lines that only apply to some modes */
+html:not([data-mode]) [data-only],html[data-mode=sonos] [data-only]:not([data-only~=sonos]),html[data-mode=tidal] [data-only]:not([data-only~=tidal]),
+html[data-mode=ytmusic] [data-only]:not([data-only~=ytmusic]),html[data-mode=pear] [data-only]:not([data-only~=pear]){display:none}
+/* "¿Dónde estás?": pick the mode */
+#where{position:fixed;inset:0;z-index:90;display:none;align-items:center;justify-content:center;background:rgba(6,6,10,.82);backdrop-filter:blur(8px);padding:16px}
+#where.on{display:flex}
+#where .wb{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:22px;max-width:640px;width:100%;max-height:92vh;overflow:auto}
+#where h2{margin:0 0 4px;font-size:22px}
+#where p.sub{margin:0 0 16px;color:var(--mut);font-size:14px}
+#where .wg{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#where .wc{font:inherit;color:inherit;text-align:left;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:16px;padding:14px;cursor:pointer;display:flex;flex-direction:column;gap:4px;min-height:112px}
+#where .wc b{font-size:16px}
+#where .wc .e{font-size:26px;line-height:1}
+#where .wc small{color:var(--mut);font-size:12.5px;line-height:1.35}
+#where .wc.on{border-color:transparent;background:linear-gradient(135deg,rgba(255,61,127,.28),rgba(124,92,255,.28));box-shadow:0 0 0 2px var(--acc)}
+#where .wc:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#where .wc[disabled]{opacity:.38;cursor:default}
+#where .wx{margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--mut);font-size:12px}
+#where .wx button{font:inherit;font-size:14px;color:inherit;background:none;border:1px solid var(--line);border-radius:12px;padding:9px 16px;cursor:pointer}
+@media(max-width:520px){#where .wg{grid-template-columns:1fr}#where .wc{min-height:0}}
 .logo b{background:linear-gradient(90deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
 .dot{width:9px;height:9px;border-radius:50%;background:#555;box-shadow:0 0 0 3px rgba(255,255,255,.05)}
 .dot.on{background:var(--up)} .dot.err{background:#ff5050}
@@ -121,7 +146,7 @@ select{background:var(--panel);color:var(--txt);border:1px solid var(--line);bor
   border:2px solid rgb(var(--a1) / .85);box-shadow:0 0 22px rgb(var(--a1) / .45),inset 0 0 18px rgb(var(--a2) / .25);
   animation:exblink 1.6s ease-in-out infinite}
 #explore[hidden]{display:none}
-/* TIDAL on this device: permission / "open TIDAL" notice */
+/* TIDAL or YouTube Music on this device: permission / "open the app" notice */
 #andro{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:12px;
   width:max-content;max-width:min(620px,92vw);box-sizing:border-box;flex-wrap:wrap;padding:10px 14px;border-radius:16px;background:rgba(12,12,18,.88);border:1px solid rgba(var(--a1),.55);
   box-shadow:0 6px 24px rgba(0,0,0,.45);color:#fff}
@@ -292,7 +317,8 @@ html.lite .genre .gload{animation:none}
 #lyrnote{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--mut);font-size:16px;padding:20px}
 #lyrsrc{flex:none;font-size:11px;color:var(--mut);opacity:.7;padding:4px 0 8px}
 .lyrics #stage.lyrv #lyrbox{left:0;top:auto;height:56%;padding:0 4%;text-align:center}
-#lyr.on{background:linear-gradient(90deg,var(--acc),var(--acc2));color:#fff;border-color:transparent}
+#lyr.on,#tva.on{background:linear-gradient(90deg,var(--acc),var(--acc2));color:#fff;border-color:transparent}
+#tva.wait{opacity:.6}
 /* quick guide */
 #guide{position:fixed;inset:0;z-index:13;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.72);padding:16px}
 #guide.on{display:flex}
@@ -424,7 +450,7 @@ html.night .chip.k{background:rgba(255,255,255,.12);color:#ddd}
 html.night .chip.up,html.night .chip.down,html.night .chip.same{background:rgba(255,255,255,.1)}
 html.night .chip.est{border-color:rgba(255,255,255,.35)}
 html.night .mm{border-color:rgba(255,255,255,.4);color:#ddd}
-html.night .mm.on,html.night .adj.on .seg button.on,html.night #lyr.on,html.night #night.on,html.night .gok{background:#e6e6ea;color:#111}
+html.night .mm.on,html.night .adj.on .seg button.on,html.night #lyr.on,html.night #tva.on,html.night #night.on,html.night .gok{background:#e6e6ea;color:#111}
 html.night #pp{box-shadow:0 8px 30px rgba(255,255,255,.12)}
 html.night .kb :focus,html.night.kb :focus{box-shadow:0 0 0 7px rgba(255,255,255,.25)}
 html.night .kb .sat:focus .vinyl{box-shadow:0 0 0 4px #fff,0 0 0 9px rgba(255,255,255,.35)}
@@ -491,7 +517,7 @@ html.djon #djbtn,html.djon #djbtn::after{animation:none}
 <div id="tint"></div>
 <div class="app" id="app">
   <header>
-    <div class="logo"><span>Isma<b>Vibe</b></span><small>by latchdrift</small></div>
+    <div class="logo"><span>Isma<b>Vibe</b></span><button class="ed" id="modeb" title="¿Dónde suena la música? Toca para cambiar">· · ·</button><small>by latchdrift</small></div>
     <span class="dot" id="dot"></span>
     <select id="room" aria-label="Zona"></select>
     <div class="sp"></div>
@@ -504,6 +530,7 @@ html.djon #djbtn,html.djon #djbtn::after{animation:none}
       </div>
     </div>
     <button class="ib" id="lyr" title="Letra de la canción"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h10M4 11h10M4 16h6"/><path d="M18 17.5V5l3 1.2"/><circle cx="16" cy="17.5" r="2.5"/></svg></button>
+    <button class="ib" id="tva" hidden title="Escuchar aquí: el sonido de Pear sale por este equipo (TV, tablet…)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
     <button class="ib" id="favbtn" title="Mis favoritas: las canciones que guardaste con ♥" aria-label="Favoritas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-9.3-9.1C1.4 8 3.5 4.5 7.1 4.5c2 0 3.6 1.1 4.9 2.9 1.3-1.8 2.9-2.9 4.9-2.9 3.6 0 5.7 3.5 4.4 6.9-1.8 4.5-9.3 9.1-9.3 9.1z"/></svg></button>
     <button class="ib" id="djbtn" title="Modo DJ: el DJ pone la música por ti" aria-label="Modo DJ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="6.2" stroke-opacity=".45"/><path d="M13.2 5.6 8.4 13h3.2l-1 5.4 5-7.6h-3.3z" fill="currentColor" stroke="none"/></svg></button>
     <button class="ib tx" id="temas" title="Temas: estilos (cómo se acomodan los discos), colores del entorno e idioma" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3a9 9 0 0 0 0 18c1.4 0 2-1 2-2 0-1.4-1.2-1.6-1.2-3 0-1.1.9-2 2-2H17a4 4 0 0 0 4-4c0-3.9-4-7-9-7z"/><circle cx="7.5" cy="11" r="1.2" fill="currentColor"/><circle cx="10" cy="7" r="1.2" fill="currentColor"/><circle cx="15" cy="7" r="1.2" fill="currentColor"/></svg><span>Temas</span></button>
@@ -523,7 +550,7 @@ html.djon #djbtn,html.djon #djbtn::after{animation:none}
         <circle class="tr" cx="50" cy="50" r="48.5"/>
         <circle class="pg" id="ringpg" cx="50" cy="50" r="48.5" stroke-dasharray="304.7" stroke-dashoffset="304.7"/>
       </svg>
-      <div class="vinyl"><img id="art" alt="" onerror="this.src=PLACE"></div>
+      <div class="vinyl"><img id="art" alt="" onerror="artFallback(this)"></div>
       <div class="sheen"></div>
       <svg id="arm" viewBox="0 0 40 150" preserveAspectRatio="xMidYMin meet">
         <circle cx="20" cy="13" r="11" fill="#2a2a33" stroke="#555" stroke-width="1.5"/>
@@ -587,7 +614,7 @@ html.djon #djbtn,html.djon #djbtn::after{animation:none}
   <h4>Los discos que giran alrededor</h4>
   <div class="gg">
     <div class="gi"><div class="sym"><div class="badge" style="--m:82"><span>82</span></div></div>
-      <p><b>Vibra (0–100).</b> Qué tan bien empata con la que suena: tempo, tonalidad, popularidad y lo que TIDAL considera parecido. Más alto, mejor transición.</p></div>
+      <p data-only="ytmusic pear"><b>Vibra (0–100).</b> Qué tan bien empata con la que suena: tempo, tonalidad, popularidad y lo que YouTube Music considera parecido. Más alto, mejor transición.</p><p data-only="sonos tidal"><b>Vibra (0–100).</b> Qué tan bien empata con la que suena: tempo, tonalidad, popularidad y lo que TIDAL considera parecido. Más alto, mejor transición.</p></div>
     <div class="gi"><div class="sym"><span class="chip">◎ cerca</span></div>
       <p><b>Más cerca del vinilo = mejor vibra.</b> Las mejores rodean el disco central (la mejor arriba a la derecha, luego en sentido del reloj). Las que no caben ahí van en una segunda línea, más afuera. En los estilos <b>Fila</b> y <b>Lista</b> la mejor va primero (a la izquierda o arriba).</p></div>
     <div class="gi"><div class="sym"><div class="en up">⇧</div></div>
@@ -625,13 +652,20 @@ html.djon #djbtn,html.djon #djbtn::after{animation:none}
     <div class="gi"><div class="sym"><span class="chip" style="background:linear-gradient(90deg,var(--acc),var(--acc2));color:#fff">Auto-DJ</span></div>
       <p><b>Auto-DJ</b>: ⏻ <b>apagado</b>, ☰↓ <b>al final de la cola</b> (agrega la mejor cuando la cola se acaba) o ∞ <b>siempre</b> (una después de cada canción, pero lo que encola la gente va primero).</p></div>
     <div class="gi"><div class="sym"><span class="chip">EN COLA</span></div>
-      <p><b>En cola</b>: toca para ver la cola completa del Sonos. El número dice cuántas faltan.</p></div>
+      <p data-only="ytmusic tidal pear"><b>En cola</b>: toca para ver la cola completa de YouTube Music. El número dice cuántas faltan.</p>
+      <p data-only="sonos"><b>En cola</b>: toca para ver la cola completa del Sonos. El número dice cuántas faltan.</p></div>
     <div class="gi"><div class="sym"><span class="chip">━━●</span></div>
       <p>El <b>anillo</b> alrededor del disco, la <b>aguja</b> y la <b>barra</b> muestran el avance. Arrastra la barra para moverte en la canción.</p></div>
     <div class="gi"><div class="sym"><span class="dot on" style="position:static"></span></div>
-      <p><b>Punto verde</b>: conectado con tu Sonos. Si se cae la red verás <b>Reconectando…</b> y se recupera solo.</p></div>
+      <p data-only="pear"><b>Punto verde</b>: conectado con Pear Desktop. Si se cae la red verás <b>Reconectando…</b> y se recupera solo.</p>
+      <p data-only="sonos"><b>Punto verde</b>: conectado con tu Sonos. Si se cae la red verás <b>Reconectando…</b> y se recupera solo.</p>
+      <p data-only="tidal ytmusic"><b>Punto verde</b>: IsmaVibe está viendo la app de música de este dispositivo. Si se pierde verás <b>Reconectando…</b> y se recupera solo.</p></div>
+    <div class="gi"><div class="sym"><span class="chip">📍</span></div>
+      <p><b>Dónde suena</b>: debajo del logo dice el modo (Sonos, TIDAL aquí, YouTube Music aquí o Pear). Tócalo para cambiarlo: en casa con los Sonos, en la calle con TIDAL o YouTube Music del celular, o con Pear en un PC.</p></div>
     <div class="gi"><div class="sym"><span class="chip">♪ Letra</span></div>
       <p><b>Modo letra</b>: el disco a la izquierda y la letra a la derecha, siguiendo la canción con la línea actual resaltada. Atrás o el mismo botón lo cierran.</p></div>
+    <div class="gi" data-only="pear"><div class="sym"><span class="chip">🔊</span></div>
+      <p><b>Escuchar aquí</b>: el sonido de Pear sale también por este equipo (la TV, una tablet…), solo el de Pear, nada más del PC. Llega medio segundo después; baja el volumen del PC para no oírlo doble. Se recuerda en cada pantalla.</p></div>
     <div class="gi"><div class="sym"><span class="chip">Temas</span></div>
       <p><b>Temas</b>: tres secciones en un solo botón. <b>Estilos</b>: Original (discos alrededor), Fila (disco grande y los demás en fila abajo) o Lista (los demás en columna a la derecha). <b>Colores</b>: Original, Océano, Fuego, Esmeralda o <b>Al ritmo de la música</b>, que da a cada canción el color de su tonalidad, late con su tempo y va cambiando mientras suena. <b>Idioma</b>: automático, español o inglés. Se recuerda en cada pantalla.</p></div>
     <div class="gi"><div class="sym"><span class="chip">♥</span></div>
@@ -647,6 +681,18 @@ html.djon #djbtn,html.djon #djbtn::after{animation:none}
   <div id="about"></div>
 
   <div class="gbtns"><small>IsmaVibe by latchdrift</small><button class="gok" id="gok">¡Entendido!</button></div>
+</div></div>
+
+<div id="where" role="dialog" aria-modal="true" aria-labelledby="whereh"><div class="wb">
+  <h2 id="whereh">¿Dónde suena la música?</h2>
+  <p class="sub">Elige según dónde estés. Lo cambias cuando quieras tocando el modo debajo del logo.</p>
+  <div class="wg">
+    <button class="wc" data-p="sonos"><span class="e">🏠</span><b>Sonos en casa</b><small>Los parlantes Sonos de este Wi-Fi, con TIDAL.</small></button>
+    <button class="wc" data-p="tidal"><span class="e">📱</span><b>TIDAL aquí</b><small>La app de TIDAL de este celular o tablet: parlante, audífonos o Bluetooth.</small></button>
+    <button class="wc" data-p="ytmusic"><span class="e">📱</span><b>YouTube Music aquí</b><small>La app de YouTube Music (Premium) de este celular o tablet.</small></button>
+    <button class="wc" data-p="pear"><span class="e">💻</span><b>Pear en un PC</b><small>YouTube Music en Pear Desktop, en un PC de tu casa.</small></button>
+  </div>
+  <div class="wx"><span id="wherenote"></span><button id="wherex">Cerrar</button></div>
 </div></div>
 
 <div id="qpanel"><div class="qp">
@@ -704,10 +750,18 @@ html.djon #djbtn,html.djon #djbtn::after{animation:none}
 const $ = s => document.querySelector(s);
 const PLACE = "data:image/svg+xml;utf8," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><rect width='10' height='10' fill='#2a2a33'/><circle cx='5' cy='5' r='2.6' fill='none' stroke='#555' stroke-width='.5'/></svg>");
 let S = null, lastKey = null, sugg = {items:[], current:{}}, filter = "all";
+let MODE = "sonos";   // where the music plays: sonos | tidal | ytmusic | pear
 let lyricsOn = false, lyr = {key: null, data: null, idx: -2, y: null};
 let posBase = 0, posAt = 0, volDrag = false, pick = null, shown = [];
 
 const fmt = s => { s = Math.max(0, Math.floor(s||0)); return Math.floor(s/60) + ":" + String(s%60).padStart(2,"0"); };
+// cover art: if one source fails, try the next before showing the empty record
+const ytThumb = id => /^[A-Za-z0-9_-]{11}$/.test(id || "") ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : "";
+function artFallback(img){
+  const alts = (img.dataset.alt || "").split("|").filter(u => u && u !== img.src);
+  if (alts.length){ img.dataset.alt = alts.slice(1).join("|"); img.src = alts[0]; }
+  else { img.onerror = null; img.src = PLACE; }
+}
 const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
 const arrow = e => e === "up" ? "⇧" : e === "down" ? "⇩" : "⇔";
 
@@ -722,7 +776,7 @@ async function api(path, body){
 
 // BPM shown in a DJ range (setting): databases sometimes give double or half
 // the felt tempo. Display only: the vibe math already allows half/double time.
-let BPM_RANGE = "off";
+let BPM_RANGE = "78-156";
 function showBpm(b){
   const m = /^(\d+)-(\d+)$/.exec(BPM_RANGE || "");
   if (!m || !b) return b;
@@ -888,14 +942,19 @@ function renderState(){
   $("#title").textContent = S.title || "Nada sonando";
   $("#sub").textContent = [S.artist, S.album].filter(Boolean).join(" · ");
   $("#ainfo").hidden = !S.artist;
-  const art = (sugg.current && sugg.current.cover && sugg._key === (S.tidal_id || (S.artist + "|" + S.title))) ? sugg.current.cover : (S.art || PLACE);
-  if ($("#art").dataset.src !== art){ $("#art").src = art; $("#art").dataset.src = art; $("#bg").style.backgroundImage = `url("${art}")`; }
+  const art = (sugg.current && sugg.current.cover && sugg._key === (S.tidal_id || (S.artist + "|" + S.title))) ? sugg.current.cover : (S.art || ytThumb(S.tidal_id) || PLACE);
+  if ($("#art").dataset.src !== art){
+    const a = $("#art");
+    a.onerror = () => artFallback(a);
+    a.dataset.alt = [S.art, ytThumb(S.tidal_id)].filter(u => u && u !== art).join("|");
+    a.src = art; a.dataset.src = art; $("#bg").style.backgroundImage = `url("${art}")`;
+  }
   if (!volDrag){ $("#vol").value = S.volume ?? 0; $("#volv").textContent = S.volume ?? 0; }
   $("#tdur").textContent = fmt(S.duration);
   const q = (S.next || []).map(n => `<div class="qi"><img src="${esc(n.art || PLACE)}" onerror="this.src=PLACE"><div><div class="t">${esc(n.title)}</div><div class="a">${esc(n.artist)}</div></div></div>`).join("");
   const ql = S.queue_left;
   $("#qcount").hidden = !(ql > 0); $("#qcount").textContent = ql > 0 ? ql : "";
-  $("#queue").innerHTML = q || `<span style="color:var(--mut);font-size:13px;white-space:nowrap">${S.from_queue ? "La cola está vacía después de esta canción." : "Sonos no está usando su cola ahora (fuente externa)."}</span>`;
+  $("#queue").innerHTML = q || `<span style="color:var(--mut);font-size:13px;white-space:nowrap">${S.from_queue ? "La cola está vacía después de esta canción." : (MODE === "sonos" ? "Sonos no está usando su cola ahora (fuente externa)." : "YouTube Music no tiene cola ahora.")}</span>`;
 }
 
 let adjAt = null;
@@ -914,7 +973,7 @@ function renderAdj(a){
 function satHTML(t, idx){
   return `<button class="sat" data-i="${idx}" aria-label="${esc(t.title)} – ${esc(t.artist)}">
     <div class="sdisc">
-      <div class="vinyl"><img src="${esc(t.cover || PLACE)}" loading="lazy" onerror="this.src=PLACE"></div>
+      <div class="vinyl"><img src="${esc(t.cover || ytThumb(t.id) || PLACE)}" data-alt="${esc(ytThumb(t.id))}" loading="lazy" onerror="artFallback(this)"></div>
       <div class="sheen"></div>
       ${t.match != null ? `<div class="badge" style="--m:${t.match}"><span>${t.match}</span></div>` : ""}
       ${t.energy ? `<div class="en ${t.energy}">${arrow(t.energy)}</div>` : ""}
@@ -1090,31 +1149,31 @@ function renderExplore(){
   exShown = key; exPhase = busy ? ex.phase : "";
 }
 
-// ---- TIDAL on this device (no Sonos): ask for the permission, or to open TIDAL
+// ---- YouTube Music on this device: ask for the permission, or to open the app
 let anAct = "";
 function renderAndroid(){
   const a = S && S.android, box = $("#andro");
   if (!a){ box.hidden = true; return; }
-  const EN = window.VDLANG === "en";
+  const EN = window.VDLANG === "en", AP = a.app_name || "TIDAL";
   let t = "", sub = "", btn = "", act = "", small = false;
   if (!a.access){
-    t = EN ? "Let IsmaVibe see what TIDAL is playing" : "Dale permiso a IsmaVibe para ver lo que suena en TIDAL";
+    t = EN ? `Let IsmaVibe see what ${AP} is playing` : `Dale permiso a IsmaVibe para ver lo que suena en ${AP}`;
     sub = EN ? "Android → Notification access → IsmaVibe. It reads no notifications, it's only how Android shares the player."
              : "Android → Acceso a notificaciones → IsmaVibe. No lee tus notificaciones: es la forma en que Android comparte el reproductor.";
     btn = EN ? "Allow" : "Dar permiso"; act = "access";
   } else if (!a.tidal && !S.title){
-    t = EN ? "Install TIDAL on this device" : "Instala TIDAL en este dispositivo";
-    sub = EN ? "IsmaVibe plays through the TIDAL app, signed in with your account." : "IsmaVibe suena a través de la app de TIDAL, con tu cuenta.";
+    t = EN ? `Install ${AP} on this device` : `Instala ${AP} en este dispositivo`;
+    sub = EN ? `IsmaVibe plays through the ${AP} app, signed in with your account.` : `IsmaVibe suena a través de la app de ${AP}, con tu cuenta.`;
   } else if (!S.title){
-    t = EN ? "Open TIDAL and play any song" : "Abre TIDAL y pon cualquier canción";
+    t = EN ? `Open ${AP} and play any song` : `Abre ${AP} y pon cualquier canción`;
     sub = EN ? "IsmaVibe picks it up from there, Auto-DJ included." : "IsmaVibe sigue desde ahí, Auto-DJ incluido.";
-    btn = EN ? "Open TIDAL" : "Abrir TIDAL"; act = "tidal";
+    btn = EN ? `Open ${AP}` : `Abrir ${AP}`; act = "tidal";
   } else if (a.error){
-    t = a.error; btn = EN ? "Open TIDAL" : "Abrir TIDAL"; act = "tidal"; small = true;
+    t = a.error; btn = EN ? `Open ${AP}` : `Abrir ${AP}`; act = "tidal"; small = true;
   } else if (a.busy){
     const s = a.starting && a.starting.title ? `«${a.starting.title}»` : "";
-    t = s ? (EN ? `Starting ${s} in TIDAL…` : `Poniendo ${s} en TIDAL…`)
-          : (EN ? "Starting the next song in TIDAL…" : "Poniendo la siguiente canción en TIDAL…");
+    t = s ? (EN ? `Starting ${s} in ${AP}…` : `Poniendo ${s} en ${AP}…`)
+          : (EN ? `Starting the next song in ${AP}…` : `Poniendo la siguiente canción en ${AP}…`);
     sub = EN ? "One moment" : "Un momento"; small = true;
   }
   // while a song is starting, ⏭ and ⏮ wait (no double skips)
@@ -1221,7 +1280,9 @@ function setOnline(ok, err){
   if (fails < 2) return;              // ignore a single hiccup
   let msg;
   if (!navigator.onLine) msg = "Sin WiFi · acércate a la red de la casa";
-  else if (err && err.server) msg = "Reconectando con tu Sonos…";
+  else if (err && /Allow|permission/i.test(err.message || "")) msg = "Dale «Permitir» en la ventana de Pear Desktop";
+  else if (err && /denied/i.test(err.message || "")) msg = "Pear no dio permiso · se volverá a pedir";
+  else if (err && err.server) msg = MODE === "pear" ? "Reconectando con Pear Desktop…" : MODE === "sonos" ? "Reconectando con tu Sonos…" : "Reconectando con IsmaVibe…";
   else msg = "Reconectando con IsmaVibe…";
   $("#conntxt").textContent = msg;
   $("#conndetail").textContent = err ? err.message : "";
@@ -1250,7 +1311,7 @@ async function renderQueue(){
   const cur = q.current || 0, items = q.items || [];
   const left = items.filter(i => i.n > cur);
   let eta = Math.max(0, (q.duration || 0) - (q.position || 0)) + left.reduce((a, i) => a + (i.duration || 0), 0);
-  $("#qsum").textContent = q.from_queue ? `· ${left.length} por sonar${left.length ? " · ~" + Math.round(eta / 60) + " min" : ""}` : "· Sonos no está usando su cola";
+  $("#qsum").textContent = q.from_queue ? `· ${left.length} por sonar${left.length ? " · ~" + Math.round(eta / 60) + " min" : ""}` : (MODE === "sonos" ? "· Sonos no está usando su cola" : "· YouTube Music no tiene cola");
   const fresh = justAdded && (Date.now() - justAdded.at < 60000) ? justAdded.position : null;
   const row = i => `<div class="ql${i.n < cur ? " past" : ""}${i.n === cur ? " cur" : ""}${i.n === fresh ? " new" : ""}" ${i.n === cur ? 'id="qcur"' : ""}>
       <span class="n">${i.n === cur ? "▶" : i.n}</span><img src="${esc(i.art || PLACE)}" alt="" loading="lazy" onerror="this.src='${PLACE}'">
@@ -1501,6 +1562,59 @@ function setNight(on){
   try { localStorage.setItem("vdNight", on ? "1" : "0"); } catch(e){}
   if (window.VDColores) VDColores.onNight();
 }
+// ---- "Escuchar aquí": Pear's sound played on this device (raw PCM over the Wi-Fi + Web Audio)
+let here = null;
+async function hearHere(on, quiet){
+  if (here){ here.stop(); here = null; }
+  $("#tva").classList.toggle("on", on); $("#tva").classList.remove("wait");
+  try { localStorage.setItem("vdHere", on ? "1" : "0"); } catch(e){}
+  if (!on){ if (!quiet) toast("🔈 El sonido vuelve solo al PC"); return; }
+  const RATE = 48000, LEAD = 0.35;        // play ~0.35 s behind the PC: small, and steady on Wi-Fi
+  let ctx;
+  try { ctx = new (window.AudioContext || window.webkitAudioContext)({sampleRate: RATE, latencyHint: "playback"}); }
+  catch(e){ toast("Este equipo no puede reproducir el sonido"); $("#tva").classList.remove("on"); return; }
+  const ctrl = new AbortController(), me = {ctx, stop(){ ctrl.abort(); try { ctx.close(); } catch(e){} }};
+  here = me;
+  if (ctx.state === "suspended") ctx.resume().catch(() => {});
+  if (!quiet) toast("🔊 Sonando aquí. Baja el volumen del PC para no oírlo doble.", 4200);
+  let next = 0, carry = null;
+  const play = bytes => {
+    const n = bytes.length >> 2; if (!n) return;
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, n * 4);
+    const ab = ctx.createBuffer(2, n, RATE), L = ab.getChannelData(0), R = ab.getChannelData(1);
+    for (let i = 0, o = 0; i < n; i++, o += 4){ L[i] = dv.getInt16(o, true) / 32768; R[i] = dv.getInt16(o + 2, true) / 32768; }
+    const now = ctx.currentTime;
+    if (next < now + 0.02) next = now + LEAD;          // late (Wi-Fi hiccup): start again a bit ahead
+    else if (next > now + LEAD + 0.6) return;         // too far ahead (clocks drift): drop this piece
+    const src = ctx.createBufferSource(); src.buffer = ab; src.connect(ctx.destination); src.start(next);
+    next += ab.duration;
+  };
+  while (here === me){
+    try {
+      const r = await fetch("/api/audio/stream", {signal: ctrl.signal, cache: "no-store"});
+      if (!r.ok || !r.body) throw new Error("http " + r.status);
+      const rd = r.body.getReader();
+      for (;;){
+        const {value, done} = await rd.read();
+        if (done) break;
+        let b = value;
+        if (carry){ const m = new Uint8Array(carry.length + b.length); m.set(carry); m.set(b, carry.length); b = m; carry = null; }
+        const use = b.length - (b.length % 4);
+        if (use < b.length) carry = b.slice(use);
+        play(b.subarray(0, use));
+      }
+    } catch(e){ if (here !== me) return; }
+    if (here !== me) return;
+    $("#tva").classList.add("wait");                 // PC restarting, Wi-Fi drop…: try again
+    await new Promise(res => setTimeout(res, 2000));
+    $("#tva").classList.remove("wait");
+  }
+}
+$("#tva").onclick = () => hearHere(!here);
+// some browsers only allow sound after a tap: the first tap anywhere wakes it up
+const wakeSound = () => { if (here && here.ctx.state === "suspended") here.ctx.resume().catch(() => {}); };
+document.addEventListener("pointerdown", wakeSound); document.addEventListener("keydown", wakeSound);
+
 $("#night").onclick = () => { const on = !document.documentElement.classList.contains("night"); setNight(on); toast(on ? "🌙 Modo noche" : "Colores de vuelta"); };
 $("#night").classList.toggle("on", document.documentElement.classList.contains("night"));
 
@@ -1580,10 +1694,11 @@ $("#gok").onclick = closeGuide;
 $("#guide").addEventListener("click", e => { if (e.target.id === "guide") closeGuide(); });
 function maybeGuide(){
   let seen = null; try { seen = localStorage.getItem("vdGuide"); } catch(e){}
-  if (!seen) setTimeout(openGuide, 1800);   // let the deck appear first
+  if (!seen) setTimeout(() => { if (!$("#where").classList.contains("on")) openGuide(); }, 1800);   // let the deck appear first
 }
 
 window.vdBack = () => {
+  if ($("#where").classList.contains("on") && !$("#wherex").hidden){ closeWhere(); $("#modeb").focus(); return true; }
   if (window.VDDJ && VDDJ.close()) return true;
   if (window.VDMenu && VDMenu.close(true)) return true;
   if ($("#artcard").classList.contains("on")){ closeArtist(); return true; }
@@ -1601,10 +1716,11 @@ async function control(action, value){
   if (skip) $("#" + (action === "next" ? "next" : "prev")).classList.add("tapped");
   try {
     const r = await api("/api/control", {action, value});
-    if (skip){   // say what the tap did (TIDAL on this device can take a few seconds)
+    if (skip){   // say what the tap did (the app on this device can take a few seconds)
       const song = r.title ? `«${r.title}»${r.artist ? " – " + r.artist : ""}` : "";
       if (r.busy) toast(EN ? `Hold on, still starting ${song}…` : `Espera, todavía estoy poniendo ${song}…`, 2600);
-      else if (r.starting) toast(EN ? `⏭ Starting ${song} in TIDAL…` : `⏭ Poniendo ${song} en TIDAL…`, 3200);
+      else if (r.starting){ const AP = (S && S.android && S.android.app_name) || "TIDAL";
+        toast(EN ? `⏭ Starting ${song} in ${AP}…` : `⏭ Poniendo ${song} en ${AP}…`, 3200); }
       else if (r.restart) toast(EN ? "⏮ From the start · tap again to go back" : "⏮ Desde el inicio · toca otra vez para la anterior", 2200);
       else if (S && S.android) toast(action === "next" ? (EN ? "⏭ Next" : "⏭ Siguiente") : (EN ? "⏮ Previous" : "⏮ Anterior"), 1400);
     }
@@ -1695,10 +1811,60 @@ let lock = null;
 async function wake(){ try { if ("wakeLock" in navigator && !lock) { lock = await navigator.wakeLock.request("screen"); lock.onrelease = () => lock = null; } } catch(e){} }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { wake(); poll(); } });
 
-// first run: send people to the setup page until IsmaVibe is configured
+// ---- "¿Dónde suena la música?": one app, four situations
+const MODE_NAME = {sonos: "🏠 Sonos", tidal: "📱 TIDAL aquí", ytmusic: "📱 YouTube Music aquí", pear: "💻 Pear"};
+const INAPP = !!(window.VD && VD.usePC);          // inside the Android app
+let CFG = null;
+function setMode(m){
+  MODE = m || "sonos";
+  document.documentElement.dataset.mode = MODE;
+  const remote = INAPP && VD.isRemote && VD.isRemote();
+  $("#modeb").textContent = remote ? MODE_NAME.pear : (MODE_NAME[MODE] || MODE);
+}
+function openWhere(first){
+  const modes = (CFG && CFG.modes) || ["sonos", "pear"];
+  const remote = INAPP && VD.isRemote && VD.isRemote();
+  const cur = remote ? "pear" : MODE;
+  document.querySelectorAll("#where .wc").forEach(b => {
+    const p = b.dataset.p, ok = INAPP || modes.includes(p);
+    b.disabled = !ok; b.classList.toggle("on", !first && p === cur);
+  });
+  $("#wherenote").textContent = INAPP ? "" : "TIDAL y YouTube Music en el celular: solo en la app de Android.";
+  $("#wherex").hidden = !!first;
+  $("#where").classList.add("on");
+  const f = $("#where .wc.on") || $("#where .wc:not([disabled])"); if (f) f.focus();
+}
+function closeWhere(){ $("#where").classList.remove("on"); }
+async function pickMode(p){
+  closeWhere();
+  const remote = INAPP && VD.isRemote && VD.isRemote();
+  if (INAPP && p === "pear"){ VD.usePC(); return; }                 // the app shows the PC's console
+  if (INAPP && remote){ VD.useDevice(p); return; }                  // back to IsmaVibe inside this phone
+  if (!remote && p === MODE && CFG && CFG.mode_chosen){ return; }
+  toast(`📍 ${MODE_NAME[p]}…`, 2500);
+  try {
+    const r = await api("/api/config", {player: p});
+    if (INAPP && VD.modeChanged) VD.modeChanged(p);
+    if (r && r.configured === false){ location.href = "/setup?mode=" + p; return; }
+    location.reload();
+  } catch(e){ toast("No se pudo cambiar: " + e.message, 4000); }
+}
+document.querySelectorAll("#where .wc").forEach(b => b.onclick = () => pickMode(b.dataset.p));
+$("#wherex").onclick = closeWhere;
+$("#modeb").onclick = () => openWhere(false);
+
+// first run: ask where the music plays, then the setup page if something is missing
 fetch("/api/config").then(r => r.json()).then(c => {
+  CFG = c;
+  setMode(c && c.player);
+  if (c && c.mode_chosen === false){ openWhere(true); return; }
   if (c && c.configured === false) location.href = "/setup";
   if (c && c.bpm_range) BPM_RANGE = c.bpm_range;
+  if (c && c.tv_audio){
+    $("#tva").hidden = false;
+    let again = false; try { again = localStorage.getItem("vdHere") === "1"; } catch(e){}
+    if (again) hearHere(true, true);   // the TV app allows sound without a tap; a browser may wait for one
+  }
 }).catch(() => {});
 layout(); loadRooms(); poll(); wake(); setInterval(poll, 2000); requestAnimationFrame(tick); fxProbe(); maybeGuide();
 try { if (localStorage.getItem("vdLyrics") === "1") setLyrics(true); } catch(e){}

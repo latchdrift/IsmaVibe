@@ -34,3 +34,6 @@ vibedeck-explore.json
 
 # your favorite songs
 vibedeck-favorites.json
+
+# Pear Desktop access token
+vibedeck-pear.json

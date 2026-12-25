@@ -24,7 +24,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-REPO = "latchdrift/IsmaVibe-Sonos"
+REPO = "latchdrift/IsmaVibe"
 UA = "IsmaVibe-updater"
 
 # never replaced, even if a release ever carried them

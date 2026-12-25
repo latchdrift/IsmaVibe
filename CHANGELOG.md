@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.13.0
+
+- **One app for every situation.** IsmaVibe for Sonos and IsmaVibe Rebel Edition are now one app. Tap the mode under the logo and pick where the music plays: **🏠 Sonos at home** (TIDAL), **📱 TIDAL here**, **📱 YouTube Music here** (Premium) or **💻 Pear on a PC**. A fresh install asks first; Sonos users keep their settings and stay on Sonos. Settings shows only what the chosen mode needs (Sonos, TIDAL keys, Pear's address). Performance: none while you use it; switching rebuilds the player and the catalog once.
+  - Everything from the Rebel Edition comes along: YouTube Music suggestions without keys, Pear Desktop on a PC, the TV app finding the PC by itself, and *Escuchar aquí* (Pear's sound on the TV).
+  - In the Android app, *Pear on a PC* finds the PC on your Wi-Fi and shows its deck; one tap on the mode brings IsmaVibe back to the phone.
+  - The BPM display range follows the catalog: as it comes with TIDAL, 78–156 with YouTube Music (both can be changed in Settings).
+- **A "now playing" notification on Android**, also on the lock screen: what the DJ is doing (*DJ in charge*, *DJ on standby* or *DJ only suggests*, plus the energy filter, the country you're exploring and where it plays), the song now with its cover, the next one (from the queue, or the one the DJ will pick) and **⏮ ⏯ ⏭** and **Stop**. Spanish or English, following the phone. Works in all four modes, also when the app shows a PC's deck. Performance: very light; a summary of a few hundred bytes every 2 s with the screen on and every 5 s with it off, redrawn only when something changes, each cover downloaded once as a small thumbnail. Off on TVs in *Pear on a PC*.
+- The active-user signal now says the mode (`sonos`, `tidal`, `ytmusic` or `pear`) instead of the edition. Still nothing personal.
+- The repository is now **github.com/latchdrift/IsmaVibe** (old links redirect).
+
 ## 0.12.1
 
 - **Fixed: the suggestions kept refreshing every couple of seconds** when the playing song has no BPM in the databases and nothing can estimate it (the phone app, or a song with no preview). IsmaVibe tried to listen to it again on every rebuild, and every try redrew the records. Now each song is tried at most once every 10 minutes, and the records only redraw when something new was learned. Performance: better, fewer lookups and redraws.

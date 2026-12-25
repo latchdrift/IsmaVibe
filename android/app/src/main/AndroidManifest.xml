@@ -4,22 +4,27 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-    <!-- Sonos discovery uses SSDP multicast on the home Wi-Fi -->
+    <!-- Sonos discovery (SSDP) and finding a PC with Pear (one UDP broadcast) on the home Wi-Fi -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- "TIDAL on this device": see and open the TIDAL app (Android 11+ package visibility) -->
+    <!-- "TIDAL / YouTube Music on this device": see and open those apps (Android 11+ package visibility) -->
     <queries>
         <package android:name="com.aspiro.tidal" />
+        <package android:name="com.google.android.apps.youtube.music" />
         <intent>
             <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
         </intent>
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="tidal" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" android:host="music.youtube.com" />
         </intent>
         <intent>
             <action android:name="android.media.browse.MediaBrowserService" />
@@ -52,7 +57,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Only so Android shares the TIDAL app's media session with IsmaVibe
+        <!-- Only so Android shares the TIDAL or YouTube Music media session with IsmaVibe
              (Settings → Notification access). It reads no notifications. -->
         <service
             android:name=".MediaListener"

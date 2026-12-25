@@ -24,7 +24,7 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 
 /**
- * Lets IsmaVibe drive the TIDAL app on this same phone or tablet, the way
+ * Lets IsmaVibe drive the TIDAL or YouTube Music app on this same phone or tablet, the way
  * a remote control does, through Android's public media session API
  * (the same one used by Bluetooth headsets, Android Auto and smartwatches).
  *
@@ -41,6 +41,18 @@ import java.io.ByteArrayOutputStream
 object MediaBridge {
     private const val TAG = "IsmaVibe/Media"
     const val TIDAL = "com.aspiro.tidal"
+    const val YTMUSIC = "com.google.android.apps.youtube.music"
+
+    /** The app IsmaVibe drives now (set by the Python side for the chosen mode). */
+    @Volatile var APP: String = TIDAL
+        private set
+
+    @JvmStatic
+    fun setApp(pkg: String) {
+        if (pkg.isNotBlank()) APP = pkg
+    }
+
+    private fun appName() = if (APP == YTMUSIC) "YouTube Music" else "TIDAL"
 
     private lateinit var app: Context
     private val main = Handler(Looper.getMainLooper())
@@ -63,19 +75,22 @@ object MediaBridge {
     }
 
     @JvmStatic
-    fun tidalInstalled(): Boolean = try {
-        app.packageManager.getPackageInfo(TIDAL, 0); true
+    fun appInstalled(): Boolean = try {
+        app.packageManager.getPackageInfo(APP, 0); true
     } catch (e: Exception) { false }
 
     @JvmStatic
-    fun openTidal() {
-        app.packageManager.getLaunchIntentForPackage(TIDAL)?.let {
+    fun openApp() {
+        app.packageManager.getLaunchIntentForPackage(APP)?.let {
             it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            try { app.startActivity(it) } catch (e: Exception) { Log.w(TAG, "can't open TIDAL", e) }
+            try { app.startActivity(it) } catch (e: Exception) { Log.w(TAG, "can't open ${appName()}", e) }
         }
     }
 
-    /** Brings IsmaVibe back to the front (after a deep link opened TIDAL). */
+    @JvmStatic fun tidalInstalled(): Boolean = appInstalled()     // older callers
+    @JvmStatic fun openTidal() = openApp()
+
+    /** Brings IsmaVibe back to the front (after a link opened the music app). */
     @JvmStatic
     fun showDeck() {
         val i = Intent(app, MainActivity::class.java)
@@ -94,10 +109,10 @@ object MediaBridge {
         }
     }
 
-    /** TIDAL's session if it has one, otherwise whatever is playing (any player app). */
+    /** The chosen app's session if it has one, otherwise whatever is playing (any player app). */
     private fun controller(): MediaController? {
         val all = sessions()
-        return all.firstOrNull { it.packageName == TIDAL }
+        return all.firstOrNull { it.packageName == APP }
             ?: all.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
             ?: all.firstOrNull()
     }
@@ -170,7 +185,7 @@ object MediaBridge {
     fun state(): String {
         val o = JSONObject()
         o.put("access", hasAccess())
-        o.put("tidal_installed", tidalInstalled())
+        o.put("app_installed", appInstalled())
         val am = audio()
         val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
         o.put("volume", am.getStreamVolume(AudioManager.STREAM_MUSIC) * 100 / max)
@@ -222,39 +237,53 @@ object MediaBridge {
 
     // ------------------------------------------- play one particular track
     /**
-     * Asks the player to start one TIDAL track. There is no public "play this
-     * id" call for another app, so IsmaVibe tries the standard ways one at a
+     * Asks the player to start one track. There is no public "play this id"
+     * call for another app, so IsmaVibe tries the standard ways one at a
      * time; the Python side checks which one really changed the song and
      * remembers it. Returns false when the method can't even be sent.
      *
+     * TIDAL (id = TIDAL track id)
      *   uri_tidal   playFromUri(tidal://track/<id>)
      *   uri_web     playFromUri(https://tidal.com/browse/track/<id>)
-     *   search      playFromSearch("title artist") with title/artist extras
-     *   intent      the Google Assistant "play from search" intent
      *   scheme      opens tidal://track/<id> in TIDAL, presses play, comes back
      *   link        the same with the track's web link
+     * YouTube Music (id = videoId)
+     *   media_id    playFromMediaId(<id as YouTube Music writes it>), once learned
+     *   uri_web     playFromUri(https://music.youtube.com/watch?v=<id>)
+     *   link        opens music.youtube.com/watch?v=<id> in YouTube Music, comes back
+     * Both
+     *   search      playFromSearch("title artist") with title/artist extras
+     *   intent      the Google Assistant "play from search" intent
      */
     @JvmStatic
     fun playTrack(method: String, id: String, title: String, artist: String, album: String): Boolean {
         val c = controller()
         val actions = c?.playbackState?.actions ?: 0L
         val query = "$title $artist".trim()
+        val yt = APP == YTMUSIC
+        val web = if (yt) "https://music.youtube.com/watch?v=$id" else "https://tidal.com/browse/track/$id"
+        val mine = c != null && c.packageName == APP
         return try {
             when (method) {
+                "media_id" -> {
+                    if (!mine || actions and PlaybackState.ACTION_PLAY_FROM_MEDIA_ID == 0L) return false
+                    c!!.transportControls.playFromMediaId(id, Bundle())
+                    true
+                }
                 "uri_tidal", "uri_web" -> {
-                    if (c == null || c.packageName != TIDAL || actions and PlaybackState.ACTION_PLAY_FROM_URI == 0L) return false
-                    val u = if (method == "uri_tidal") "tidal://track/$id" else "https://tidal.com/browse/track/$id"
-                    c.transportControls.playFromUri(Uri.parse(u), Bundle())
+                    if (!mine || actions and PlaybackState.ACTION_PLAY_FROM_URI == 0L) return false
+                    val u = if (method == "uri_tidal") "tidal://track/$id" else web
+                    c!!.transportControls.playFromUri(Uri.parse(u), Bundle())
                     true
                 }
                 "search" -> {
-                    if (c == null || c.packageName != TIDAL || actions and PlaybackState.ACTION_PLAY_FROM_SEARCH == 0L) return false
-                    c.transportControls.playFromSearch(query, searchExtras(title, artist, album))
+                    if (!mine || actions and PlaybackState.ACTION_PLAY_FROM_SEARCH == 0L) return false
+                    c!!.transportControls.playFromSearch(query, searchExtras(title, artist, album))
                     true
                 }
                 "intent" -> {
                     val i = Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
-                        .setPackage(TIDAL)
+                        .setPackage(APP)
                         .putExtra(SearchManager.QUERY, query)
                         .putExtras(searchExtras(title, artist, album))
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -263,17 +292,19 @@ object MediaBridge {
                     true
                 }
                 "scheme", "link" -> {
-                    val u = if (method == "scheme") "tidal://track/$id" else "https://tidal.com/browse/track/$id"
+                    val u = if (method == "scheme") "tidal://track/$id" else web
                     val i = Intent(Intent.ACTION_VIEW, Uri.parse(u))
-                        .setPackage(TIDAL)
+                        .setPackage(APP)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     try { app.startActivity(i) } catch (e: android.content.ActivityNotFoundException) { return false }
-                    // some versions only open the track page: press play for it, then come back
-                    main.postDelayed({
-                        val cc = controller()
-                        if (cc != null && cc.playbackState?.state != PlaybackState.STATE_PLAYING) cc.transportControls.play()
-                    }, 2500)
-                    main.postDelayed({ showDeck() }, 4000)
+                    if (!yt) {
+                        // some TIDAL versions only open the track page: press play for it
+                        main.postDelayed({
+                            val cc = controller()
+                            if (cc != null && cc.playbackState?.state != PlaybackState.STATE_PLAYING) cc.transportControls.play()
+                        }, 2500)
+                    }
+                    main.postDelayed({ showDeck() }, if (yt) 3500 else 4000)
                     true
                 }
                 else -> false
@@ -284,7 +315,7 @@ object MediaBridge {
         }
     }
 
-    /** What this TIDAL version offers to other apps (shown at /api/diag). */
+    /** What this version of the music app offers to other apps (shown at /api/diag). */
     @JvmStatic
     fun diag(): String {
         val o = JSONObject()
@@ -302,12 +333,17 @@ object MediaBridge {
         o.put("actions", org.json.JSONArray(names.filter { a and it.value != 0L }.keys.toList()))
         o.put("queue_items", c?.queue?.size ?: -1)
         val pm = app.packageManager
-        fun can(i: Intent) = try { pm.queryIntentActivities(i.setPackage(TIDAL), 0).isNotEmpty() } catch (e: Exception) { false }
-        o.put("opens_tidal_scheme", can(Intent(Intent.ACTION_VIEW, Uri.parse("tidal://track/1"))))
-        o.put("opens_tidal_link", can(Intent(Intent.ACTION_VIEW, Uri.parse("https://tidal.com/browse/track/1"))))
+        fun can(i: Intent) = try { pm.queryIntentActivities(i.setPackage(APP), 0).isNotEmpty() } catch (e: Exception) { false }
+        o.put("app", APP)
+        if (APP == YTMUSIC) {
+            o.put("opens_music_link", can(Intent(Intent.ACTION_VIEW, Uri.parse("https://music.youtube.com/watch?v=dQw4w9WgXcQ"))))
+        } else {
+            o.put("opens_tidal_scheme", can(Intent(Intent.ACTION_VIEW, Uri.parse("tidal://track/1"))))
+            o.put("opens_tidal_link", can(Intent(Intent.ACTION_VIEW, Uri.parse("https://tidal.com/browse/track/1"))))
+        }
         o.put("play_from_search_intent", can(Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)))
         o.put("browser_service", try {
-            pm.queryIntentServices(Intent("android.media.browse.MediaBrowserService").setPackage(TIDAL), 0).isNotEmpty()
+            pm.queryIntentServices(Intent("android.media.browse.MediaBrowserService").setPackage(APP), 0).isNotEmpty()
         } catch (e: Exception) { false })
         return o.toString()
     }

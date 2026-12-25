@@ -1,14 +1,15 @@
-"""Plays through the TIDAL app on this same Android phone or tablet.
+"""Plays through a music app on this same Android phone or tablet.
 
-Used when the setup page says "Player: TIDAL on this device" (no Sonos).
-The Android side (MediaBridge.kt) reads and controls TIDAL through
-Android's public media session API, like a Bluetooth remote does.
+Used by the modes "TIDAL on this device" and "YouTube Music on this device"
+(YouTube Music needs Premium: without it, it pauses when it isn't on screen).
+The Android side (MediaBridge.kt) reads and controls the app through
+Android's public media session API, like a Bluetooth remote or Android Auto.
 
-What a remote can't do is put songs in TIDAL's own queue. So IsmaVibe
-keeps its own queue here and starts each song itself when the current
-one is about to end. To start one particular song it tries the standard
-ways Android offers (play-from-URI, play-from-search, the Assistant's
-intent, the track's link), checks which one really changed the song and
+What a remote can't do is put songs in the app's own queue. So IsmaVibe
+keeps its own queue here and starts each song itself when the current one
+is about to end. To start one particular song it tries the standard ways
+Android offers (play-from-search, the song's link, play-from-URI, the
+Assistant's intent), checks which one really changed the song and
 remembers it for next time.
 """
 
@@ -16,6 +17,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import threading
 import time
 
@@ -23,12 +25,33 @@ from .explore import norm, same_artist
 
 log = logging.getLogger("vibedeck.android")
 
+VIDEO_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
+
+JCLASS = "io.github.latchdrift.vibedeck.MediaBridge"
+
+# One entry per player app. The methods are tried in this order until one works.
+YTMUSIC = {
+    "name": "YouTube Music",
+    "package": "com.google.android.apps.youtube.music",
+    # media_id is only tried once IsmaVibe has learned how the app writes its ids
+    "methods": ("media_id", "search", "link", "uri_web", "intent"),
+    "valid_id": lambda i: bool(VIDEO_ID.match(i)),
+    "id_in_media": True,       # YouTube Music may share the videoId in its media id
+}
 # TIDAL for Android (2026) advertises play-from-URI but only obeys play-from-search,
 # so search goes first; the rest stay as fallbacks for other versions.
-METHODS = ("search", "uri_tidal", "uri_web", "scheme", "link", "intent")
-WAIT = {"uri_tidal": 6.0, "uri_web": 6.0, "search": 7.0, "scheme": 9.0, "link": 9.0, "intent": 9.0}
+TIDAL = {
+    "name": "TIDAL",
+    "package": "com.aspiro.tidal",
+    "methods": ("search", "uri_tidal", "uri_web", "scheme", "link", "intent"),
+    "valid_id": lambda i: str(i).isdigit(),
+    "id_in_media": False,
+}
+APPS = {"ytmusic": YTMUSIC, "tidal": TIDAL}
+WAIT = {"media_id": 6.0, "search": 7.0, "link": 9.0, "uri_web": 6.0, "intent": 9.0,
+        "uri_tidal": 6.0, "scheme": 9.0}
 END_MS = 1500          # start the next song this close to the end
-JUMP_WINDOW_MS = 12000  # TIDAL moved on by itself this close to the end: our song wins
+JUMP_WINDOW_MS = 12000  # the app moved on by itself this close to the end: our song wins
 
 
 def same_title(wanted: str, found: str) -> bool:
@@ -39,19 +62,39 @@ def same_title(wanted: str, found: str) -> bool:
     return a == b or b.startswith(a + " ") or a.startswith(b + " ")
 
 
-def _mb():
+def _mb(app: dict):
     from java import jclass   # Chaquopy, only inside the app
-    return jclass("io.github.latchdrift.vibedeck.MediaBridge")
+    mb = jclass(JCLASS)
+    mb.setApp(app["package"])
+    return mb
+
+
+def pick(cands: list[dict], artist: str, title: str) -> dict | None:
+    """Best catalog result for what the app is playing: same title and artist first,
+    then same title (featured artists are written differently by each app), then
+    the same artist with a title that starts the same way."""
+    for c in cands:
+        if same_title(title, c.get("title", "")) and same_artist(artist, c.get("artist", "")):
+            return c
+    for c in cands:
+        if same_title(title, c.get("title", "")):
+            return c
+    a = norm(title)[:12]
+    for c in cands:
+        if a and same_artist(artist, c.get("artist", "")) and norm(c.get("title", "")).startswith(a):
+            return c
+    return None
 
 
 class AndroidBridge:
-    room = "TIDAL"
 
     def __init__(self, resolver=None, method: str = "", on_method=None, mb=None,
-                 interval: float = 0.5, start: bool = True, picker=None):
-        self.mb = mb or _mb()
-        self.resolver = resolver          # (artist, title) -> TIDAL track dict or None
-        self.method = method if method in METHODS else ""
+                 interval: float = 0.5, start: bool = True, picker=None, app: dict = YTMUSIC):
+        self.app = app
+        self.room = app["name"]
+        self.mb = mb or _mb(app)
+        self.resolver = resolver          # (artist, title) -> catalog track dict or None
+        self.method = method if method in app["methods"] else ""
         self.on_method = on_method        # called when a working method is found
         self.queue: list[dict] = []       # IsmaVibe's own "up next"
         self.played: list[str] = []       # ids started by IsmaVibe this session
@@ -60,6 +103,8 @@ class AndroidBridge:
         self.busy = False
         self.starting = None              # {"title", "artist"} while IsmaVibe starts a song
         self.attempts: list[dict] = []    # last tries, for /api/diag
+        self.mid_tpl = ""                 # how the app writes media ids, e.g. "{id}" or "vid:{id}"
+        self.last_lookup = ""             # last catalog lookup problem, for /api/diag
         self.picker = picker              # state -> best suggestion (for ⏭ with an empty queue)
         self.history: list[dict] = []     # songs IsmaVibe started, for ⏮
         self._ids: dict[str, dict | None] = {}
@@ -88,10 +133,12 @@ class AndroidBridge:
     def open_access(self):
         self.mb.openAccessSettings()
 
-    def open_tidal(self):
-        self.mb.openTidal()
+    def open_app(self):
+        self.mb.openApp()
 
-    # ------------------------------------------------------ TIDAL ids
+    open_tidal = open_app     # older decks call it by this name
+
+    # ----------------------------------------------------------- catalog ids
     def _key(self, artist: str, title: str) -> str:
         return f"{norm(artist)}|{norm(title)}"
 
@@ -103,19 +150,26 @@ class AndroidBridge:
             self._resolving.add(k)
 
         def run():
-            hit = None
+            hit, seen = None, []
             tries = [(artist, title)]
             if " - " in title:      # some uploads come as "Artist - Title" with another name as artist
                 a2, t2 = title.split(" - ", 1)
                 tries.append((a2.strip(), t2.strip()))
             for a, t_ in tries:
                 try:
-                    t = self.resolver(a, t_)
-                    if t and t.get("id") and same_title(t_, t.get("title", "")) and same_artist(a, t.get("artist", "")):
-                        hit = t
-                        break
+                    found = self.resolver(a, t_)
                 except Exception as e:  # noqa: BLE001
-                    log.debug("TIDAL lookup failed for %s - %s: %s", a, t_, e)
+                    self.last_lookup = f"{a} - {t_}: {type(e).__name__}: {e}"
+                    log.debug("catalog lookup failed for %s - %s: %s", a, t_, e)
+                    continue
+                cands = [f for f in (found if isinstance(found, list) else [found]) if f and f.get("id")]
+                seen += [f"{c.get('artist', '')} - {c.get('title', '')}" for c in cands[:3]]
+                hit = pick(cands, a, t_)
+                if hit:
+                    break
+            if hit is None and not self.last_lookup.startswith(f"{artist} - {title}:"):
+                self.last_lookup = (f"no match for {artist} - {title}"
+                                    + (f" (got: {'; '.join(seen)})" if seen else " (no results)"))
             with self._lock:
                 self._ids[k] = hit
                 self._resolving.discard(k)
@@ -131,16 +185,42 @@ class AndroidBridge:
         cur = self.current
         if cur and same_title(cur.get("title", ""), title):
             return cur
+        mid = str(r.get("media_id") or "") if self.app.get("id_in_media") else ""
+        vid = self._id_from_media(mid)
+        if vid:
+            # the app shares the song's own id: no search needed
+            return {"id": vid, "title": title, "artist": artist}
         k = self._key(artist, title)
         with self._lock:
-            if k in self._ids:
-                return self._ids[k]
-        self._resolve_bg(artist, title)
-        return None
+            hit = self._ids.get(k) if k in self._ids else False
+        if hit is False:
+            self._resolve_bg(artist, title)
+            return None
+        if hit and mid and hit["id"] in mid and not self.mid_tpl:
+            # learn how the app writes its media ids ("…{id}…"), to read them
+            # directly from now on and to start songs by id
+            self.mid_tpl = mid.replace(hit["id"], "{id}", 1)
+            log.info("media ids look like %s", self.mid_tpl)
+        return hit
+
+    def _id_from_media(self, mid: str) -> str:
+        if not mid:
+            return ""
+        if self.app["valid_id"](mid):
+            return mid
+        tpl = self.mid_tpl
+        if tpl and "{id}" in tpl:
+            pre, post = tpl.split("{id}", 1)
+            if mid.startswith(pre) and mid.endswith(post):
+                cand = mid[len(pre):len(mid) - len(post) if post else None]
+                if self.app["valid_id"](cand):
+                    return cand
+        m = re.search(r"(?:v=|videoId[=:]|/watch/|^)([A-Za-z0-9_-]{11})(?:$|[&?#/])", mid)
+        return m.group(1) if m else ''
 
     # --------------------------------------------------------- state
     def rooms(self) -> list[dict]:
-        return [{"name": "TIDAL", "label": "TIDAL · este dispositivo"}]
+        return [{"name": self.room, "label": f"{self.room} · este dispositivo"}]
 
     def set_room(self, name: str):
         pass
@@ -173,7 +253,8 @@ class AndroidBridge:
             "queue_left": len(q),
             "volume": r.get("volume"),
             "speaker_ip": "",
-            "android": {"access": bool(r.get("access")), "tidal": bool(r.get("tidal_installed")),
+            "android": {"access": bool(r.get("access")), "tidal": bool(r.get("app_installed")),
+                        "app_name": self.room,
                         "app": r.get("package", ""), "method": self.method, "busy": self.busy,
                         "starting": self.starting, "error": self.error},
         }
@@ -203,7 +284,7 @@ class AndroidBridge:
 
     # ------------------------------------------------------- controls
     def local_art(self) -> bytes:
-        """The cover TIDAL shares as a picture (not a link), as JPEG."""
+        """The cover the app shares as a picture (not a link), as JPEG."""
         try:
             data = self.mb.artBytes()
             return bytes(data) if data is not None else b""
@@ -220,7 +301,7 @@ class AndroidBridge:
             with self._lock:
                 item = self.queue[0] if self.queue else None
             if not item and self.picker:
-                # TIDAL's own queue only holds the song IsmaVibe started, so its ⏭ goes
+                # the app's own queue only holds the song IsmaVibe started, so its ⏭ goes
                 # nowhere: take the best suggestion instead (what the Auto-DJ would pick)
                 try:
                     pick = self.picker(self.state(queue_preview=0))
@@ -243,7 +324,7 @@ class AndroidBridge:
             with self._lock:
                 if (r.get("position_ms") or 0) < 5000 and len(self.history) >= 2:
                     prev = self.history[-2]
-            if prev:   # TIDAL can't go back either: IsmaVibe replays the song before
+            if prev:   # the app can't go back either: IsmaVibe replays the song before
                 cur = self.history.pop()
                 self.history.pop()
                 with self._lock:
@@ -257,15 +338,15 @@ class AndroidBridge:
             raise ValueError(f"unknown action {action}")
         v = float(value) if value not in (None, "") else 0.0
         if not self.mb.command(action, v):
-            raise RuntimeError("TIDAL no está abierto en este dispositivo. Ábrelo y pon una canción.")
+            raise RuntimeError(f"{self.room} no está abierto en este dispositivo. Ábrelo y pon una canción.")
         return {"player": True}
 
     # ------------------------------------------------------- queueing
     def enqueue_tidal(self, track_id: str, mode: str = "next", title: str = "",
                       artist: str = "", album: str = "", art: str = "") -> dict:
         tid = str(track_id)
-        if not tid.isdigit():
-            raise ValueError("invalid TIDAL track id")
+        if not self.app["valid_id"](tid):
+            raise ValueError("invalid track id")
         item = {"id": tid, "title": title, "artist": artist, "album": album, "art": art}
         with self._lock:
             self.queue = [i for i in self.queue if i["id"] != tid]
@@ -302,9 +383,9 @@ class AndroidBridge:
         try:
             ok = self.play(item)
             if not ok and manual:
-                self.mb.command("next", 0.0)   # ⏭ always moves on, even if TIDAL refused our pick
+                self.mb.command("next", 0.0)   # ⏭ always moves on, even if the app refused our pick
             if not ok:
-                with self._lock:   # keep it for a later try (e.g. TIDAL wasn't open)
+                with self._lock:   # keep it for a later try (e.g. the app wasn't open)
                     if not any(i["id"] == item["id"] for i in self.queue):
                         self.queue.insert(0, item)
         finally:
@@ -312,7 +393,7 @@ class AndroidBridge:
             self.busy = False
 
     def _order(self) -> list[str]:
-        return ([self.method] if self.method else []) + [m for m in METHODS if m != self.method]
+        return ([self.method] if self.method else []) + [m for m in self.app["methods"] if m != self.method]
 
     def _arrived(self, item: dict, before: str, must_change: bool) -> bool:
         r = self.raw()
@@ -326,12 +407,15 @@ class AndroidBridge:
         return r.get("state") in ("PLAYING", "TRANSITIONING")
 
     def play(self, item: dict) -> bool:
-        """Start one track in TIDAL, trying each method until the song really changes."""
+        """Start one track in the app, trying each method until the song really changes."""
         before = self.raw().get("title", "")
         must_change = same_title(item["title"], before)
         for m in self._order():
+            if m == "media_id" and not self.mid_tpl:
+                continue
+            ident = self.mid_tpl.replace("{id}", item["id"]) if m == "media_id" else item["id"]
             try:
-                sent = bool(self.mb.playTrack(m, item["id"], item.get("title", ""),
+                sent = bool(self.mb.playTrack(m, ident, item.get("title", ""),
                                               item.get("artist", ""), item.get("album", "")))
             except Exception as e:  # noqa: BLE001
                 log.debug("method %s failed to send: %s", m, e)
@@ -347,8 +431,8 @@ class AndroidBridge:
                     self._started(item, m)
                     return True
             self._note(m, "sent, song didn't change: " + self.raw().get("title", ""), item)
-            log.info("TIDAL did not start %s with %s", item.get("title"), m)
-        self.error = ("TIDAL no aceptó la canción que eligió IsmaVibe. Abre TIDAL, pon cualquier "
+            log.info("the app did not start %s with %s", item.get("title"), m)
+        self.error = (f"{self.room} no aceptó la canción que eligió IsmaVibe. Abre {self.room}, pon cualquier "
                       "canción y vuelve a intentarlo.")
         return False
 
@@ -357,12 +441,26 @@ class AndroidBridge:
                               "song": (item or {}).get("title", ""), "at": time.strftime("%H:%M:%S")})
         self.attempts = self.attempts[-20:]
 
-    def diag(self) -> dict:
+    def diag(self, search: str = "") -> dict:
         try:
             d = json.loads(str(self.mb.diag()))
         except Exception as e:  # noqa: BLE001
             d = {"error": str(e)}
-        return dict(d, method=self.method, attempts=self.attempts,
+        r0 = self.raw()
+        a0, t0 = ("", search) if search else (r0.get("artist", ""), r0.get("title", ""))
+        if (a0 or t0) and self.resolver:
+            # a live catalog search, to see what the phone gets back
+            try:
+                found = self.resolver(a0, t0)
+                found = found if isinstance(found, list) else [found]
+                d["catalog_test"] = {"query": f"{a0} {t0}".strip(),
+                                     "results": [f"{f.get('artist')} - {f.get('title')} [{f.get('id')}]" for f in found if f][:5]}
+            except Exception as e:  # noqa: BLE001
+                d["catalog_test"] = {"query": f"{a0} {t0}".strip(), "error": f"{type(e).__name__}: {e}"}
+        r = self.raw()
+        d["now"] = {"title": r.get("title"), "artist": r.get("artist"), "media_id": r.get("media_id")}
+        return dict(d, method=self.method, media_id_format=self.mid_tpl, last_lookup=self.last_lookup,
+                    attempts=self.attempts,
                     queue=[f"{i['artist']} - {i['title']}" for i in self.queue])
 
     def _started(self, item: dict, method: str):
@@ -375,7 +473,7 @@ class AndroidBridge:
             self._last = None
         if method != self.method:
             self.method = method
-            log.info("TIDAL accepts '%s' to start a song", method)
+            log.info("%s accepts '%s' to start a song", self.room, method)
             if self.on_method:
                 try:
                     self.on_method(method)
@@ -391,7 +489,7 @@ class AndroidBridge:
                 log.debug("watch failed: %s", e)
 
     def tick(self, r: dict):
-        """Start our next song when the current one ends (or when TIDAL
+        """Start our next song when the current one ends (or when the app
         jumps to a song of its own right at the end)."""
         if self.busy:
             return
@@ -413,9 +511,9 @@ class AndroidBridge:
         lkey, lrem, lstate = last
         near_end = lrem is not None and lrem <= JUMP_WINDOW_MS
         if lkey != key and near_end and lstate == "PLAYING":
-            self._advance_async()          # TIDAL's autoplay/queue moved on: ours goes first
+            self._advance_async()          # the app's autoplay/queue moved on: ours goes first
         elif lkey == key and near_end and lstate == "PLAYING" and state in ("STOPPED", "PAUSED_PLAYBACK"):
-            self._advance_async()          # the song ended and TIDAL stopped
+            self._advance_async()          # the song ended and the app stopped
 
     def close(self):
         self._stop.set()
