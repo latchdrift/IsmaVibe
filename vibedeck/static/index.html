@@ -46,10 +46,10 @@ html[data-mode=ytmusic] [data-only]:not([data-only~=ytmusic]),html[data-mode=pea
 /* "there's more below": a short hint when the deck doesn't fit and scrolls */
 #scrollhint{position:fixed;left:50%;top:50%;z-index:80;transform:translate(-50%,-50%);pointer-events:none;
   display:none;flex-direction:column;align-items:center;gap:6px;padding:16px 18px;border-radius:22px;
-  background:rgba(10,10,16,.78);border:1px solid var(--line);color:#fff;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+  background:rgba(10,10,16,.93);border:1px solid rgba(255,255,255,.18);color:#fff;box-shadow:0 10px 40px rgba(0,0,0,.6)}
 #scrollhint.on{display:flex;animation:shin .3s ease-out,shout .5s ease-in 2.5s forwards}
 #scrollhint svg{width:44px;height:64px;animation:shbob 1.2s ease-in-out infinite}
-#scrollhint span{font-size:12.5px;font-weight:700;letter-spacing:.4px;color:var(--mut)}
+#scrollhint span{font-size:13px;font-weight:800;letter-spacing:.6px;color:#fff}
 @keyframes shin{from{opacity:0;transform:translate(-50%,-46%)}to{opacity:1;transform:translate(-50%,-50%)}}
 @keyframes shout{to{opacity:0}}
 @keyframes shbob{0%,100%{transform:translateY(-5px)}50%{transform:translateY(5px)}}
@@ -963,6 +963,8 @@ function scrollHint(){
   const app = $(".app"), h = $("#scrollhint");
   const over = app.scrollHeight - app.clientHeight > 24 && getComputedStyle(app).overflowY === "auto";
   if (!over){ hintShown = false; return; }
+  let seen = null; try { seen = localStorage.getItem("vdGuide"); } catch(e){ seen = "1"; }
+  if (!seen) return;      // first time ever: the guide comes first, the hint when it closes
   if (hintShown || $("#where").classList.contains("on") || $("#guide").classList.contains("on")) return;
   hintShown = true;
   h.classList.remove("on"); void h.offsetWidth; h.classList.add("on");
@@ -1732,6 +1734,7 @@ $("#artcard").addEventListener("click", e => { if (e.target.id === "artcard" || 
 let guideFrom = null;
 function openGuide(){
   guideFrom = document.activeElement;
+  clearTimeout(hintT); $("#scrollhint").classList.remove("on");
   $("#guide").classList.add("on");
   $("#guide .gp").scrollTop = 0;
   $("#gok").focus({preventScroll: true});
