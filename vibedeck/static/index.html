@@ -40,10 +40,6 @@ header{display:flex;align-items:center;gap:10px;min-height:44px;flex:none;flex-w
 .logo{display:flex;flex-direction:column;line-height:1}
 .logo small{font-size:9px;font-weight:600;letter-spacing:.6px;color:var(--mut);margin-top:2px;text-align:right}
 .logo small.ed{font-size:10px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:#e9e6f5;margin-top:3px;white-space:nowrap}
-/* the mode under the logo: tap to change where the music plays */
-.logo button.ed{font:inherit;font-size:10px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:#e9e6f5;background:none;border:1px solid var(--line);
-  border-radius:8px;padding:2px 7px;margin-top:4px;cursor:pointer;white-space:nowrap}
-.logo button.ed:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 /* guide lines that only apply to some modes */
 html:not([data-mode]) [data-only],html[data-mode=sonos] [data-only]:not([data-only~=sonos]),html[data-mode=tidal] [data-only]:not([data-only~=tidal]),
 html[data-mode=ytmusic] [data-only]:not([data-only~=ytmusic]),html[data-mode=pear] [data-only]:not([data-only~=pear]){display:none}
@@ -526,9 +522,9 @@ html.djon #djbtn,html.djon #djbtn::after{animation:none}
 <div id="tint"></div>
 <div class="app" id="app">
   <header>
-    <div class="logo"><span>Isma<b>Vibe</b></span><button class="ed" id="modeb" title="¿Dónde suena la música? Toca para cambiar">· · ·</button><small>by latchdrift</small></div>
+    <div class="logo"><span>Isma<b>Vibe</b></span><small>by latchdrift</small></div>
     <span class="dot" id="dot"></span>
-    <select id="room" aria-label="Zona"></select>
+    <select id="room" aria-label="Modo" title="¿Dónde suena la música? Toca para cambiar"></select>
     <div class="sp"></div>
     <div class="adj" id="adj" title="Auto-DJ: agrega solo la canción con mejor vibra">
       <span>Auto-DJ</span>
@@ -670,7 +666,7 @@ html.djon #djbtn,html.djon #djbtn::after{animation:none}
       <p data-only="sonos"><b>Punto verde</b>: conectado con tu Sonos. Si se cae la red verás <b>Reconectando…</b> y se recupera solo.</p>
       <p data-only="tidal ytmusic"><b>Punto verde</b>: IsmaVibe está viendo la app de música de este dispositivo. Si se pierde verás <b>Reconectando…</b> y se recupera solo.</p></div>
     <div class="gi"><div class="sym"><span class="chip">📍</span></div>
-      <p><b>Dónde suena</b>: debajo del logo dice el modo (Sonos, TIDAL aquí, YouTube Music aquí o Pear). Tócalo para cambiarlo: en casa con los Sonos, en la calle con TIDAL o YouTube Music del celular, o con Pear en un PC.</p></div>
+      <p><b>Modo</b>: el menú de arriba dice dónde suena la música (Sonos Mode, TIDAL Mode, YT Mode o YT Pear Mode). Ábrelo para cambiar: en casa con los Sonos, en la calle con TIDAL o YouTube Music del celular, o con Pear en un PC. Con Sonos, ahí mismo eliges la zona.</p></div>
     <div class="gi"><div class="sym"><span class="chip">♪ Letra</span></div>
       <p><b>Modo letra</b>: el disco a la izquierda y la letra a la derecha, siguiendo la canción con la línea actual resaltada. Atrás o el mismo botón lo cierran.</p></div>
     <div class="gi" data-only="pear"><div class="sym"><span class="chip">🔊</span></div>
@@ -694,7 +690,7 @@ html.djon #djbtn,html.djon #djbtn::after{animation:none}
 
 <div id="where" role="dialog" aria-modal="true" aria-labelledby="whereh"><div class="wb">
   <h2 id="whereh">¿Dónde suena la música?</h2>
-  <p class="sub">Elige según dónde estés. Lo cambias cuando quieras tocando el modo debajo del logo.</p>
+  <p class="sub">Elige según dónde estés. Lo cambias cuando quieras desde el menú de arriba.</p>
   <div class="wg">
     <button class="wc" data-p="sonos"><span class="e">🏠</span><b>Sonos en casa</b><small>Los parlantes Sonos de este Wi-Fi, con TIDAL.</small></button>
     <button class="wc" data-p="tidal"><span class="e">📱</span><b>TIDAL aquí</b><small>La app de TIDAL de este celular o tablet: parlante, audífonos o Bluetooth.</small></button>
@@ -1720,7 +1716,7 @@ function maybeGuide(){
 }
 
 window.vdBack = () => {
-  if ($("#where").classList.contains("on") && !$("#wherex").hidden){ closeWhere(); $("#modeb").focus(); return true; }
+  if ($("#where").classList.contains("on") && !$("#wherex").hidden){ closeWhere(); $("#room").focus(); return true; }
   if (window.VDDJ && VDDJ.close()) return true;
   if (window.VDMenu && VDMenu.close(true)) return true;
   if ($("#artcard").classList.contains("on")){ closeArtist(); return true; }
@@ -1752,10 +1748,21 @@ async function control(action, value){
   finally { if (skip) setTimeout(() => $("#" + (action === "next" ? "next" : "prev")).classList.remove("tapped"), 600); }
 }
 
+// the menu at the top: the mode (and, with Sonos, its zones), plus the other modes to switch to
 async function loadRooms(){
   try{
     const r = await api("/api/rooms");
-    $("#room").innerHTML = r.rooms.map(x => `<option value="${esc(x.name)}" ${x.name === r.current ? "selected" : ""}>${esc(x.label)}</option>`).join("");
+    const EN = window.VDLANG === "en";
+    let html = MODE === "sonos"
+      ? r.rooms.map(x => `<option value="${esc(x.name)}" ${x.name === r.current ? "selected" : ""}>${MODE_ICON.sonos} ${MODE_NAME.sonos} · ${esc(x.label)}</option>`).join("")
+      : "";
+    if (!html) html = `<option value="" selected>${MODE_ICON[MODE] || ""} ${MODE_NAME[MODE] || MODE}</option>`;
+    const modes = INAPP ? ["sonos", "tidal", "ytmusic", "pear"] : ((CFG && CFG.modes) || ["sonos", "pear"]);
+    const others = modes.filter(m => m !== MODE);
+    if (others.length) html += `<optgroup label="${EN ? "Switch to…" : "Cambiar a…"}">` +
+      others.map(m => `<option value="mode:${m}">${MODE_ICON[m]} ${MODE_NAME[m]}</option>`).join("") + `</optgroup>`;
+    $("#room").innerHTML = html;
+    $("#room").dataset.cur = $("#room").value;
   }catch(e){ setTimeout(loadRooms, 4000); }
 }
 
@@ -1775,7 +1782,13 @@ function volStep(dir){
 $("#vdn").onclick = () => volStep(-1);
 $("#vup").onclick = () => volStep(1);
 $("#vol").oninput = e => { volDrag = true; $("#volv").textContent = e.target.value; clearTimeout(volT); volT = setTimeout(() => { control("volume", +e.target.value); volDrag = false; }, 180); };
-$("#room").onchange = async e => { await api("/api/room", {name:e.target.value}).catch(()=>{}); lastKey = null; poll(); };
+$("#room").onchange = async e => {
+  const v = e.target.value;
+  if (v.startsWith("mode:")){ e.target.value = e.target.dataset.cur || ""; pickMode(v.slice(5)); return; }
+  e.target.dataset.cur = v;
+  if (!v) return;
+  await api("/api/room", {name:v}).catch(()=>{}); lastKey = null; poll();
+};
 $("#refresh").onclick = () => loadSugg(true);
 $("#fs").onclick = () => { const d = document.documentElement; document.fullscreenElement ? document.exitFullscreen() : (d.requestFullscreen && d.requestFullscreen()); wake(); };
 $("#adjseg").onclick = async e => {
@@ -1834,14 +1847,14 @@ async function wake(){ try { if ("wakeLock" in navigator && !lock) { lock = awai
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { wake(); poll(); } });
 
 // ---- "¿Dónde suena la música?": one app, four situations
-const MODE_NAME = {sonos: "🏠 Sonos", tidal: "📱 TIDAL aquí", ytmusic: "📱 YouTube Music aquí", pear: "💻 Pear"};
+const MODE_NAME = {sonos: "Sonos Mode", tidal: "TIDAL Mode", ytmusic: "YT Mode", pear: "YT Pear Mode"};
+const MODE_ICON = {sonos: "🏠", tidal: "📱", ytmusic: "📱", pear: "💻"};
 const INAPP = !!(window.VD && VD.usePC);          // inside the Android app
 let CFG = null;
 function setMode(m){
   MODE = m || "sonos";
   document.documentElement.dataset.mode = MODE;
-  const remote = INAPP && VD.isRemote && VD.isRemote();
-  $("#modeb").textContent = remote ? MODE_NAME.pear : (MODE_NAME[MODE] || MODE);
+  loadRooms();
 }
 function openWhere(first){
   const modes = (CFG && CFG.modes) || ["sonos", "pear"];
@@ -1863,7 +1876,7 @@ async function pickMode(p){
   if (INAPP && p === "pear"){ VD.usePC(); return; }                 // the app shows the PC's console
   if (INAPP && remote){ VD.useDevice(p); return; }                  // back to IsmaVibe inside this phone
   if (!remote && p === MODE && CFG && CFG.mode_chosen){ return; }
-  toast(`📍 ${MODE_NAME[p]}…`, 2500);
+  toast(`${MODE_ICON[p]} ${MODE_NAME[p]}…`, 2500);
   try {
     const r = await api("/api/config", {player: p});
     if (INAPP && VD.modeChanged) VD.modeChanged(p);
@@ -1873,7 +1886,6 @@ async function pickMode(p){
 }
 document.querySelectorAll("#where .wc").forEach(b => b.onclick = () => pickMode(b.dataset.p));
 $("#wherex").onclick = closeWhere;
-$("#modeb").onclick = () => openWhere(false);
 
 // first run: ask where the music plays, then the setup page if something is missing
 fetch("/api/config").then(r => r.json()).then(c => {

@@ -73,7 +73,7 @@ Thanks for letting it play in your home.
 
 ## Where the music plays
 
-Tap the mode under the logo (or *Settings → Where does the music play?*) and pick your situation. The deck, the suggestions, Auto-DJ, DJ mode, favorites and *Explore a country* work the same in all four.
+Open the menu at the top of the deck (or *Settings → Where does the music play?*) and pick your mode: **Sonos Mode**, **TIDAL Mode**, **YT Mode** or **YT Pear Mode**. The deck, the suggestions, Auto-DJ, DJ mode, favorites and *Explore a country* work the same in all four.
 
 | Mode | Where it sounds | Songs and suggestions from | You need |
 |---|---|---|---|
@@ -126,7 +126,7 @@ You can also download the `.apk` directly from the [Releases](https://github.com
 Away from home, or no Sonos around: IsmaVibe can drive the **TIDAL or YouTube Music app on the same Android phone or tablet**, like a remote. The music plays through the device's speaker, headphones or Bluetooth, and the deck works as usual: vibe suggestions, BPM and key, Auto-DJ, DJ mode, Explore a country and favorites.
 
 1. Install TIDAL (or YouTube Music, with Premium) on the device and sign in.
-2. Tap the mode under IsmaVibe's logo and choose **TIDAL here** or **YouTube Music here** (TIDAL still needs your TIDAL developer keys for suggestions; YouTube Music needs nothing else).
+2. Open the menu at the top of the deck and choose **TIDAL Mode** or **YT Mode** (TIDAL still needs your TIDAL developer keys for suggestions; YouTube Music needs nothing else).
 3. The deck asks for **Notification access**. Android only shares other apps' players with apps allowed there. IsmaVibe reads no notifications; it's the same permission smartwatches and car apps use to show and control what's playing.
 4. Open the app, play any song, and come back.
 
@@ -259,7 +259,7 @@ IsmaVibe is free software: anyone can use it, study it, share it and improve it.
 
 **IsmaVibe es una consola tipo DJ.** En pantalla grande muestra la canción que está sonando y te sugiere las siguientes según la vibra. Con un toque las metes en la cola. En casa con Sonos y TIDAL, en la calle con TIDAL o YouTube Music del celular Android, o con YouTube Music en Pear Desktop en un PC. La usas desde la app de Android o desde cualquier navegador de tu red: una tablet, un TV, un celular o el mismo PC.
 
-**Dónde suena la música:** toca el modo debajo del logo (o *Configuración → ¿Dónde suena la música?*) y elige tu situación. Todo lo demás funciona igual en los cuatro.
+**Dónde suena la música:** abre el menú de arriba de la consola (o *Configuración → ¿Dónde suena la música?*) y elige tu modo: **Sonos Mode**, **TIDAL Mode**, **YT Mode** o **YT Pear Mode**. Todo lo demás funciona igual en los cuatro.
 
 | Modo | Dónde suena | Canciones y sugerencias de | Necesitas |
 |---|---|---|---|
@@ -302,7 +302,7 @@ Los dos modos "aquí" solo están en la app de Android. En la app, *Pear en un P
 
 **Conteo de usuarios activos:** IsmaVibe **no recolecta información personal**. Cada 24 horas, tu IsmaVibe envía una sola señal diminuta (desde una de sus pantallas abiertas; el PC se asegura de que sea una sola al día por instalación) para saber cuántas personas lo están usando. Lleva solamente un número de instalación al azar (creado la primera vez que corre IsmaVibe; no dice nada de ti, de tu PC, de tu música ni de tu casa), el modo (`sonos`, `tidal`, `ytmusic` o `pear`) y la versión. Eso es todo: ni nombres, ni canciones, ni historial, ni datos del equipo, ni cookies. El conteo llega a [GoatCounter](https://www.goatcounter.com), un contador de código abierto: como cualquier sitio web ve la IP que envía la señal, y [no la guarda](https://www.goatcounter.com/help/sessions). El número vive en `vibedeck-id.json` junto a tu configuración; si borras ese archivo, se crea uno nuevo. El código está en [`vibedeck/heartbeat.py`](vibedeck/heartbeat.py). El modo demo no envía nada.
 
-**¿Sin Sonos? TIDAL o YouTube Music en este dispositivo:** toca el modo debajo del logo y elige *TIDAL aquí* o *YouTube Music aquí* (YouTube Music necesita Premium). IsmaVibe maneja esa app del mismo celular o tablet como un control remoto (suena por su parlante, audífonos o Bluetooth) y todo lo demás funciona igual: sugerencias, BPM y tonalidad, Auto-DJ, Modo DJ, Explorar un país y favoritos. Android te pide el *acceso a notificaciones*: IsmaVibe no lee tus notificaciones, es el mismo permiso que usan los relojes y los carros para mostrar y controlar lo que suena. Como un control remoto no puede meter canciones en la cola de la app, IsmaVibe lleva su propia cola y pone cada canción cuando la anterior está por terminar. Solo Android (iPhone y iPad no lo permiten). Muy liviano: leer el reproductor es una consulta local dos veces por segundo, sin red.
+**¿Sin Sonos? TIDAL o YouTube Music en este dispositivo:** abre el menú de arriba y elige *TIDAL Mode* o *YT Mode* (YouTube Music necesita Premium). IsmaVibe maneja esa app del mismo celular o tablet como un control remoto (suena por su parlante, audífonos o Bluetooth) y todo lo demás funciona igual: sugerencias, BPM y tonalidad, Auto-DJ, Modo DJ, Explorar un país y favoritos. Android te pide el *acceso a notificaciones*: IsmaVibe no lee tus notificaciones, es el mismo permiso que usan los relojes y los carros para mostrar y controlar lo que suena. Como un control remoto no puede meter canciones en la cola de la app, IsmaVibe lleva su propia cola y pone cada canción cuando la anterior está por terminar. Solo Android (iPhone y iPad no lo permiten). Muy liviano: leer el reproductor es una consulta local dos veces por segundo, sin red.
 
 **Pear en un PC (YouTube Music):** instala [Pear Desktop](https://github.com/pear-devs/pear-desktop/releases/latest), entra con tu cuenta de YouTube Music y activa *Plugins → API Server*. Corre `scripts\start-windows.bat`, elige *Pear en un PC* en la consola y dale *Permitir* en Pear la primera vez. En el TV o el celular, la app de IsmaVibe encuentra el PC sola. Con el botón 🔊 *Escuchar aquí* el sonido de Pear (solo el de Pear) sale también por el TV. IsmaVibe nunca reproduce ni descarga audio de YouTube: solo le dice a Pear qué poner en la cola. Pear tiene plugins (bloqueo de anuncios, descargas). IsmaVibe no los necesita ni los usa.
 
