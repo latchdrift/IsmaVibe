@@ -43,6 +43,17 @@ header{display:flex;align-items:center;gap:10px;min-height:44px;flex:none;flex-w
 /* guide lines that only apply to some modes */
 html:not([data-mode]) [data-only],html[data-mode=sonos] [data-only]:not([data-only~=sonos]),html[data-mode=tidal] [data-only]:not([data-only~=tidal]),
 html[data-mode=ytmusic] [data-only]:not([data-only~=ytmusic]),html[data-mode=pear] [data-only]:not([data-only~=pear]){display:none}
+/* "there's more below": a short hint when the deck doesn't fit and scrolls */
+#scrollhint{position:fixed;left:50%;top:50%;z-index:80;transform:translate(-50%,-50%);pointer-events:none;
+  display:none;flex-direction:column;align-items:center;gap:6px;padding:16px 18px;border-radius:22px;
+  background:rgba(10,10,16,.78);border:1px solid var(--line);color:#fff;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+#scrollhint.on{display:flex;animation:shin .3s ease-out,shout .5s ease-in 2.5s forwards}
+#scrollhint svg{width:44px;height:64px;animation:shbob 1.2s ease-in-out infinite}
+#scrollhint span{font-size:12.5px;font-weight:700;letter-spacing:.4px;color:var(--mut)}
+@keyframes shin{from{opacity:0;transform:translate(-50%,-46%)}to{opacity:1;transform:translate(-50%,-50%)}}
+@keyframes shout{to{opacity:0}}
+@keyframes shbob{0%,100%{transform:translateY(-5px)}50%{transform:translateY(5px)}}
+@media (prefers-reduced-motion:reduce){#scrollhint svg{animation:none}}
 /* "¿Dónde estás?": pick the mode */
 #where{position:fixed;inset:0;z-index:90;display:none;align-items:center;justify-content:center;background:rgba(6,6,10,.82);backdrop-filter:blur(8px);padding:16px}
 #where.on{display:flex}
@@ -688,6 +699,12 @@ html.djon #djbtn,html.djon #djbtn::after{animation:none}
   <div class="gbtns"><small>IsmaVibe by latchdrift</small><button class="gok" id="gok">¡Entendido!</button></div>
 </div></div>
 
+<div id="scrollhint" aria-hidden="true">
+  <svg viewBox="0 0 44 64" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M22 6v52M10 18 22 6l12 12M10 46l12 12 12-12"/>
+  </svg>
+  <span>Desliza</span>
+</div>
 <div id="where" role="dialog" aria-modal="true" aria-labelledby="whereh"><div class="wb">
   <h2 id="whereh">¿Dónde suena la música?</h2>
   <p class="sub">Elige según dónde estés. Lo cambias cuando quieras desde el menú de arriba.</p>
@@ -937,6 +954,23 @@ function layout(){
   });
 }
 new ResizeObserver(layout).observe($("#stage"));
+
+// When the deck doesn't fit (phones, big system fonts) it scrolls: say so for
+// 3 seconds, once when it opens and again if it stops fitting (turning the
+// phone). Nothing runs while it fits; it's gone at the first scroll.
+let hintShown = false, hintT;
+function scrollHint(){
+  const app = $(".app"), h = $("#scrollhint");
+  const over = app.scrollHeight - app.clientHeight > 24 && getComputedStyle(app).overflowY === "auto";
+  if (!over){ hintShown = false; return; }
+  if (hintShown || $("#where").classList.contains("on") || $("#guide").classList.contains("on")) return;
+  hintShown = true;
+  h.classList.remove("on"); void h.offsetWidth; h.classList.add("on");
+  clearTimeout(hintT); hintT = setTimeout(() => h.classList.remove("on"), 3000);
+}
+$(".app").addEventListener("scroll", () => { clearTimeout(hintT); $("#scrollhint").classList.remove("on"); }, {passive:true});
+addEventListener("resize", () => setTimeout(scrollHint, 400));
+setTimeout(scrollHint, 1500);
 
 function renderState(){
   if (!S) return;
@@ -1704,6 +1738,7 @@ function openGuide(){
 }
 function closeGuide(){
   $("#guide").classList.remove("on");
+  setTimeout(scrollHint, 600);
   try { localStorage.setItem("vdGuide", "1"); } catch(e){}
   if (kbMode) (guideFrom && document.contains(guideFrom) ? guideFrom : $("#help")).focus();
 }
@@ -1869,7 +1904,7 @@ function openWhere(first){
   $("#where").classList.add("on");
   const f = $("#where .wc.on") || $("#where .wc:not([disabled])"); if (f) f.focus();
 }
-function closeWhere(){ $("#where").classList.remove("on"); }
+function closeWhere(){ $("#where").classList.remove("on"); setTimeout(scrollHint, 600); }
 async function pickMode(p){
   closeWhere();
   const remote = INAPP && VD.isRemote && VD.isRemote();

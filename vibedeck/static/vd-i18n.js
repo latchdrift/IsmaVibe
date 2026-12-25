@@ -105,7 +105,7 @@
     "País": "Country", "🌎 Todos": "🌎 All", "EN COLA": "UP NEXT", "En cola": "Up next", "Ver la cola completa": "See the whole queue", "Cola": "Queue",
     "Toca para ver el detalle": "Tap to see the details", "Esperando la canción actual…": "Waiting for the current song…",
     "Anterior": "Previous", "Siguiente": "Next", "Play/Pausa": "Play/Pause", "Volumen": "Volume", "Bajar volumen": "Volume down", "Subir volumen": "Volume up",
-    "Arrastra o toca para mover la canción": "Drag or tap to move through the song", "Actualizar": "Refresh", "Cerrar": "Close", "Cancelar": "Cancel",
+    "Arrastra o toca para mover la canción": "Drag or tap to move through the song", "Actualizar": "Refresh", "Cerrar": "Close", "Cancelar": "Cancel", "Desliza": "Scroll",
     "⏭ Poner después de esta": "⏭ Play next", "▶ Sonar ya": "▶ Play now", "＋ Al final de la cola": "＋ Add to the end",
     "Poner después de esta": "Play next", "Sonar ya": "Play now", "Al final de la cola": "Add to the end",
     "Debajo de la canción que suena": "Under the song that's playing", "Los discos que giran alrededor": "The records spinning around",
