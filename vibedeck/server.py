@@ -517,7 +517,7 @@ class Engine:
             self._narr[(key, lang, upcoming)] = hit
             if len(self._narr) > 60:
                 self._narr.pop(next(iter(self._narr)))
-        out = dict(hit, audio="")
+        out = dict(hit, audio="", voice=self.narr_cfg["voice"])   # the app makes Michael itself if "kokoro"
         k = getattr(self, "kokoro", None)
         if self.narr_cfg["voice"] == "kokoro" and k is not None and k.state == "ready":
             out["audio"] = f"/api/narration.wav?k={zlib.crc32(hit['text'].encode('utf-8')):x}&lang={lang}"

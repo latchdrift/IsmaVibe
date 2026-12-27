@@ -26,6 +26,11 @@ import java.net.URL
  * notification (/api/notify), so it adds no polling of its own: one request for
  * the words per song, one WAV (~100–300 KB) if the PC has Kokoro.
  *
+ * With Michael (Kokoro) chosen and downloaded on this phone, the words are
+ * spoken by KokoroVoice right here: it starts ~110 s before the end, since
+ * making the line takes a few seconds of CPU; if it isn't ready in time, the
+ * system voice says it instead.
+ *
  * While it talks: Android lowers this phone's music by itself (audio focus,
  * "may duck"); for Sonos and Pear the server lowers their volume (/api/duck).
  */
@@ -61,6 +66,8 @@ class NarratorEngine(private val context: Context, private val base: () -> Strin
     private var preparedFor = ""
     private var plan: JSONObject? = null
     private var planWav: File? = null
+    @Volatile private var pending: JSONObject? = null   // words fetched, voice still being made
+    @Volatile private var michael = false               // the last words asked for Michael (Kokoro)
     private var saidFor = ""
     private var announced = ""
     @Volatile private var presented = ""   // the song presented "now" (never twice)
@@ -69,11 +76,11 @@ class NarratorEngine(private val context: Context, private val base: () -> Strin
     fun turn(v: Boolean) {
         prefs.edit().putBoolean("narrator", v).apply()
         reset()
-        if (v) Thread { sayNow() }.start() else stop()
+        if (v) Thread { sayNow() }.start() else { stop(); Thread { KokoroVoice.free() }.start() }
     }
 
     private fun reset() {
-        preparedFor = ""; plan = null; planWav = null; saidFor = ""; announced = ""; presented = ""
+        preparedFor = ""; plan = null; planWav = null; pending = null; saidFor = ""; announced = ""; presented = ""
     }
 
     /** Called with each /api/notify summary (every 2 s, 5 s with the screen off). */
@@ -89,7 +96,7 @@ class NarratorEngine(private val context: Context, private val base: () -> Strin
             val wasFirst = firstSeen
             firstSeen = false
             key = k
-            preparedFor = ""; plan = null; planWav = null
+            preparedFor = ""; plan = null; planWav = null; pending = null
             if (on && k.isNotEmpty()) {
                 if (announced.isNotEmpty() && announced.equals(k, ignoreCase = true)) announced = ""
                 else if (!(wasFirst && position > 20)) { announced = ""; Thread { sayNow() }.start() }
@@ -107,9 +114,22 @@ class NarratorEngine(private val context: Context, private val base: () -> Strin
         if (!on || key.isEmpty() || duration <= 0 || !playing) return
         val k = key
         val rem = remaining()
-        if (preparedFor != k && rem <= 75 && rem > TAIL + 4) {
+        val lead = if (michael && KokoroVoice.ready(context)) 110 else 75
+        if (preparedFor != k && rem <= lead && rem > TAIL + 4) {
             preparedFor = k
             Thread { prepare(k) }.start()
+            return
+        }
+        val w = pending
+        if (plan == null && w != null && saidFor != k && !talking && w.optString("for") == k) {
+            // Michael is still being made and time's up: the system voice says it
+            val len = w.optDouble("seconds", 10.0)
+            if (rem <= len + TAIL + 0.5) {
+                saidFor = k
+                if (rem < len + 3) return
+                announced = w.optString("key")
+                Thread { say(w, if (mode == "sonos") record(w) else null) }.start()
+            }
             return
         }
         val p = plan ?: return
@@ -128,12 +148,12 @@ class NarratorEngine(private val context: Context, private val base: () -> Strin
             val n = JSONObject(get(base() + "api/narration?which=next"))
             if (n.optString("text").isEmpty() || k != key) return
             n.put("for", k)
-            planWav = when {
-                mode == "sonos" && n.optString("audio").isNotEmpty() -> null     // the server has it
-                mode == "sonos" -> record(n)                                     // the phone's voice, for the speakers
-                else -> n.optString("audio").takeIf { it.isNotEmpty() }?.let { download(it) }
-            }
+            pending = n
+            val wav = voiceFor(n)
+            if (k != key || saidFor == k) return       // too late: the system voice already said it
+            planWav = wav
             plan = n
+            pending = null
         } catch (e: Exception) {
             Log.d(TAG, "narrator: nothing next", e)
             preparedFor = ""
@@ -147,15 +167,34 @@ class NarratorEngine(private val context: Context, private val base: () -> Strin
             presented = k
             val n = JSONObject(get(base() + "api/narration?which=now"))
             if (n.optString("text").isEmpty() || !on || k != key) return
-            val wav = when {
-                mode == "sonos" && n.optString("audio").isNotEmpty() -> null
-                mode == "sonos" -> record(n)
-                else -> n.optString("audio").takeIf { it.isNotEmpty() }?.let { download(it) }
-            }
+            val wav = voiceFor(n)
+            if (!on || k != key) return
             say(n, wav)
         } catch (e: Exception) {
             Log.d(TAG, "narrator: couldn't present this song", e)
         }
+    }
+
+    /** The audio for these words: the PC's Kokoro, Michael made here, or the phone's voice. */
+    private fun voiceFor(n: JSONObject): File? {
+        val audio = n.optString("audio")
+        michael = n.optString("voice") == "kokoro" && n.optString("lang", "en") == "en"
+        return when {
+            mode == "sonos" && audio.isNotEmpty() -> null                  // the server has it
+            audio.isNotEmpty() -> download(audio)                           // the PC made it
+            michael && KokoroVoice.ready(context) -> kokoro(n) ?: if (mode == "sonos") record(n) else null
+            mode == "sonos" -> record(n)                                    // the phone's voice, for the speakers
+            else -> null                                                    // the phone's voice, live
+        }
+    }
+
+    /** Michael (Kokoro) right on this phone; its length goes into n["seconds"]. */
+    private fun kokoro(n: JSONObject): File? {
+        val f = File(context.cacheDir, "narrator-k-${n.optString("text").hashCode()}.wav")
+        if (!(f.length() > 1000 || KokoroVoice.synth(context, n.optString("text"), f))) return null
+        context.cacheDir.listFiles { x -> x.name.startsWith("narrator-k-") && x != f }?.forEach { it.delete() }
+        wavSeconds(f)?.let { n.put("seconds", it) }
+        return f
     }
 
     private fun download(path: String): File? = try {

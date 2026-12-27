@@ -29,8 +29,8 @@ android {
         applicationId = "io.github.latchdrift.vibedeck"
         minSdk = 26
         targetSdk = 36
-        versionCode = 48
-        versionName = "0.13.0-beta.12"
+        versionCode = 49
+        versionName = "0.13.0-beta.13"
         ndk {
             // 64-bit phones/tablets plus 32-bit ARM, which most Android TVs run
             // (Chaquopy ships 32-bit ARM only up to Python 3.11)
@@ -66,6 +66,17 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 
+    packaging {
+        jniLibs {
+            // sherpa-onnx (the narrator's Kokoro voice): only the 64-bit JNI + ONNX Runtime;
+            // 32-bit devices and TVs keep the system voice
+            excludes += listOf(
+                "lib/armeabi-v7a/libsherpa-onnx-jni.so", "lib/armeabi-v7a/libonnxruntime.so",
+                "lib/*/libsherpa-onnx-c-api.so", "lib/*/libsherpa-onnx-cxx-api.so",
+            )
+        }
+    }
+
     dependenciesInfo {
         // no Google-encrypted dependency blob in the APK (cleaner for F-Droid later)
         includeInApk = false
@@ -89,7 +100,22 @@ chaquopy {
     }
 }
 
+// sherpa-onnx 1.12.21 (Apache-2.0, https://github.com/k2-fsa/sherpa-onnx): runs the
+// Kokoro voice on the phone. Fetched once from its official mirror and checked.
+val sherpaAar = file("libs/sherpa-onnx-1.12.21.aar")
+if (!sherpaAar.exists()) {
+    sherpaAar.parentFile.mkdirs()
+    val tmp = file("libs/sherpa-onnx.download")
+    java.net.URI("https://huggingface.co/csukuangfj/sherpa-onnx-libs/resolve/main/android/aar/sherpa-onnx-1.12.21.aar")
+        .toURL().openStream().use { inp -> tmp.outputStream().use { inp.copyTo(it) } }
+    val sha = java.security.MessageDigest.getInstance("SHA-256").digest(tmp.readBytes())
+        .joinToString("") { "%02x".format(it) }
+    check(sha == "4ce353cda9ab9e4c2e398dfd45aeb43cca1b5f97279051d354ebcdbd043e74ef") { "sherpa-onnx AAR checksum mismatch: $sha" }
+    tmp.renameTo(sherpaAar)
+}
+
 dependencies {
+    implementation(files("libs/sherpa-onnx-1.12.21.aar"))
     implementation("androidx.core:core-ktx:1.16.0")
     implementation("androidx.appcompat:appcompat:1.7.1")
     // MediaStyle for the "now playing" notification (⏮ ⏯ ⏭)

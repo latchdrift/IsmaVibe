@@ -34,7 +34,7 @@
      "<b>Kotlin y el WebView de Android</b>, por la app de TV, tablet y celular que encuentra tu PC sola en la red.",
      "<b>Windows y su captura de audio por proceso</b>, que manda a la TV solo el sonido de Pear, nada más, y su mezclador, que deja manejar el volumen de Pear desde la consola.",
      "<b><a href=\"https://github.com/features/actions\" target=\"_blank\" rel=\"noopener\">GitHub Actions</a></b>, que compila y firma cada versión en la nube, y <b><a href=\"https://github.com/ImranR98/Obtainium\" target=\"_blank\" rel=\"noopener\">Obtainium</a></b>, que se la lleva a todos sin tiendas de por medio.",
-     "<b><a href=\"https://huggingface.co/hexgrad/Kokoro-82M\" target=\"_blank\" rel=\"noopener\">Kokoro</a></b> y <b><a href=\"https://github.com/thewh1teagle/kokoro-onnx\" target=\"_blank\" rel=\"noopener\">kokoro-onnx</a></b>, la voz libre que le da vida al narrador en el PC.",
+     "<b><a href=\"https://huggingface.co/hexgrad/Kokoro-82M\" target=\"_blank\" rel=\"noopener\">Kokoro</a></b> y <b><a href=\"https://github.com/thewh1teagle/kokoro-onnx\" target=\"_blank\" rel=\"noopener\">kokoro-onnx</a></b>, la voz libre que le da vida al narrador, y <b><a href=\"https://github.com/k2-fsa/sherpa-onnx\" target=\"_blank\" rel=\"noopener\">sherpa-onnx</a></b> y <b><a href=\"https://github.com/espeak-ng/espeak-ng\" target=\"_blank\" rel=\"noopener\">eSpeak NG</a></b>, que la hacen hablar también desde el celular y la tablet.",
      "<b><a href=\"https://www.goatcounter.com\" target=\"_blank\" rel=\"noopener\">GoatCounter</a></b>, por contar usuarios activos sin recoger un solo dato personal."
     ]
    ],
@@ -82,7 +82,7 @@
      "<b>Kotlin and Android's WebView</b>, for the TV, tablet and phone app that finds your PC on the network by itself.",
      "<b>Windows and its per-process audio capture</b>, which sends only Pear's sound to the TV and nothing else, and its mixer, which lets the deck set Pear's volume.",
      "<b><a href=\"https://github.com/features/actions\" target=\"_blank\" rel=\"noopener\">GitHub Actions</a></b>, which builds and signs every version in the cloud, and <b><a href=\"https://github.com/ImranR98/Obtainium\" target=\"_blank\" rel=\"noopener\">Obtainium</a></b>, which delivers it to everyone without app stores.",
-     "<b><a href=\"https://huggingface.co/hexgrad/Kokoro-82M\" target=\"_blank\" rel=\"noopener\">Kokoro</a></b> and <b><a href=\"https://github.com/thewh1teagle/kokoro-onnx\" target=\"_blank\" rel=\"noopener\">kokoro-onnx</a></b>, the free voice that brings the narrator to life on a PC.",
+     "<b><a href=\"https://huggingface.co/hexgrad/Kokoro-82M\" target=\"_blank\" rel=\"noopener\">Kokoro</a></b> and <b><a href=\"https://github.com/thewh1teagle/kokoro-onnx\" target=\"_blank\" rel=\"noopener\">kokoro-onnx</a></b>, the free voice that brings the narrator to life, and <b><a href=\"https://github.com/k2-fsa/sherpa-onnx\" target=\"_blank\" rel=\"noopener\">sherpa-onnx</a></b> and <b><a href=\"https://github.com/espeak-ng/espeak-ng\" target=\"_blank\" rel=\"noopener\">eSpeak NG</a></b>, which make it speak from phones and tablets too.",
      "<b><a href=\"https://www.goatcounter.com\" target=\"_blank\" rel=\"noopener\">GoatCounter</a></b>, for counting active users without collecting a single piece of personal data."
     ]
    ],

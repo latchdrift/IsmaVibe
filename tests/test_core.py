@@ -1843,6 +1843,10 @@ def test_narration_endpoint_text_and_duck(tmp_path):
     assert e.duck(True)["ok"] and e.bridge.state()["volume"] < vol
     assert e.duck(True)["ok"] is False                     # already down: never lower it twice
     assert e.duck(False)["ok"] and e.bridge.state()["volume"] == vol
+    # with Kokoro chosen but no Kokoro here (the app), it says so: the phone makes Michael itself
+    e.narr_cfg["voice"] = "kokoro"
+    n = e.narrated("en")
+    assert n["voice"] == "kokoro" and n["audio"] == ""
 
 
 def test_narrator_facts_from_musicbrainz_answers():

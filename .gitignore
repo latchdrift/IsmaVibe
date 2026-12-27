@@ -41,3 +41,6 @@ vibedeck-pear.json
 # narrator: band lineups cache and the Kokoro voice model (downloaded on the PC)
 vibedeck-lineup.json
 kokoro/
+
+# sherpa-onnx AAR (downloaded by the Gradle build)
+android/app/libs/

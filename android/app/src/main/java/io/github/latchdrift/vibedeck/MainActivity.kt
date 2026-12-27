@@ -360,6 +360,9 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface fun setNarrator(on: Boolean) { NarratorEngine.current?.turn(on) }
         @JavascriptInterface fun narratorOn(): Boolean = NarratorEngine.current?.on ?: false
         @JavascriptInterface fun narratorTalking(): Boolean = NarratorEngine.current?.talking ?: false
+        /** Michael (Kokoro) on this device: {supported, state, progress, mb, error}. */
+        @JavascriptInterface fun kokoroInfo(): String = KokoroVoice.info(this@MainActivity)
+        @JavascriptInterface fun kokoroPrepare() = KokoroVoice.prepare(this@MainActivity)
         /** The narrator, with this device's voice (lang = es | en). */
         @JavascriptInterface fun speak(text: String, lang: String) = handler.post { narrator().speak(text, lang) }.let { }
         @JavascriptInterface fun stopSpeaking() = handler.post { narratorObj?.stop() }.let { }

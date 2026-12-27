@@ -19,6 +19,7 @@
 
   // whole paragraphs with their bold parts (the quick guide, the setup page)
   const HTML = {
+    "Michael (Kokoro) habla desde este dispositivo, también por los Sonos. Se descarga una vez (unos <span id=\"kokomb\">122</span> MB, mejor con Wi‑Fi) y después funciona sin internet. Por cada canción usa el procesador unos segundos, mucho antes de hablar. Solo en inglés; en español se usa la voz del sistema.": "Michael (Kokoro) speaks from this device, through the Sonos too. It downloads once (about <span id=\"kokomb\">122</span> MB, better on Wi‑Fi) and then works offline. For each song it uses the processor for a few seconds, well before speaking. English only; in Spanish the system voice is used.",
     "Necesitas la app de YouTube Music con una cuenta <b>Premium</b>: sin Premium, YouTube Music se pausa cuando no está en pantalla, y aquí la pantalla la ocupa IsmaVibe. La primera vez Android te pedirá dar a IsmaVibe el <b>acceso a notificaciones</b>: no lee tus notificaciones, es la única forma en que Android le deja ver y controlar lo que suena.": "You need the YouTube Music app with a <b>Premium</b> account: without Premium, YouTube Music pauses when it's not on screen, and here the screen is IsmaVibe's. The first time, Android will ask you to give IsmaVibe <b>notification access</b>: it doesn't read your notifications, it's the only way Android lets it see and control what's playing.",
     "En este modo IsmaVibe maneja YouTube Music a través de <a href=\"https://github.com/pear-devs/pear-desktop\" target=\"_blank\" rel=\"noopener\">Pear Desktop</a>, la app libre que la comunidad construyó porque YouTube Music no ofrece una API.": "In this mode IsmaVibe drives YouTube Music through <a href=\"https://github.com/pear-devs/pear-desktop\" target=\"_blank\" rel=\"noopener\">Pear Desktop</a>, the free app the community built because YouTube Music offers no API.",
     "Como enlace de vuelta (backlink) puedes usar la página del proyecto: <b>github.com/latchdrift/IsmaVibe#credits</b>.": "As the backlink you can use the project's page: <b>github.com/latchdrift/IsmaVibe#credits</b>.",
@@ -74,6 +75,9 @@
 
   // single texts: buttons, labels, titles, messages
   const TXT = {
+    "Michael · Kokoro (voz natural, en este dispositivo)": "Michael · Kokoro (natural voice, on this device)",
+    "✅ Michael listo en este dispositivo.": "✅ Michael is ready on this device.",
+    "Guardado. Descargando a Michael (puedes volver a la consola mientras tanto; hasta que termine habla la voz del sistema).": "Saved. Downloading Michael (you can go back to the console meanwhile; until it's done the system voice speaks).",
     "Mis favoritas: las canciones que guardaste con ♥": "My favorites: the songs you saved with ♥", "Favoritas": "Favorites",
     "Guardar en favoritas": "Save to favorites", "Quitar de favoritas": "Remove from favorites",
     "Poner todas al final de la cola": "Add them all to the end of the queue", "＋ Todas": "＋ All",
@@ -202,6 +206,8 @@
 
   // texts built with data: [regex on the whole text, English]
   const PAT = [
+    [/^Descargando a Michael… (\d+) %$/, "Downloading Michael… $1 %"],
+    [/^No se pudo descargar la voz: (.*) \(vuelve a Guardar para reintentar\)$/, "Couldn't download the voice: $1 (Save again to retry)"],
     [/^(.*)Solo artistas de (.+)$/, "$1Only artists from $2"],
     [/^✓ Agregada en el puesto (\d+)(.*)$/, "✓ Added at position $1$2"],
     [/^⚡ Auto-DJ agregó: (.*)$/, "⚡ Auto-DJ added: $1"],
