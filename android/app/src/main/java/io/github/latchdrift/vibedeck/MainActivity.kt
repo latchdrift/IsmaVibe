@@ -354,6 +354,12 @@ class MainActivity : AppCompatActivity() {
             scan()
         }.let { }
         @JavascriptInterface fun isRemote(): Boolean = mode == "pc"
+        /** The narrator lives in the background service (it keeps talking with the app in the
+         *  background). True when that service runs here; on a TV showing a PC it doesn't. */
+        @JavascriptInterface fun nativeNarrator(): Boolean = NarratorEngine.current != null
+        @JavascriptInterface fun setNarrator(on: Boolean) { NarratorEngine.current?.setOn(on) }
+        @JavascriptInterface fun narratorOn(): Boolean = NarratorEngine.current?.on ?: false
+        @JavascriptInterface fun narratorTalking(): Boolean = NarratorEngine.current?.talking ?: false
         /** The narrator, with this device's voice (lang = es | en). */
         @JavascriptInterface fun speak(text: String, lang: String) = handler.post { narrator().speak(text, lang) }.let { }
         @JavascriptInterface fun stopSpeaking() = handler.post { narratorObj?.stop() }.let { }

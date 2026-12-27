@@ -48,6 +48,11 @@ class VibeDeckService : Service() {
     @Volatile private var poller: Thread? = null
     @Volatile private var running = false
 
+    // the narrator: runs here so it keeps working with the app in the background
+    private val narrator by lazy { NarratorEngine(this) { base } }
+    @Volatile private var narrTicker: Thread? = null
+    private var narrLock: PowerManager.WakeLock? = null
+
     // what the notification shows now
     private var lastKey = ""
     private var artFor = ""
@@ -78,6 +83,8 @@ class VibeDeckService : Service() {
             releaseLocks()
         }
         startPolling()
+        NarratorEngine.current = narrator
+        startNarrator()
         return START_STICKY
     }
 
@@ -211,12 +218,14 @@ class VibeDeckService : Service() {
             return
         }
         missed = 0
+        try { narrator.feed(n) } catch (e: Exception) { Log.d(TAG, "narrator feed failed", e) }
         val songKey = n.optString("title") + "|" + n.optString("artist")
         if (songKey != artFor) {
             artFor = songKey
             art = loadArt(n.optString("art"))
         }
-        val key = n.toString()
+        // the notification only redraws when what it shows changes (not the song's position)
+        val key = JSONObject(n.toString()).apply { remove("position"); remove("duration") }.toString()
         if (key == lastKey) return
         lastKey = key
         show(build(n))
@@ -311,8 +320,39 @@ class VibeDeckService : Service() {
         serverThread = null
     }
 
+    /** Keeps time for the narrator every half second (cheap: no network unless it's time). */
+    private fun startNarrator() {
+        if (narrTicker?.isAlive == true) return
+        narrTicker = Thread({
+            while (running) {
+                try {
+                    narrator.tick()
+                    narratorLock(narrator.on)
+                } catch (e: Exception) { Log.d(TAG, "narrator tick failed", e) }
+                try { Thread.sleep(500) } catch (_: InterruptedException) {}
+            }
+        }, "vibedeck-narrator").apply { isDaemon = true; start() }
+    }
+
+    /** With the narrator on, keep the CPU awake (screen off) so it talks on time. */
+    private fun narratorLock(on: Boolean) {
+        if (on && narrLock == null) {
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            narrLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "vibedeck:narrator").apply {
+                setReferenceCounted(false); acquire()
+            }
+        } else if (!on && narrLock != null) {
+            narrLock?.let { if (it.isHeld) it.release() }
+            narrLock = null
+        }
+    }
+
     override fun onDestroy() {
         running = false
+        narrTicker?.interrupt()
+        narrator.release()
+        if (NarratorEngine.current === narrator) NarratorEngine.current = null
+        narratorLock(false)
         poller?.interrupt()
         stopServer()
         releaseLocks()

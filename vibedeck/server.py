@@ -456,7 +456,11 @@ class Engine:
                 "title": st.get("title", ""), "artist": st.get("artist", ""),
                 "playing": st.get("state") in ("PLAYING", "TRANSITIONING"),
                 "autodj": adj, "filter": self.filter, "country": self.country_filter,
-                "next": nxt, "next_by": by, "art": st.get("art", "") if st.get("title") else ""}
+                "next": nxt, "next_by": by, "art": st.get("art", "") if st.get("title") else "",
+                # for the narrator in the Android service (it keeps time while the app is in the background)
+                "key": f"{st.get('artist', '')}|{st.get('title', '')}" if st.get("title") else "",
+                "position": st.get("position") or 0, "duration": st.get("duration") or 0,
+                "state": st.get("state", "")}
 
     # ------------------------------------------------------------ the narrator
     def _song_for_narration(self, song: dict) -> dict:
