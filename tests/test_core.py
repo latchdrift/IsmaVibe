@@ -2036,3 +2036,94 @@ def test_sonos_clip_said_once_when_several_screens_announce(monkeypatch):
     assert e.play_clip(b"RIFF")["speakers"] == 2
     assert e.play_clip(b"RIFF").get("dup")            # a second screen, same moment
     assert sent == [42]                               # once, a bit louder than the music (30)
+
+
+class _FakeResp:
+    def __init__(self, data, status=200):
+        self._d, self.status_code = data, status
+
+    def json(self):
+        return self._d
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise RuntimeError(f"HTTP {self.status_code}")
+
+
+class _FakeHttp:
+    def __init__(self, answer):
+        self.answer, self.posts = answer, []
+
+    def post(self, url, json=None, headers=None, timeout=None, **kw):
+        self.posts.append((url, json, headers or {}))
+        return _FakeResp(self.answer(url, json))
+
+    def get(self, url, timeout=None):
+        return _FakeResp({"models": [{"name": "gemma3:4b"}]})
+
+
+def test_narrator_ai_checks_what_it_writes():
+    from vibedeck.narrator_ai import DialogAI
+    song = {"title": "For Whom the Bell Tolls", "artist": "Metallica", "bpm": 104, "genre": "Rock / Thrash metal"}
+    facts = {"year": 1984, "kind": "group", "lineup": {"vocals": ["James Hetfield"], "drums": ["Lars Ulrich"]}}
+    ok = DialogAI.valid("Here's another classic from James! For Whom the Bell Tolls by Metallica, straight outta ’84. "
+                        "Lars Ulrich on the drums, 104 BPM of thrash. It's IsmaVibe Radio!", song, facts)
+    assert ok == ""
+    assert DialogAI.valid("For Whom the Bell Tolls by Metallica, number 1 in 1986!", song, facts).startswith("number")
+    assert DialogAI.valid("Next, For Whom the Bell Tolls by Metallica with Kirk Hammett shredding.", song, facts) == \
+        "unknown name Kirk"
+    assert DialogAI.valid("Metallica rocks.", song, facts) == "2 words"
+    assert DialogAI.valid("Up next, a classic from James for you on IsmaVibe Radio, enjoy it.", song, facts) == "no title"
+    assert DialogAI.clean('**"Coming up: For Whom the Bell Tolls!"**') == "Coming up: For Whom the Bell Tolls!"
+
+
+def test_narrator_ai_ollama_and_gemini_requests(tmp_path):
+    from vibedeck.narrator_ai import DialogAI
+    song = {"title": "These Days", "artist": "Bon Jovi", "bpm": 90, "genre": "Rock"}
+    facts = {"year": 1995, "kind": "group", "lineup": {"vocals": ["Jon Bon Jovi"]}}
+    good = "Here's a classic from Jon: These Days by Bon Jovi, from 1995. Easy now, about 90 BPM. Stay with IsmaVibe Radio!"
+    http = _FakeHttp(lambda url, j: {"response": good} if "11434" in url else
+                     {"candidates": [{"content": {"parts": [{"text": "thinking…", "thought": True}, {"text": good}]}}]})
+    ai = DialogAI(tmp_path / "vibedeck-dialog.json", session=http)
+    cfg = {"narrator_dialog": "ollama"}
+    assert ai.write(cfg, song, facts, "en", True, "Coming up: Bon Jovi.") == good
+    url, body, _ = http.posts[-1]
+    assert url.endswith("/api/generate") and body["model"] == "gemma3:4b" and "Jon Bon Jovi" in body["prompt"]
+    assert "Use ONLY the facts below" in body["prompt"] and "Year: 1995" in body["prompt"]
+    assert ai.write(cfg, song, facts, "en", True, "x") == good and len(http.posts) == 1      # asked once per song
+    assert DialogAI(tmp_path / "vibedeck-dialog.json", session=http).write(cfg, song, facts, "en", True, "x") == good
+    gcfg = {"narrator_dialog": "gemini", "gemini_api_key": "k-123"}
+    assert ai.write(gcfg, song, facts, "en", True, "x") == good                              # thoughts left out
+    url, body, headers = http.posts[-1]
+    assert "generativelanguage.googleapis.com" in url and headers["x-goog-api-key"] == "k-123" and "k-123" not in url
+    assert ai.write({"narrator_dialog": "gemini"}, song, facts, "en", False, "x") == ""        # no key: templates
+    assert ai.write({"narrator_dialog": "templates"}, song, facts, "en", False, "x") == ""
+    # a made-up fact: the template speaks
+    bad = DialogAI(None, session=_FakeHttp(lambda u, j: {"response": "These Days by Bon Jovi, with Richie Sambora on guitar!"}))
+    assert bad.write(cfg, song, facts, "en", True, "x") == ""
+    assert ai.ollama_status(cfg)["has_model"] is True
+
+
+def test_narration_uses_the_ai_line_or_falls_back(tmp_path):
+    from vibedeck.demo import DemoBridge, DemoTidal
+    from vibedeck.server import Engine, LastFm
+    from vibedeck.narrator import Facts
+    from vibedeck.narrator_ai import DialogAI
+
+    class FakeGenres:
+        def get(self, isrc, title, artist):
+            return {"main": "Rock", "subs": []}
+    e = Engine(DemoBridge(), DemoTidal(), LastFm(""))
+    e.mode, e.features, e.genres, e.demo = "sonos", None, FakeGenres(), False
+    e.facts = Facts(FakeGenres())
+    e.narr_cfg, e._narr, e.kokoro = {"voice": "system", "es": "", "en": "", "level": "louder"}, {}, None
+    st = e.bridge.state()
+    line = f"Rolling on IsmaVibe Radio with {st['artist']} and {st['title']}, pure rock right here."
+    e.dialog = DialogAI(None, session=_FakeHttp(lambda u, j: {"response": line}))
+    e.dialog_cfg = {"narrator_dialog": "ollama"}
+    n = e.narrated("en")
+    assert n["text"] == line and n["by"] == "ai"
+    e._narr = {}
+    e.dialog = DialogAI(None, session=_FakeHttp(lambda u, j: {"response": "Totally invented Grammy winner!"}))
+    n = e.narrated("en")
+    assert n["by"] == "template" and st["title"] in n["text"]

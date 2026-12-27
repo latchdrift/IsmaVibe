@@ -31,7 +31,8 @@ from .vibe import annotate, camelot
 from .genres import family_label, genre_fit
 from .artist_info import ArtistInfo, DemoArtistInfo
 from . import tv_audio
-from .narrator import Facts, script as narrator_script
+from .narrator import Facts, clean_title, script as narrator_script
+from .narrator_ai import DialogAI
 
 log = logging.getLogger("vibedeck")
 STATIC = Path(__file__).parent / "static"
@@ -230,6 +231,13 @@ class Engine:
                          "lang": "es" if cfg.get("narrator_lang") == "es" else "en",   # English by default
                          "es": cfg.get("narrator_voice_es") or "", "en": cfg.get("narrator_voice_en") or ""}
         self._narr = {}
+        # the narrator's lines by an AI (Ollama on this PC, or Gemini with the user's key)
+        if getattr(self, "dialog", None) is None:
+            self.dialog = DialogAI(None if self.demo else base / "vibedeck-dialog.json")
+        self.dialog_cfg = {k: cfg.get(k) or "" for k in ("narrator_dialog", "ollama_model", "ollama_url",
+                                                          "gemini_api_key", "gemini_model")}
+        if on_android() and self.dialog_cfg["narrator_dialog"] == "ollama":
+            self.dialog_cfg["narrator_dialog"] = "templates"      # Ollama runs on a PC
         self.heartbeat = None if self.demo else Heartbeat(base / "vibedeck-id.json", self.mode, __version__)
         # favorite songs, kept on the PC and shared by every screen
         self.favorites = Favorites(None if self.demo else base / "vibedeck-favorites.json")
@@ -530,9 +538,9 @@ class Engine:
             except Exception as e:  # noqa: BLE001
                 log.info("narrator facts failed: %s", e)
                 facts = {}
-            hit = {"key": key, "text": narrator_script(info, facts, lang, prev_bpm, upcoming=upcoming,
-                                                          prev_artist=prev_artist),
-                   "lang": lang, "bpm": info["bpm"]}
+            text = narrator_script(info, facts, lang, prev_bpm, upcoming=upcoming, prev_artist=prev_artist)
+            ai = self._ai_line(info, facts, lang, upcoming, text, prev_bpm, prev_artist)
+            hit = {"key": key, "text": ai or text, "lang": lang, "bpm": info["bpm"], "by": "ai" if ai else "template"}
             self._narr[(key, lang, upcoming)] = hit
             if len(self._narr) > 60:
                 self._narr.pop(next(iter(self._narr)))
@@ -544,6 +552,32 @@ class Engine:
             self._narr_audio = getattr(self, "_narr_audio", {})
             self._narr_audio[f"{zlib.crc32(hit['text'].encode('utf-8')):x}"] = (hit["text"], lang)
         return out
+
+    def _ai_line(self, info: dict, facts: dict, lang: str, upcoming: bool, template: str,
+                 prev_bpm=None, prev_artist: str = "") -> str:
+        """The AI's version of the line, or '' (the template speaks)."""
+        dc = getattr(self, "dialog_cfg", None) or {}
+        if dc.get("narrator_dialog") not in ("ollama", "gemini") or getattr(self, "dialog", None) is None:
+            return ""
+        title, feat = clean_title(info.get("title", ""))
+        artist = (info.get("artist") or "").split(",")[0].strip()
+        bpm, year = info.get("bpm"), int(facts.get("year") or 0)
+        move = ""
+        if prev_bpm and bpm:
+            r = float(bpm) / float(prev_bpm)
+            r = r * 2 if r < 0.6 else r / 2 if r > 1.7 else r
+            move = "faster, more energy" if r > 1.07 else "slower, calmer" if r < 0.93 else "same groove"
+        now = time.localtime()
+        hints = {"Move from the last song": move if upcoming else "",
+                 "Same artist as the song on now": "yes" if upcoming and prev_artist and
+                 prev_artist.split(",")[0].strip().lower() == artist.lower() else "",
+                 "It's a classic (20+ years old)": "yes" if year and now.tm_year - year >= 20 else "",
+                 "Right now": time.strftime("%A", now) + " " + ("morning" if 5 <= now.tm_hour < 12 else "afternoon"
+                                                                 if now.tm_hour < 18 and now.tm_hour >= 12 else "evening"
+                                                                 if 18 <= now.tm_hour < 21 else "night")}
+        song = {"title": title, "artist": artist, "feat": feat, "bpm": bpm,
+                "genre": ", ".join(x for x in (info.get("genre"), info.get("sub")) if x)}
+        return self.dialog.write(dc, song, facts, lang, upcoming, template, hints)
 
     def narrated(self, lang: str = "", which: str = "now") -> dict:
         """What the narrator says, in the language set in Settings (English by default).
@@ -938,6 +972,12 @@ def make_handler(engine: Engine):
                     self.end_headers()
                     self.wfile.write(clip[1])
                     return None
+                if u.path == "/api/dialog":        # the narrator's AI: Ollama on this PC / Gemini
+                    dc = getattr(engine, "dialog_cfg", {}) or {}
+                    out = {"dialog": dc.get("narrator_dialog") or "templates", "gemini_key_set": bool(dc.get("gemini_api_key"))}
+                    if not on_android():
+                        out["ollama"] = engine.dialog.ollama_status(dc)
+                    return self._json(out)
                 if u.path == "/api/narrator":
                     k = getattr(engine, "kokoro", None)
                     return self._json(dict(k.status() if k else {"state": "unavailable"}, voice=engine.narr_cfg["voice"]))
@@ -1086,6 +1126,18 @@ def make_handler(engine: Engine):
                     else:
                         raise ValueError("action must be access or app")
                     return self._json({"ok": True})
+                if u.path == "/api/dialog":         # {"action": "pull"} the Ollama model, {"action": "test"} a line
+                    act = b.get("action")
+                    if act == "pull":
+                        if on_android():
+                            raise ValueError("Ollama runs on a PC")
+                        return self._json(engine.dialog.ollama_pull(engine.dialog_cfg))
+                    if act == "test":
+                        engine._narr = {}
+                        engine.dialog._cache.clear()
+                        n = engine.narration(engine.narr_cfg.get("lang", "en"))
+                        return self._json({"text": n.get("text", ""), "by": n.get("by", "template")})
+                    raise ValueError("action must be pull or test")
                 if u.path == "/api/narrator":       # {"action": "prepare"}: install + download Kokoro
                     k = getattr(engine, "kokoro", None)
                     if not k:
@@ -1112,8 +1164,9 @@ def make_handler(engine: Engine):
 EDITABLE = ("player", "room", "speaker_ip", "tidal_client_id", "tidal_client_secret",
             "country", "pear_host", "pear_port", "language",
             "narrator_voice", "narrator_voice_es", "narrator_voice_en", "narrator_lang", "narrator_level",
+            "narrator_dialog", "ollama_model", "gemini_api_key", "gemini_model",
             "lastfm_api_key", "getsongbpm_api_key", "demo", "auto_match", "bpm_range")
-SECRETS = ("tidal_client_secret", "lastfm_api_key", "getsongbpm_api_key")
+SECRETS = ("tidal_client_secret", "lastfm_api_key", "getsongbpm_api_key", "gemini_api_key")
 
 
 BPM_RANGES = ("off", "78-156", "90-180")
@@ -1155,7 +1208,8 @@ def public_config(engine) -> dict:
     k = getattr(engine, "kokoro", None)
     out["narrator"] = {"voice": cfg.get("narrator_voice") or "system", "kokoro": k.status()["state"] if k else "unavailable",
                        "lang": "es" if cfg.get("narrator_lang") == "es" else "en", "level": narr_level(cfg),
-                       "es": cfg.get("narrator_voice_es") or "", "en": cfg.get("narrator_voice_en") or ""}
+                       "es": cfg.get("narrator_voice_es") or "", "en": cfg.get("narrator_voice_en") or "",
+                       "dialog": cfg.get("narrator_dialog") or "templates"}
     out["pear_port"] = cfg.get("pear_port") or 26538
     out["pear_host"] = cfg.get("pear_host") or "127.0.0.1"
     return out
@@ -1175,6 +1229,8 @@ def save_config(engine, body: dict) -> dict:
             continue
         if k == "narrator_voice" and v not in ("system", "kokoro"):
             continue
+        if k == "narrator_dialog" and v not in ("templates", "ollama", "gemini"):
+            raise ValueError("narrator_dialog must be templates, ollama or gemini")
         if k == "narrator_level" and v not in NARR_LEVELS:
             raise ValueError("narrator_level must be same, louder or loudest")
         if k == "narrator_lang" and v not in ("es", "en"):

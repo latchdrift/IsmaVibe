@@ -44,3 +44,6 @@ kokoro/
 
 # sherpa-onnx AAR (downloaded by the Gradle build)
 android/app/libs/
+
+# the narrator AI's lines (cache)
+vibedeck-dialog.json

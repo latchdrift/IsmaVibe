@@ -186,6 +186,25 @@ button{flex:1;padding:15px;border-radius:14px;border:0;font:inherit;font-weight:
         <div><label for="narrator_voice_en">Voz en inglés</label><select id="narrator_voice_en"></select></div>
       </div>
       <p id="kokostate" style="margin:10px 0 0;font-size:13px"></p>
+      <label style="margin-top:16px">Lo que dice el locutor</label>
+      <div class="fx" id="narrdialog" style="margin-bottom:8px">
+        <label><input type="radio" name="narrdialog" value="templates"><span>Frases de IsmaVibe</span></label>
+        <label id="dlgolab"><input type="radio" name="narrdialog" value="ollama"><span>IA en este PC (Ollama)</span></label>
+        <label><input type="radio" name="narrdialog" value="gemini"><span>IA en la nube (Gemini)</span></label>
+      </div>
+      <p id="dlgintro" style="margin:6px 0 0;font-size:12px">Con IA, cada presentación la escribe una IA como un locutor en vivo, con los datos que IsmaVibe ya tiene (canción, año, banda, BPM). Se revisa antes de decirla: si inventa algo o tarda, habla el locutor de siempre.</p>
+      <div id="dlgo" hidden style="margin-top:10px">
+        <p style="margin:0 0 8px;font-size:12px">Gratis y sin internet: corre en este PC con <a href="https://ollama.com/download" target="_blank" rel="noopener">Ollama</a>. Usa la tarjeta de video unos segundos por canción (o el procesador si no hay una).</p>
+        <label for="ollama_model">Modelo</label><input id="ollama_model" placeholder="gemma3:4b" autocomplete="off" spellcheck="false">
+        <p id="dlgost" style="margin:8px 0 0;font-size:13px"></p>
+        <button class="sec" id="dlgpull" type="button" hidden style="width:100%;padding:11px;font-size:14px;margin-top:8px">Descargar el modelo</button>
+      </div>
+      <div id="dlgg" hidden style="margin-top:10px">
+        <p style="margin:0 0 8px;font-size:12px">Gratis con tu propia llave de <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> (el plan gratis alcanza para muchas horas de música al día). Solo se envía el nombre de la canción y sus datos; en el plan gratis Google puede usarlos para mejorar sus productos.</p>
+        <label for="gemini_api_key">Llave de Gemini</label><input type="password" id="gemini_api_key" autocomplete="off" spellcheck="false">
+      </div>
+      <button class="sec" id="dlgtest" type="button" style="width:100%;padding:11px;font-size:14px;margin-top:12px">Probar una presentación</button>
+      <p id="dlgsample" style="margin:8px 0 0;font-size:13px"></p>
     </div>
 
     <div class="card">
@@ -341,6 +360,11 @@ async function loadNarr(c){
   if (r) r.checked = true;
   const nl = document.querySelector(`input[name=narrlang][value="${n.lang || "en"}"]`); if (nl) nl.checked = true;
   const nv = document.querySelector(`input[name=narrlevel][value="${n.level || "louder"}"]`); if (nv) nv.checked = true;
+  const dk = n.dialog === "ollama" && CFG.android ? "templates" : (n.dialog || "templates");
+  const dr = document.querySelector(`input[name=narrdialog][value="${dk}"]`); if (dr) dr.checked = true;
+  $("#ollama_model").value = c.ollama_model || "";
+  $("#gemini_api_key").placeholder = c.gemini_api_key_set ? "•••••• guardada (déjala vacía para no cambiarla)" : "Pega aquí tu llave";
+  syncDlg();
   if (devKoko()) devKokoStatus();
   else if (n.kokoro !== "unavailable"){
     const st = await kokoStatus();
@@ -355,6 +379,51 @@ async function loadNarr(c){
   syncNarr();
 }
 document.querySelectorAll("input[name=narrvoice],input[name=narrlang]").forEach(r => r.onchange = syncNarr);
+// ---- what the narrator says: templates, Ollama on this PC, Gemini with your key
+let dlgTimer = null;
+function dlgKind(){ const r = document.querySelector("input[name=narrdialog]:checked"); return r ? r.value : "templates"; }
+function syncDlg(){
+  const k = dlgKind();
+  $("#dlgolab").hidden = !!CFG.android;                 // Ollama runs on a PC
+  $("#dlgo").hidden = k !== "ollama"; $("#dlgg").hidden = k !== "gemini";
+  if (k === "ollama") dlgStatus();
+}
+async function dlgStatus(){
+  clearTimeout(dlgTimer);
+  try{
+    const st = await (await fetch("/api/dialog")).json(), o = st.ollama;
+    if (!o) return;
+    const model = $("#ollama_model").value.trim() || o.model;
+    let t = "", pull = false;
+    if (o.state === "pulling"){ t = `Descargando ${model}… ${Math.round((o.progress || 0) * 100)} %`; dlgTimer = setTimeout(dlgStatus, 1500); }
+    else if (!o.running) t = "Ollama no está abierto en este PC. Instálalo desde ollama.com y ábrelo.";
+    else if (o.state === "error") { t = "No se pudo descargar: " + o.error; pull = true; }
+    else if (!o.has_model) { t = `Ollama está listo, falta el modelo ${model} (unos 3 GB, una sola vez).`; pull = true; }
+    else t = `✅ Ollama listo con ${model}.`;
+    $("#dlgost").textContent = t; $("#dlgpull").hidden = !pull;
+  }catch(e){}
+}
+document.querySelectorAll("input[name=narrdialog]").forEach(r => r.onchange = syncDlg);
+$("#dlgpull").onclick = async () => {
+  await saveDlg();
+  await fetch("/api/dialog", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({action: "pull"})});
+  setTimeout(dlgStatus, 500);
+};
+async function saveDlg(){
+  const body = {narrator_dialog: dlgKind(), ollama_model: $("#ollama_model").value.trim()};
+  const g = $("#gemini_api_key").value.trim(); if (g) body.gemini_api_key = g;
+  await fetch("/api/config", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+}
+$("#dlgtest").onclick = async () => {
+  $("#dlgsample").textContent = "Escribiendo…";
+  try{
+    await saveDlg();
+    const r = await (await fetch("/api/dialog", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({action: "test"})})).json();
+    if (r.error) throw new Error(r.error);
+    const who = r.by === "ai" ? "🤖 IA: " : (dlgKind() === "templates" ? "" : "La IA no respondió a tiempo o inventó algo; habló el locutor de siempre: ");
+    $("#dlgsample").textContent = r.text ? who + "«" + r.text + "»" : "Pon una canción a sonar para probar.";
+  }catch(e){ $("#dlgsample").textContent = "No se pudo probar: " + e.message; }
+};
 $("#demo").onchange = syncDemo;
 $("#back").onclick = () => location.href = "/";
 $("#save").onclick = async () => {
@@ -374,6 +443,9 @@ $("#save").onclick = async () => {
   body.narrator_lang = nl ? nl.value : "en";
   const lv = document.querySelector("input[name=narrlevel]:checked");
   body.narrator_level = lv ? lv.value : "louder";
+  body.narrator_dialog = dlgKind();
+  body.ollama_model = $("#ollama_model").value.trim();
+  body.gemini_api_key = $("#gemini_api_key").value.trim();
   if (body.narrator_voice === "kokoro" && !devKoko()){
     body.narrator_voice_es = $("#narrator_voice_es").value; body.narrator_voice_en = $("#narrator_voice_en").value;
   }

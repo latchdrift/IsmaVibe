@@ -19,6 +19,8 @@
 
   // whole paragraphs with their bold parts (the quick guide, the setup page)
   const HTML = {
+    "Gratis y sin internet: corre en este PC con <a href=\"https://ollama.com/download\" target=\"_blank\" rel=\"noopener\">Ollama</a>. Usa la tarjeta de video unos segundos por canción (o el procesador si no hay una).": "Free and offline: it runs on this PC with <a href=\"https://ollama.com/download\" target=\"_blank\" rel=\"noopener\">Ollama</a>. It uses the graphics card for a few seconds per song (or the processor if there isn't one).",
+    "Gratis con tu propia llave de <a href=\"https://aistudio.google.com/apikey\" target=\"_blank\" rel=\"noopener\">Google AI Studio</a> (el plan gratis alcanza para muchas horas de música al día). Solo se envía el nombre de la canción y sus datos; en el plan gratis Google puede usarlos para mejorar sus productos.": "Free with your own key from <a href=\"https://aistudio.google.com/apikey\" target=\"_blank\" rel=\"noopener\">Google AI Studio</a> (the free plan covers many hours of music a day). Only the song's name and its facts are sent; on the free plan Google may use them to improve its products.",
     "Michael (Kokoro) habla desde este dispositivo, también por los Sonos. Se descarga una vez (unos <span id=\"kokomb\">122</span> MB, mejor con Wi‑Fi) y después funciona sin internet. Por cada canción usa el procesador unos segundos, mucho antes de hablar. Solo en inglés; en español se usa la voz del sistema.": "Michael (Kokoro) speaks from this device, through the Sonos too. It downloads once (about <span id=\"kokomb\">122</span> MB, better on Wi‑Fi) and then works offline. For each song it uses the processor for a few seconds, well before speaking. English only; in Spanish the system voice is used.",
     "Necesitas la app de YouTube Music con una cuenta <b>Premium</b>: sin Premium, YouTube Music se pausa cuando no está en pantalla, y aquí la pantalla la ocupa IsmaVibe. La primera vez Android te pedirá dar a IsmaVibe el <b>acceso a notificaciones</b>: no lee tus notificaciones, es la única forma en que Android le deja ver y controlar lo que suena.": "You need the YouTube Music app with a <b>Premium</b> account: without Premium, YouTube Music pauses when it's not on screen, and here the screen is IsmaVibe's. The first time, Android will ask you to give IsmaVibe <b>notification access</b>: it doesn't read your notifications, it's the only way Android lets it see and control what's playing.",
     "En este modo IsmaVibe maneja YouTube Music a través de <a href=\"https://github.com/pear-devs/pear-desktop\" target=\"_blank\" rel=\"noopener\">Pear Desktop</a>, la app libre que la comunidad construyó porque YouTube Music no ofrece una API.": "In this mode IsmaVibe drives YouTube Music through <a href=\"https://github.com/pear-devs/pear-desktop\" target=\"_blank\" rel=\"noopener\">Pear Desktop</a>, the free app the community built because YouTube Music offers no API.",
@@ -75,6 +77,13 @@
 
   // single texts: buttons, labels, titles, messages
   const TXT = {
+    "Lo que dice el locutor": "What the host says", "Frases de IsmaVibe": "IsmaVibe's phrases", "IA en este PC (Ollama)": "AI on this PC (Ollama)",
+    "IA en la nube (Gemini)": "AI in the cloud (Gemini)", "Modelo": "Model", "Descargar el modelo": "Download the model",
+    "Llave de Gemini": "Gemini key", "Probar una presentación": "Try an intro", "Escribiendo…": "Writing…",
+    "Pega aquí tu llave": "Paste your key here", "•••••• guardada (déjala vacía para no cambiarla)": "•••••• saved (leave it empty to keep it)",
+    "Ollama no está abierto en este PC. Instálalo desde ollama.com y ábrelo.": "Ollama isn't open on this PC. Install it from ollama.com and open it.",
+    "Pon una canción a sonar para probar.": "Play a song to try it.",
+    "Con IA, cada presentación la escribe una IA como un locutor en vivo, con los datos que IsmaVibe ya tiene (canción, año, banda, BPM). Se revisa antes de decirla: si inventa algo o tarda, habla el locutor de siempre.": "With AI, each intro is written by an AI like a live host, with the facts IsmaVibe already has (song, year, band, BPM). It's checked before it's said: if it makes something up or takes too long, the usual host speaks.",
     "Radio: el narrador, como un DJ de radio, anuncia la siguiente canción en este dispositivo. Tócalo para encenderlo o apagarlo": "Radio: the narrator, like a radio DJ, announces the next song on this device. Tap to turn it on or off",
     "Narrador de radio": "Radio narrator",
     "Volumen de la voz": "Voice volume", "Al nivel de la música": "Same as the music", "Un poco más alto": "A bit louder", "Bien por encima de la música": "Well above the music",
@@ -209,6 +218,12 @@
 
   // texts built with data: [regex on the whole text, English]
   const PAT = [
+    [/^🤖 IA: (.*)$/, "🤖 AI: $1"],
+    [/^Descargando (.+)… (\d+) %$/, "Downloading $1… $2 %"],
+    [/^Ollama está listo, falta el modelo (.+) \(unos 3 GB, una sola vez\)\.$/, "Ollama is ready; the model $1 is missing (about 3 GB, once)."],
+    [/^✅ Ollama listo con (.+)\.$/, "✅ Ollama ready with $1."],
+    [/^No se pudo descargar: (.*)$/, "Couldn't download: $1"], [/^No se pudo probar: (.*)$/, "Couldn't try it: $1"],
+    [/^La IA no respondió a tiempo o inventó algo; habló el locutor de siempre: (.*)$/, "The AI didn't answer in time or made something up; the usual host spoke: $1"],
     [/^Descargando a Michael… (\d+) %$/, "Downloading Michael… $1 %"],
     [/^No se pudo descargar la voz: (.*) \(vuelve a Guardar para reintentar\)$/, "Couldn't download the voice: $1 (Save again to retry)"],
     [/^(.*)Solo artistas de (.+)$/, "$1Only artists from $2"],
