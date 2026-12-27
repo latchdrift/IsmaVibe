@@ -13,7 +13,7 @@ Everything comes from data IsmaVibe already has or looks up once:
 Lookups share the MusicBrainz pacing (one request a second) and are cached in
 vibedeck-lineup.json. Nothing here needs an AI or an account: the phrases are
 templates, picked so the same song always sounds the same and different songs
-don't all start alike. What isn't known is simply left out.
+don't all start (or end, with a casual "Enjoy!", "Have fun!"…) alike. What isn't known is simply left out.
 """
 
 from __future__ import annotations
@@ -182,6 +182,19 @@ def script(song: dict, facts: dict, lang: str = "es", prev_bpm: float | None = N
             review += (", about " if review else "About ") + f"{round(float(bpm))} BPM"
     if review:
         lines.append(review + ".")
+
+    # 5. a send-off, like a radio DJ wishing you a good one
+    closer = {
+        "es": ["¡Disfrútala!", "¡A gozar!", "¡Que la disfrutes!", "Sube el volumen.", "Esta va para ti.",
+               "¡Pásala bien!", "¡A darle!", "Dale play a la vida.", "¡Que suene!", "Tú solo disfruta."],
+        "en": ["Enjoy!", "Have fun!", "Turn it up!", "This one's for you.", "Sit back and enjoy.",
+               "Let's go!", "Crank it up!", "Hope you love it.", "Enjoy the ride.", "Have a good one!",
+               "Feel it.", "You're gonna love this one."],
+    }[lang]
+    if move == "down":      # no "crank it up" right after slowing things down
+        closer = [c for c in closer if c not in ("Sube el volumen.", "¡A darle!", "¡Que suene!", "Turn it up!",
+                                                  "Let's go!", "Crank it up!")]
+    lines.append(_pick(closer, seed + "|bye"))
     return " ".join(lines)
 
 
