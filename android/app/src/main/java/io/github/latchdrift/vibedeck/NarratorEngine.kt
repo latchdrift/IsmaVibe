@@ -128,7 +128,11 @@ class NarratorEngine(private val context: Context, private val base: () -> Strin
             val n = JSONObject(get(base() + "api/narration?which=next"))
             if (n.optString("text").isEmpty() || k != key) return
             n.put("for", k)
-            planWav = n.optString("audio").takeIf { it.isNotEmpty() }?.let { download(it) }
+            planWav = when {
+                mode == "sonos" && n.optString("audio").isNotEmpty() -> null     // the server has it
+                mode == "sonos" -> record(n)                                     // the phone's voice, for the speakers
+                else -> n.optString("audio").takeIf { it.isNotEmpty() }?.let { download(it) }
+            }
             plan = n
         } catch (e: Exception) {
             Log.d(TAG, "narrator: nothing next", e)
@@ -143,7 +147,11 @@ class NarratorEngine(private val context: Context, private val base: () -> Strin
             presented = k
             val n = JSONObject(get(base() + "api/narration?which=now"))
             if (n.optString("text").isEmpty() || !on || k != key) return
-            val wav = n.optString("audio").takeIf { it.isNotEmpty() }?.let { download(it) }
+            val wav = when {
+                mode == "sonos" && n.optString("audio").isNotEmpty() -> null
+                mode == "sonos" -> record(n)
+                else -> n.optString("audio").takeIf { it.isNotEmpty() }?.let { download(it) }
+            }
             say(n, wav)
         } catch (e: Exception) {
             Log.d(TAG, "narrator: couldn't present this song", e)
@@ -162,7 +170,53 @@ class NarratorEngine(private val context: Context, private val base: () -> Strin
         Log.d(TAG, "narrator audio not downloaded, the phone's voice will speak", e); null
     }
 
-    private fun say(n: JSONObject, wav: File?) = main.post {
+    /** The phone's voice recorded to a WAV (waits up to 15 s); its length goes into n["seconds"]. */
+    private fun record(n: JSONObject): File? {
+        val f = File(context.cacheDir, "narrator-sonos-${n.optString("text").hashCode()}.wav")
+        val latch = java.util.concurrent.CountDownLatch(1)
+        var ok = false
+        main.post {
+            val t = tts ?: Narrator(context) { main.post { done() } }.also { tts = it }
+            t.record(n.optString("text"), n.optString("lang", "en"), f) { r -> ok = r; latch.countDown() }
+        }
+        latch.await(15, java.util.concurrent.TimeUnit.SECONDS)
+        if (!ok || !f.exists() || f.length() < 1000) return null
+        context.cacheDir.listFiles { x -> x.name.startsWith("narrator-sonos-") && x != f }?.forEach { it.delete() }
+        wavSeconds(f)?.let { n.put("seconds", it) }
+        return f
+    }
+
+    private fun wavSeconds(f: File): Double? = try {
+        val h = ByteArray(44)
+        f.inputStream().use { it.read(h) }
+        val rate = (h[24].toInt() and 0xFF) or ((h[25].toInt() and 0xFF) shl 8) or ((h[26].toInt() and 0xFF) shl 16)
+        val bytesPerSec = (h[28].toInt() and 0xFF) or ((h[29].toInt() and 0xFF) shl 8) or ((h[30].toInt() and 0xFF) shl 16)
+        if (rate > 0 && bytesPerSec > 0) (f.length() - 44).toDouble() / bytesPerSec else null
+    } catch (_: Exception) { null }
+
+    /** Sonos: the speakers play it over the music (they lower it themselves). */
+    private fun onSonos(n: JSONObject, wav: File?): Boolean {
+        val audio = n.optString("audio")
+        val res = try {
+            if (audio.isNotEmpty()) postJson("api/clip", JSONObject().put("k", audio.substringAfter("k=").substringBefore("&")))
+            else if (wav != null) postWav("api/clip", wav)
+            else null
+        } catch (e: Exception) { Log.d(TAG, "Sonos clip failed", e); null }
+        return res?.optBoolean("ok") == true
+    }
+
+    private fun say(n: JSONObject, wav: File?) {
+        if (mode == "sonos") {
+            Thread {
+                if (on && !talking && onSonos(n, wav)) {
+                    talking = true
+                    main.postDelayed({ talking = false }, ((n.optDouble("seconds", 8.0) + 0.5) * 1000).toLong())
+                } else sayHere(n, wav)          // the speakers didn't take it: this device talks
+            }.start()
+        } else sayHere(n, wav)
+    }
+
+    private fun sayHere(n: JSONObject, wav: File?) = main.post {
         if (!on || talking) return@post
         talking = true
         if (mode == "sonos" || mode == "pear") {
@@ -238,6 +292,29 @@ class NarratorEngine(private val context: Context, private val base: () -> Strin
     private fun get(url: String): String {
         val c = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 3000; readTimeout = 60000 }
         return try { c.inputStream.bufferedReader().use { it.readText() } } finally { c.disconnect() }
+    }
+
+    private fun postJson(path: String, body: JSONObject): JSONObject {
+        val c = (URL(base() + path).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"; doOutput = true; connectTimeout = 3000; readTimeout = 30000
+            setRequestProperty("Content-Type", "application/json")
+        }
+        return try {
+            c.outputStream.use { it.write(body.toString().toByteArray()) }
+            JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+        } finally { c.disconnect() }
+    }
+
+    private fun postWav(path: String, f: File): JSONObject {
+        val c = (URL(base() + path).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"; doOutput = true; connectTimeout = 3000; readTimeout = 30000
+            setRequestProperty("Content-Type", "audio/wav")
+            setFixedLengthStreamingMode(f.length())
+        }
+        return try {
+            c.outputStream.use { out -> f.inputStream().use { it.copyTo(out) } }
+            JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+        } finally { c.disconnect() }
     }
 
     private fun post(path: String, body: JSONObject) = try {

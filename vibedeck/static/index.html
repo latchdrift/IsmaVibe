@@ -1067,6 +1067,12 @@ function say(n){
   (async () => {
     try {
       $("#narr").classList.add("talk");
+      // Sonos: the voice comes out of the speakers (Sonos lowers the music by itself)
+      if (MODE === "sonos" && n.audio){
+        const k = (n.audio.split("k=")[1] || "").split("&")[0];
+        const r = await api("/api/clip", {k}).catch(() => null);
+        if (r && r.ok){ setTimeout(done, ((n.seconds || 8) + 0.5) * 1000); return; }
+      }
       if (ducks()){ ducked = true; await api("/api/duck", {on:true}).catch(()=>{ ducked = false; }); }
       if (n.audio){
         narrAudio = new Audio(n.audio);

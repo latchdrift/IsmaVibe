@@ -208,6 +208,7 @@ class Engine:
         if not on_android() and getattr(self, "kokoro", None) is None:
             from .voice import Kokoro
             self.kokoro = Kokoro(base / "kokoro")
+        self.port = int(cfg.get("port") or 5000)
         self.narr_cfg = {"voice": cfg.get("narrator_voice") or "system",
                          "lang": "es" if cfg.get("narrator_lang") == "es" else "en",   # English by default
                          "es": cfg.get("narrator_voice_es") or "", "en": cfg.get("narrator_voice_en") or ""}
@@ -592,6 +593,30 @@ class Engine:
         text, lang = (getattr(self, "_narr_audio", {}) or {})[k]
         return self.kokoro.speak(text, lang, self.narr_cfg.get(lang) or "")
 
+    def play_clip(self, wav: bytes) -> dict:
+        """The narrator through the Sonos speakers: Sonos plays the clip over
+        the music (lowering it by itself) on every speaker of the group."""
+        if self.mode != "sonos" or self.demo or not hasattr(self.bridge, "coordinator"):
+            return {"ok": False, "reason": "only with Sonos"}
+        from . import sonos_clip
+        n = getattr(self, "_clip_n", 0) + 1
+        self._clip_n = n
+        self._clip = (n, wav)
+        try:
+            c = self.bridge.coordinator()
+            ip = c.ip_address
+            url = f"http://{sonos_clip.local_ip_towards(ip)}:{self.port}/api/clip.wav?n={n}"
+            try:
+                vol = int(c.volume)
+            except Exception:  # noqa: BLE001
+                vol = None
+            # the voice as loud as the music was (never a whisper); Sonos ducks the music under it
+            got = sonos_clip.play(ip, url, max(vol, 12) if vol is not None else None)
+            return {"ok": True, "speakers": got}
+        except Exception as e:  # noqa: BLE001
+            log.info("Sonos clip failed: %s", e)
+            return {"ok": False, "reason": str(e)[:200]}
+
     def duck(self, on: bool) -> dict:
         """Lower the music while the narrator talks (Sonos and Pear; on the
         phone Android does it by itself). Comes back up after 30 s at most."""
@@ -872,6 +897,16 @@ def make_handler(engine: Engine):
                     self.end_headers()
                     self.wfile.write(wav)
                     return None
+                if u.path == "/api/clip.wav":      # what the Sonos fetches for a clip
+                    clip = getattr(engine, "_clip", None)
+                    if not clip or (q.get("n") or [""])[0] != str(clip[0]):
+                        return self._json({"error": "no such clip"}, 404)
+                    self.send_response(200)
+                    self.send_header("Content-Type", "audio/wav")
+                    self.send_header("Content-Length", str(len(clip[1])))
+                    self.end_headers()
+                    self.wfile.write(clip[1])
+                    return None
                 if u.path == "/api/narrator":
                     k = getattr(engine, "kokoro", None)
                     return self._json(dict(k.status() if k else {"state": "unavailable"}, voice=engine.narr_cfg["voice"]))
@@ -974,6 +1009,12 @@ def make_handler(engine: Engine):
         def do_POST(self):
             u = urlparse(self.path)
             try:
+                if u.path == "/api/clip" and (self.headers.get("Content-Type") or "").startswith("audio/"):
+                    # the phone's own voice, recorded to a WAV, to play on the Sonos
+                    n = int(self.headers.get("Content-Length") or 0)
+                    if not 44 < n <= 8_000_000:
+                        raise ValueError("send a WAV of up to 8 MB")
+                    return self._json(engine.play_clip(self.rfile.read(n)))
                 b = self._body()
                 if u.path == "/api/control":
                     res = engine.bridge.control(b.get("action", ""), b.get("value"))
@@ -1019,6 +1060,8 @@ def make_handler(engine: Engine):
                     if not k:
                         raise ValueError("Kokoro only runs on a PC")
                     return self._json(k.prepare())
+                if u.path == "/api/clip":          # {"k": ...}: the narrator's Kokoro audio, on the Sonos
+                    return self._json(engine.play_clip(engine.narration_wav(str(b.get("k", "")))))
                 if u.path == "/api/duck":
                     return self._json(engine.duck(bool(b.get("on"))))
                 if u.path == "/api/room":

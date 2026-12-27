@@ -1921,3 +1921,32 @@ def test_narration_next_locks_in_the_auto_dj_pick():
     e.autodj.set_mode("off")
     b.queue = b.queue[: b.pos]
     assert e.narrated("", "next")["text"] == ""            # Auto-DJ off and nothing queued: nothing to announce
+
+
+def test_sonos_clip_goes_to_every_speaker_in_the_group():
+    from vibedeck import sonos_clip
+    sent = []
+
+    class FakeWS:
+        def __init__(self, ip):
+            self.answers = [
+                [{"householdId": "HH", "success": False}, {}],
+                [{"success": True}, {"groups": [{"id": "G", "playerIds": ["P1", "P2"]}, {"id": "H", "playerIds": ["P3"]}],
+                                     "players": [
+                    {"id": "P1", "websocketUrl": f"wss://{ip}:1443/websocket/api", "capabilities": ["AUDIO_CLIP"]},
+                    {"id": "P2", "websocketUrl": "wss://10.0.0.2:1443/websocket/api", "capabilities": ["AUDIO_CLIP"]},
+                    {"id": "P3", "websocketUrl": "wss://10.0.0.3:1443/websocket/api", "capabilities": ["AUDIO_CLIP"]}]}],
+                [{"success": True}, {"id": "c1"}], [{"success": True}, {"id": "c2"}]]
+
+        def send(self, obj):
+            sent.append(obj)
+
+        def recv(self):
+            return self.answers.pop(0)
+
+        def close(self):
+            pass
+    assert sonos_clip.play("10.0.0.1", "http://10.0.0.5:5000/api/clip.wav?n=1", 20, ws_factory=FakeWS) == 2
+    clips = [m for m in sent if m[0].get("command") == "loadAudioClip"]
+    assert [c[0]["playerId"] for c in clips] == ["P1", "P2"]          # the group, not the other room
+    assert clips[0][1]["streamUrl"].endswith("/api/clip.wav?n=1") and clips[0][1]["volume"] == 20

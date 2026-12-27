@@ -27,6 +27,7 @@ class Narrator(context: Context, private val onDone: () -> Unit) {
     private var ready = false
     private var pending: Pair<String, String>? = null
     private var focus: AudioFocusRequest? = null
+    private var toFile: ((Boolean) -> Unit)? = null
 
     private val attrs = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
@@ -43,13 +44,43 @@ class Narrator(context: Context, private val onDone: () -> Unit) {
         t.setAudioAttributes(attrs)
         t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(id: String?) {}
-            override fun onDone(id: String?) = finish()
-            @Deprecated("Deprecated in Java") override fun onError(id: String?) = finish()
-            override fun onError(id: String?, code: Int) = finish()
+            override fun onDone(id: String?) = if (id == FILE_ID) fileDone(true) else finish()
+            @Deprecated("Deprecated in Java") override fun onError(id: String?) = if (id == FILE_ID) fileDone(false) else finish()
+            override fun onError(id: String?, code: Int) = if (id == FILE_ID) fileDone(false) else finish()
             override fun onStop(id: String?, interrupted: Boolean) = finish()
         })
         tts = t
         return t
+    }
+
+    private fun fileDone(ok: Boolean) {
+        val cb = toFile
+        toFile = null
+        cb?.invoke(ok)
+    }
+
+    /** Records the text to a WAV instead of speaking it (for the Sonos speakers to play). */
+    fun record(text: String, lang: String, file: java.io.File, done: (Boolean) -> Unit) {
+        val t = engine()
+        if (!ready) {
+            // the engine is still starting: try again in a moment
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                if (ready) record(text, lang, file, done) else done(false)
+            }, 1500)
+            return
+        }
+        setVoice(t, lang)
+        toFile = done
+        if (t.synthesizeToFile(text, Bundle(), file, FILE_ID) != TextToSpeech.SUCCESS) fileDone(false)
+    }
+
+    private fun setVoice(t: TextToSpeech, lang: String) {
+        val loc = if (lang == "en") Locale.US else Locale("es", "US")
+        t.language = if (t.isLanguageAvailable(loc) >= TextToSpeech.LANG_AVAILABLE) loc
+                     else if (lang == "en") Locale.ENGLISH else Locale("es")
+        bestVoice(t, lang)?.let { t.voice = it }
+        t.setSpeechRate(1.04f)
+        t.setPitch(0.95f)
     }
 
     fun speak(text: String, lang: String) {
@@ -102,5 +133,8 @@ class Narrator(context: Context, private val onDone: () -> Unit) {
         duck(false)
     }
 
-    companion object { const val TAG = "IsmaVibe" }
+    companion object {
+        const val TAG = "IsmaVibe"
+        const val FILE_ID = "vibedeck-intro-file"
+    }
 }
