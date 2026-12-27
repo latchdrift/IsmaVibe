@@ -241,6 +241,7 @@ class Engine:
         # the narrator's lines by an AI (Ollama on this PC, or Gemini with the user's key)
         if getattr(self, "dialog", None) is None:
             self.dialog = DialogAI(None if self.demo else base / "vibedeck-dialog.json")
+            threading.Thread(target=self._ahead_loop, name="vibedeck-narrator-ahead", daemon=True).start()
         self.dialog_cfg = {k: cfg.get(k) or "" for k in ("narrator_dialog", "ollama_model", "ollama_url",
                                                           "gemini_api_key", "gemini_model")}
         if on_android() and self.dialog_cfg["narrator_dialog"] == "ollama":
@@ -535,6 +536,9 @@ class Engine:
             return {"text": "", "audio": ""}
         key = f"{song.get('artist', '')}|{song.get('title', '')}"
         hit = self._narr.get((key, lang, upcoming))
+        ai_on = (getattr(self, "dialog_cfg", None) or {}).get("narrator_dialog") in ("ollama", "gemini")
+        if hit and ai_on and hit.get("by") == "template" and time.monotonic() - hit.get("tried", 0) > 15:
+            hit = None                    # the AI failed last time: give it another go
         if not hit:
             info = self._song_for_narration(song)
             if prev_bpm is None:
@@ -547,7 +551,8 @@ class Engine:
                 facts = {}
             text = narrator_script(info, facts, lang, prev_bpm, upcoming=upcoming, prev_artist=prev_artist)
             ai = self._ai_line(info, facts, lang, upcoming, text, prev_bpm, prev_artist)
-            hit = {"key": key, "text": ai or text, "lang": lang, "bpm": info["bpm"], "by": "ai" if ai else "template"}
+            hit = {"key": key, "text": ai or text, "lang": lang, "bpm": info["bpm"], "by": "ai" if ai else "template",
+                   "tried": time.monotonic()}
             self._narr[(key, lang, upcoming)] = hit
             if len(self._narr) > 60:
                 self._narr.pop(next(iter(self._narr)))
@@ -596,6 +601,7 @@ class Engine:
         the song that plays. The audio (Kokoro) is made here, so the deck knows
         how long it lasts and can time it to end ~10 s before the song does."""
         lang = lang or self.narr_cfg.get("lang", "en")
+        self._narr_used = time.monotonic()           # someone has the radio on: the AI can work ahead
         st = self.bridge.state(queue_preview=1)
         if not st.get("title"):
             return {"text": "", "audio": ""}
@@ -609,13 +615,7 @@ class Engine:
                 nxt = self._lock_next(st)
             if not nxt:
                 return {"text": "", "audio": "", "now": now_key, "reason": "nothing next"}
-            cur = self._narr.get((now_key, lang, False)) or self._narr.get((now_key, lang, True)) or {}
-            now_bpm = cur.get("bpm")
-            if now_bpm is None:
-                now_bpm = self._song_for_narration(now).get("bpm")
-            out = self.narration(lang, {"title": nxt.get("title", ""), "artist": nxt.get("artist", ""),
-                                        "tidal_id": nxt.get("tidal_id") or nxt.get("id")},
-                                 prev_bpm=now_bpm, upcoming=True, prev_artist=now.get("artist", ""))
+            out = self._narrate_next(lang, now, nxt)
         out["now"] = now_key
         out["seconds"] = round(len(out.get("text", "").split()) / 2.6 + 0.8, 1)    # a device voice's pace
         if out.get("audio"):
@@ -627,12 +627,76 @@ class Engine:
                 out["audio"] = ""
         return out
 
+    def _narrate_next(self, lang: str, now: dict, nxt: dict) -> dict:
+        now_key = f"{now.get('artist', '')}|{now.get('title', '')}"
+        cur = self._narr.get((now_key, lang, False)) or self._narr.get((now_key, lang, True)) or {}
+        now_bpm = cur.get("bpm")
+        if now_bpm is None:
+            now_bpm = self._song_for_narration(now).get("bpm")
+        return self.narration(lang, {"title": nxt.get("title", ""), "artist": nxt.get("artist", ""),
+                                     "tidal_id": nxt.get("tidal_id") or nxt.get("id")},
+                              prev_bpm=now_bpm, upcoming=True, prev_artist=now.get("artist", ""))
+
+    # ---- the AI host works ahead: from the start of each song it writes the line for the
+    # next one, and keeps trying (a few times, further apart each time) if the AI fails,
+    # so by the time the narrator needs it (~75-110 s before the end) it's usually ready.
+    AHEAD_TRIES = 6
+
+    def ahead_step(self) -> str:
+        """One step of the work-ahead loop (every few seconds). Returns what it did (for tests)."""
+        if (getattr(self, "dialog_cfg", None) or {}).get("narrator_dialog") not in ("ollama", "gemini"):
+            return "off"
+        if time.monotonic() - getattr(self, "_narr_used", -1e9) > 45 * 60:
+            return "nobody listening"                 # no device asked the narrator lately
+        st = self.bridge.state(queue_preview=1)
+        if not st.get("title"):
+            return "nothing playing"
+        now = {"title": st.get("title", ""), "artist": st.get("artist", ""), "tidal_id": st.get("tidal_id")}
+        now_key = f"{now['artist']}|{now['title']}"
+        a = getattr(self, "_ahead", None)
+        if not a or a["song"] != now_key:
+            a = self._ahead = {"song": now_key, "tries": 0, "next_try": 0.0, "done": False, "pick": None}
+        rem = (st.get("duration") or 0) - (st.get("position") or 0)
+        if a["done"] or a["tries"] >= self.AHEAD_TRIES or time.monotonic() < a["next_try"]:
+            return "waiting"
+        if st.get("duration") and rem < 100:
+            return "too late"                         # the narrator asks for it now itself
+        nxt = (st.get("next") or [None])[0]
+        if not nxt and self.autodj and self.autodj.mode != "off":
+            if a["pick"] is None:                     # the Auto-DJ's choice, kept so the one announced is the one queued
+                try:
+                    a["pick"] = self.autodj._pick(st) or {}
+                except Exception as e:  # noqa: BLE001
+                    log.debug("no pick to work ahead on: %s", e)
+                    a["pick"] = {}
+            nxt = a["pick"] or None
+        if not nxt:
+            return "nothing next"
+        lang = self.narr_cfg.get("lang", "en")
+        a["tries"] += 1
+        out = self._narrate_next(lang, now, nxt)
+        if out.get("by") == "ai":
+            a["done"] = True
+            return "ready"
+        a["next_try"] = time.monotonic() + 20 * a["tries"]          # 20 s, 40 s, 60 s…
+        return "retry later"
+
+    def _ahead_loop(self):
+        while True:
+            time.sleep(5)
+            try:
+                self.ahead_step()
+            except Exception as e:  # noqa: BLE001
+                log.debug("narrator work-ahead: %s", e)
+
     def _lock_next(self, st: dict):
         """The Auto-DJ's next pick, queued now (as the Auto-DJ would do a bit
         later), so the narrator announces exactly what will play."""
         a = self.autodj
+        ahead = getattr(self, "_ahead", None) or {}
         try:
-            pick = a._pick(st)
+            mine = ahead.get("pick") if ahead.get("song") == f"{st.get('artist', '')}|{st.get('title', '')}" else None
+            pick = mine or a._pick(st)                 # the one the AI host already wrote about
         except Exception as e:  # noqa: BLE001
             log.debug("no pick to announce: %s", e)
             return None

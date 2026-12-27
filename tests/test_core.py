@@ -2185,3 +2185,46 @@ def test_narrator_ai_gemini_overloaded_tries_a_lighter_model(monkeypatch):
     cfg = {"narrator_dialog": "gemini", "gemini_api_key": "k"}
     assert ai.write(cfg, {"title": "These Days", "artist": "Bon Jovi"}, {}, "en", True, "x") == good
     assert h.urls[-1].endswith("gemini-3.6-flash-lite:generateContent") and len(h.urls) == 3
+
+
+def test_ai_host_works_ahead_and_retries_before_the_templates(monkeypatch):
+    from vibedeck import server
+    from vibedeck.demo import DemoTidal
+    from vibedeck.server import Engine, LastFm
+    from vibedeck.narrator import Facts
+    from vibedeck.narrator_ai import DialogAI
+
+    class Bridge:
+        def state(self, queue_preview=0):
+            return {"title": "Now Song", "artist": "Band A", "duration": 300, "position": 10,
+                    "next": [{"title": "These Days", "artist": "Bon Jovi", "id": "1"}]}
+
+    class FakeGenres:
+        def get(self, isrc, title, artist):
+            return {"main": "Rock", "subs": []}
+    clock = [1000.0]
+    monkeypatch.setattr(server.time, "monotonic", lambda: clock[0])
+    e = Engine(Bridge(), DemoTidal(), LastFm(""))
+    e.mode, e.features, e.genres, e.demo, e.autodj = "sonos", None, FakeGenres(), False, None
+    e.facts = Facts(FakeGenres())
+    e.narr_cfg, e._narr, e.kokoro = {"voice": "system", "lang": "en", "es": "", "en": "", "level": "loudest"}, {}, None
+    calls = []
+    good = "Next on IsmaVibe Radio, These Days by Bon Jovi, a classic for your night."
+
+    def answer(url, j):
+        calls.append(1)
+        return {"response": good if len(calls) >= 3 else "These Days by Bon Jovi, with Richie Sambora!"}   # made up twice
+    from tests.test_core import _FakeHttp
+    e.dialog = DialogAI(None, session=_FakeHttp(answer))
+    e.dialog_cfg = {"narrator_dialog": "ollama"}
+    assert e.ahead_step() == "nobody listening"
+    e._narr_used = clock[0]
+    assert e.ahead_step() == "retry later"            # 1st try: made up -> keep trying
+    assert e.ahead_step() == "waiting"                # 20 s later, not before
+    clock[0] += 21
+    assert e.ahead_step() == "retry later"            # 2nd try
+    clock[0] += 41
+    assert e.ahead_step() == "ready" and len(calls) == 3
+    # when the narrator asks ~90 s before the end, the AI's line is there already
+    n = e.narrated("en", "next")
+    assert n["text"] == good and n["by"] == "ai" and len(calls) == 3
