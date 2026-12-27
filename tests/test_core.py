@@ -1981,3 +1981,22 @@ def test_narrator_voice_volume_levels(tmp_path):
     # the louder the setting, the louder the Sonos clip next to music at 30
     clip = [min(100, max(12, round(30 * NARR_LEVELS[lv]["clip"] + NARR_LEVELS[lv]["plus"]))) for lv in ("same", "louder", "loudest")]
     assert clip == [30, 42, 55]
+
+
+def test_sonos_clip_said_once_when_several_screens_announce(monkeypatch):
+    from vibedeck import sonos_clip
+    from vibedeck.demo import DemoBridge, DemoTidal
+    from vibedeck.server import Engine, LastFm
+
+    class Coord:
+        ip_address, volume = "127.0.0.1", 30
+    b = DemoBridge()
+    b.coordinator = lambda: Coord()
+    e = Engine(b, DemoTidal(), LastFm(""))
+    e.mode, e.demo, e.port, e.narr_cfg = "sonos", False, 5000, {"level": "louder"}
+    sent = []
+    monkeypatch.setattr(sonos_clip, "play", lambda ip, url, vol: sent.append(vol) or 2)
+    monkeypatch.setattr(sonos_clip, "local_ip_towards", lambda ip: "127.0.0.1")
+    assert e.play_clip(b"RIFF")["speakers"] == 2
+    assert e.play_clip(b"RIFF").get("dup")            # a second screen, same moment
+    assert sent == [42]                               # once, a bit louder than the music (30)

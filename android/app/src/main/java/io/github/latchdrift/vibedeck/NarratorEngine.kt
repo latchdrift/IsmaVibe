@@ -44,7 +44,7 @@ class NarratorEngine(private val context: Context, private val base: () -> Strin
         .build()
 
     val on: Boolean
-        get() = prefs.getBoolean("narrator", false)
+        get() = prefs.getBoolean("narrator", true)
     @Volatile var talking = false
         private set
 

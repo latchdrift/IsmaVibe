@@ -617,6 +617,12 @@ class Engine:
         if self.mode != "sonos" or self.demo or not hasattr(self.bridge, "coordinator"):
             return {"ok": False, "reason": "only with Sonos"}
         from . import sonos_clip
+        # several screens with the radio ON (tablet, phone, PC) announce the same song:
+        # the speakers say it once
+        now = time.monotonic()
+        if now - getattr(self, "_clip_at", -1e9) < 20:
+            return {"ok": True, "speakers": 0, "dup": True}
+        self._clip_at = now
         n = getattr(self, "_clip_n", 0) + 1
         self._clip_n = n
         self._clip = (n, wav)

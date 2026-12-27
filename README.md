@@ -101,7 +101,7 @@ Performance: very light. The app asks its server for a tiny summary (a few hundr
 
 Like a radio DJ: near the end of each song it announces the next one, finishing about 10 seconds before the song ends: who sings it, who's on drums and bass (for the year of the song), the year and a short review, like *"Coming up, taking it down a notch: Bon Jovi, "These Days", from ’95. Jon Bon Jovi on vocals, Tico Torres on drums and Hugh McDonald on bass. Mid-tempo nineties rock, about 90 BPM. Enjoy!"* When you turn it on it presents the song playing. If nothing is queued, the Auto-DJ picks the next song right then, so what's announced is what plays.
 
-- Turn it on with the 🎙 button, on the device that should talk: the tablet next to your Sonos, your phone, the PC.
+- The **📻 RADIO** button in the player (next to the volume) turns it on and off on each device: it comes **ON** by default; tap it for **OFF**. With several screens ON at once (a tablet, a phone, the PC), the Sonos speakers still say each announcement only once.
 - English by default (Spanish in *Settings → Narrator*).
 - Voice: **Kokoro** (Michael). On a PC, pick it in Settings; the PC downloads it once (about 120 MB), then works offline. In the Android app on a 64-bit phone or tablet, pick *Michael · Kokoro* in Settings and the app downloads it once (about 122 MB) and makes the voice right on the device with [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), also for the Sonos speakers. Otherwise (TVs, 32-bit devices, Spanish) the device's own voice.
 - The music goes down while it talks and comes back up after.
