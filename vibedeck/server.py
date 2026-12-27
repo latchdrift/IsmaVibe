@@ -486,7 +486,7 @@ class Engine:
         return {"title": t["title"], "artist": t["artist"], "bpm": bpm, "genre": g.get("main", ""),
                 "sub": subs[0] if subs else ""}
 
-    def narration(self, lang: str = "es", song: dict | None = None, prev_bpm=None) -> dict:
+    def narration(self, lang: str = "es", song: dict | None = None, prev_bpm=None, upcoming: bool = False) -> dict:
         """The intro for the song playing now (or `song`): its text, and with
         Kokoro ready on this PC the address of its audio."""
         lang = "en" if lang == "en" else "es"
@@ -496,7 +496,7 @@ class Engine:
         if not song.get("title"):
             return {"text": "", "audio": ""}
         key = f"{song.get('artist', '')}|{song.get('title', '')}"
-        hit = self._narr.get((key, lang))
+        hit = self._narr.get((key, lang, upcoming))
         if not hit:
             info = self._song_for_narration(song)
             if prev_bpm is None:
@@ -507,8 +507,9 @@ class Engine:
             except Exception as e:  # noqa: BLE001
                 log.info("narrator facts failed: %s", e)
                 facts = {}
-            hit = {"key": key, "text": narrator_script(info, facts, lang, prev_bpm), "lang": lang, "bpm": info["bpm"]}
-            self._narr[(key, lang)] = hit
+            hit = {"key": key, "text": narrator_script(info, facts, lang, prev_bpm, upcoming=upcoming),
+                   "lang": lang, "bpm": info["bpm"]}
+            self._narr[(key, lang, upcoming)] = hit
             if len(self._narr) > 60:
                 self._narr.pop(next(iter(self._narr)))
         out = dict(hit, audio="")
@@ -519,32 +520,69 @@ class Engine:
             self._narr_audio[f"{zlib.crc32(hit['text'].encode('utf-8')):x}"] = (hit["text"], lang)
         return out
 
-    def narrated(self, lang: str = "") -> dict:
-        """The deck asks for this when a new song starts; then the next one is
-        prepared in the background, so its intro is ready on time. The
-        narrator speaks the language set in Settings (English by default)."""
+    def narrated(self, lang: str = "", which: str = "now") -> dict:
+        """What the narrator says, in the language set in Settings (English by default).
+
+        which="now": presents the song that is playing (the first song, or one
+        nobody announced). which="next": announces the song that comes after
+        this one, to be said near the end of this one. If nothing is queued
+        yet, the Auto-DJ picks it now and queues it, so the song announced is
+        the song that plays. The audio (Kokoro) is made here, so the deck knows
+        how long it lasts and can time it to end ~10 s before the song does."""
         lang = lang or self.narr_cfg.get("lang", "en")
-        out = self.narration(lang)
-        if out.get("text"):
-            self._narr_last = (out["key"], out.get("bpm"))
-            self._pool.submit(self._prepare_next, lang, out["key"], out.get("bpm"))
+        st = self.bridge.state(queue_preview=1)
+        if not st.get("title"):
+            return {"text": "", "audio": ""}
+        now = {"title": st.get("title", ""), "artist": st.get("artist", ""), "tidal_id": st.get("tidal_id")}
+        now_key = f"{now['artist']}|{now['title']}"
+        if which != "next":
+            out = self.narration(lang, now, upcoming=False)
+        else:
+            nxt = (st.get("next") or [None])[0]
+            if not nxt and self.autodj and self.autodj.mode != "off":
+                nxt = self._lock_next(st)
+            if not nxt:
+                return {"text": "", "audio": "", "now": now_key, "reason": "nothing next"}
+            cur = self._narr.get((now_key, lang, False)) or self._narr.get((now_key, lang, True)) or {}
+            now_bpm = cur.get("bpm")
+            if now_bpm is None:
+                now_bpm = self._song_for_narration(now).get("bpm")
+            out = self.narration(lang, {"title": nxt.get("title", ""), "artist": nxt.get("artist", ""),
+                                        "tidal_id": nxt.get("tidal_id") or nxt.get("id")},
+                                 prev_bpm=now_bpm, upcoming=True)
+        out["now"] = now_key
+        out["seconds"] = round(len(out.get("text", "").split()) / 2.6 + 0.8, 1)    # a device voice's pace
+        if out.get("audio"):
+            try:
+                wav = self.narration_wav(out["audio"].split("k=")[1].split("&")[0])
+                out["seconds"] = round((len(wav) - 44) / 2 / 24000, 1)          # 16-bit mono 24 kHz
+            except Exception as e:  # noqa: BLE001
+                log.info("narrator audio failed, the device voice will speak: %s", e)
+                out["audio"] = ""
         return out
 
-    def _prepare_next(self, lang, now_key, now_bpm):
+    def _lock_next(self, st: dict):
+        """The Auto-DJ's next pick, queued now (as the Auto-DJ would do a bit
+        later), so the narrator announces exactly what will play."""
+        a = self.autodj
         try:
-            st = self.bridge.state(queue_preview=1)
-            nxt = (st.get("next") or [None])[0]
-            if not nxt:
-                pk = getattr(self, "_notice_pick", None)
-                nxt = pk[1] if pk and pk[1] else None
-            if not nxt or f"{nxt.get('artist', '')}|{nxt.get('title', '')}" == now_key:
-                return
-            n = self.narration(lang, {"title": nxt.get("title", ""), "artist": nxt.get("artist", ""),
-                                      "tidal_id": nxt.get("tidal_id") or nxt.get("id")}, prev_bpm=now_bpm)
-            if n.get("audio"):
-                self.narration_wav(n["audio"].split("k=")[1].split("&")[0])
+            pick = a._pick(st)
         except Exception as e:  # noqa: BLE001
-            log.debug("preparing the next intro failed: %s", e)
+            log.debug("no pick to announce: %s", e)
+            return None
+        if not pick:
+            return None
+        key = a._key(st)
+        a._done_for.add(key)                           # the Auto-DJ won't add another one for this song
+        self.bridge.enqueue_tidal(pick["id"], "next" if a.mode == "always" else "end",
+                                  title=pick.get("title", ""), artist=pick.get("artist", ""),
+                                  album=pick.get("album", ""), art=pick.get("cover") or "")
+        self.forget(pick["id"])
+        a._recent_artists = ([pick.get("artist", "").lower()] + a._recent_artists)[:3]
+        a.last = {"id": pick["id"], "title": pick.get("title"), "artist": pick.get("artist"),
+                  "cover": pick.get("cover"), "match": pick.get("match"), "mode": a.mode, "at": int(time.time())}
+        log.info("Auto-DJ (narrator) queued: %s - %s", pick.get("artist"), pick.get("title"))
+        return {"title": pick.get("title", ""), "artist": pick.get("artist", ""), "id": pick["id"]}
 
     def narration_wav(self, k: str) -> bytes:
         text, lang = (getattr(self, "_narr_audio", {}) or {})[k]
@@ -816,7 +854,8 @@ def make_handler(engine: Engine):
                     return self._audio_stream()
                 if u.path == "/api/narration":
                     want = (q.get("lang") or [""])[0]
-                    return self._json(engine.narrated(want if want in ("es", "en") else ""))
+                    which = "next" if (q.get("which") or ["now"])[0] == "next" else "now"
+                    return self._json(engine.narrated(want if want in ("es", "en") else "", which))
                 if u.path == "/api/narration.wav":
                     try:
                         wav = engine.narration_wav((q.get("k") or [""])[0])

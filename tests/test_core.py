@@ -1803,24 +1803,24 @@ def test_narrator_script_spanish_and_english():
     facts = {"year": 1995, "kind": "group",
              "lineup": {"vocals": ["Jon Bon Jovi"], "drums": ["Tico Torres"], "bass": ["Hugh McDonald"]}}
     song = {"title": "These Days", "artist": "Bon Jovi", "bpm": 90, "genre": "Rock"}
-    es = script(song, facts, "es", prev_bpm=124)
+    es = script(song, facts, "es", prev_bpm=124, upcoming=False)
     assert "Bon Jovi, «These Days», del 95." in es
     assert "Jon Bon Jovi a la voz, Tico Torres en la batería y Hugh McDonald en el bajo." in es
     assert "Rock de los noventa, a medio tiempo, unos 90 BPM." in es
     assert es.startswith(("Bajamos un cambio…", "Vamos con algo más tranquilo", "Respiramos un poco…"))
-    en = script(song, facts, "en", prev_bpm=124)
+    en = script(song, facts, "en", prev_bpm=124, upcoming=False)
     assert 'Bon Jovi, "These Days", from ’95.' in en
     assert "Jon Bon Jovi on vocals, Tico Torres on drums and Hugh McDonald on bass." in en
     assert "Mid-tempo nineties rock, about 90 BPM." in en
     # same song, same words; unknowns are left out; tags are cleaned
-    assert script(song, facts, "es", prev_bpm=124) == es
-    bare = script({"title": "Drop It (Original Mix)", "artist": "KillaGraham", "bpm": 140, "genre": "Electrónica"}, {}, "en")
+    assert script(song, facts, "es", prev_bpm=124, upcoming=False) == es
+    bare = script({"title": "Drop It (Original Mix)", "artist": "KillaGraham", "bpm": 140, "genre": "Electrónica"}, {}, "en", upcoming=False)
     assert '"Drop It".' in bare and "on drums" not in bare and "High-energy electronic, about 140 BPM." in bare
     assert clean_title("Promises (feat. Nero)") == ("Promises", "Nero")
     assert clean_title("Smells Like Teen Spirit - 2009 Remaster")[0] == "Smells Like Teen Spirit"
     assert clean_title("Promises (Skrillex & Nero Remix)")[0] == "Promises (Skrillex & Nero Remix)"
     # half/double time counts as the same groove
-    assert script(song, facts, "en", prev_bpm=180).startswith(("Keeping the groove going", "Same vibe, next track", "Holding that rhythm"))
+    assert script(song, facts, "en", prev_bpm=180, upcoming=False).startswith(("Keeping the groove going", "Same vibe, next track", "Holding that rhythm"))
 
 
 def test_narration_endpoint_text_and_duck(tmp_path):
@@ -1881,3 +1881,43 @@ def test_narrator_facts_from_musicbrainz_answers():
     n = len(mb.calls)
     f.get("These Days", "Bon Jovi")
     assert len(mb.calls) == n                      # cached: MusicBrainz isn't asked again
+
+
+def test_narrator_announces_the_next_song():
+    from vibedeck.narrator import script
+    facts = {"year": 1995, "kind": "group", "lineup": {"vocals": ["Jon Bon Jovi"], "drums": [], "bass": []}}
+    t = script({"title": "These Days", "artist": "Bon Jovi", "bpm": 90, "genre": "Rock"}, facts, "en", prev_bpm=124)
+    lead = t.split(":")[0]
+    assert lead.split(",")[0] in ("Coming up", "Next up", "Up next", "Right after this", "Stay tuned for",
+                                  "Coming your way", "After this one", "Still to come")
+    assert lead.split(", ")[1] in ("taking it down a notch", "easing off a little", "slowing things down")
+    assert ': Bon Jovi, "These Days", from ’95.' in t
+    assert t.endswith(("Enjoy!", "Have fun!", "This one's for you.", "Sit back and enjoy.", "Hope you love it.",
+                       "Enjoy the ride.", "Have a good one!", "Feel it.", "You're gonna love this one."))
+
+
+def test_narration_next_locks_in_the_auto_dj_pick():
+    from vibedeck.demo import DemoBridge, DemoTidal
+    from vibedeck.autodj import AutoDJ
+    from vibedeck.server import Engine, LastFm
+    from vibedeck.narrator import Facts
+
+    class FakeGenres:
+        def get(self, isrc, title, artist):
+            return {"main": "Pop", "subs": []}
+    b = DemoBridge()
+    e = Engine(b, DemoTidal(), LastFm(""))
+    e.mode, e.features, e.genres, e.demo = "sonos", None, FakeGenres(), False
+    e.facts = Facts(FakeGenres())
+    e.narr_cfg, e._narr, e.kokoro = {"voice": "system", "lang": "en", "es": "", "en": ""}, {}, None
+    e.autodj = AutoDJ(e, "always")
+    b.queue = b.queue[: b.pos]                             # nothing after this song
+    n = e.narrated("", "next")
+    nxt = b.state(queue_preview=1)["next"]
+    assert nxt and nxt[0]["title"] in n["text"]            # announced = what's queued now
+    assert n["seconds"] > 3 and n["now"].endswith(b.state()["title"])
+    e.autodj.tick()                                        # the Auto-DJ doesn't add a second one
+    assert len(b.state(queue_preview=5)["next"]) == 1
+    e.autodj.set_mode("off")
+    b.queue = b.queue[: b.pos]
+    assert e.narrated("", "next")["text"] == ""            # Auto-DJ off and nothing queued: nothing to announce

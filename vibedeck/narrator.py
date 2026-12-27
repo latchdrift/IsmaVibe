@@ -1,8 +1,9 @@
-"""The narrator: a short DJ-style intro for each song, in Spanish or English.
+"""The narrator: like a radio DJ, near the end of each song it announces the
+next one, in English (default) or Spanish.
 
-    "Bajamos un cambio… Bon Jovi, «These Days», del 95. Jon Bon Jovi a la voz,
-     Tico Torres en la batería y Hugh McDonald en el bajo. Rock de los noventa a
-     fuego lento, unos 90 BPM."
+    "Coming up, taking it down a notch: Bon Jovi, "These Days", from ’95. Jon Bon
+     Jovi on vocals, Tico Torres on drums and Hugh McDonald on bass. Mid-tempo
+     nineties rock, about 90 BPM. Enjoy!"
 
 Everything comes from data IsmaVibe already has or looks up once:
   - BPM and genre: the same sources as the deck (Deezer, GetSongBPM, MusicBrainz);
@@ -97,9 +98,11 @@ def _tempo(bpm: float | None, lang: str) -> str:
     return ("slow-burn" if b < 80 else "mid-tempo" if b < 105 else "driving" if b < 128 else "high-energy")
 
 
-def script(song: dict, facts: dict, lang: str = "es", prev_bpm: float | None = None) -> str:
-    """The intro for one song. song: title, artist, bpm, genre, sub (a finer genre).
-    facts: year, kind ('group'|'person'), lineup {vocals, drums, bass: [names]}."""
+def script(song: dict, facts: dict, lang: str = "es", prev_bpm: float | None = None, upcoming: bool = True) -> str:
+    """The words for one song. song: title, artist, bpm, genre, sub (a finer genre).
+    facts: year, kind ('group'|'person'), lineup {vocals, drums, bass: [names]}.
+    upcoming: announced before it plays ("Coming up…"); prev_bpm is then the
+    song playing now. Otherwise it presents the song that just started."""
     lang = "en" if lang == "en" else "es"
     title, feat = clean_title(song.get("title", ""))
     artist = (song.get("artist") or "").split(",")[0].strip()
@@ -125,8 +128,6 @@ def script(song: dict, facts: dict, lang: str = "es", prev_bpm: float | None = N
                "same": ["Keeping the groove going.", "Same vibe, next track.", "Holding that rhythm."],
                "start": ["This is IsmaVibe.", "Here we go.", "Listen up…"]},
     }[lang][move]
-    lines.append(_pick(opener, seed))
-
     # 2. who and what
     who = f"{artist}, «{title}»" if lang == "es" else f"{artist}, \"{title}\""
     if feat:
@@ -134,7 +135,24 @@ def script(song: dict, facts: dict, lang: str = "es", prev_bpm: float | None = N
     if year:
         who += f", del {str(year)[2:] if 1950 <= year < 2000 else year}" if lang == "es" else \
             f", from {('’' + str(year)[2:]) if 1950 <= year < 2000 else year}"
-    lines.append(who + ".")
+    if upcoming:
+        lead = {"es": ["A continuación", "Lo que sigue", "Ya viene", "Después de esta", "Enseguida",
+                       "Ahora viene", "Lo próximo"],
+                "en": ["Coming up", "Next up", "Up next", "Right after this", "Stay tuned for",
+                       "Coming your way", "After this one", "Still to come"]}[lang]
+        mood = {"es": {"up": ["subimos la energía", "le metemos velocidad", "arriba ese ánimo"],
+                       "down": ["bajamos un cambio", "algo más tranquilo", "respiramos un poco"],
+                       "same": ["seguimos en la misma onda", "mantenemos el ritmo", "sin soltar la vibra"]},
+                "en": {"up": ["turning it up", "picking up the pace", "lifting the energy"],
+                       "down": ["taking it down a notch", "easing off a little", "slowing things down"],
+                       "same": ["keeping the groove going", "same vibe", "holding that rhythm"]}}[lang].get(move)
+        first = _pick(lead, seed + "|lead")
+        if mood:
+            first += ", " + _pick(mood, seed + "|mood")
+        lines.append(f"{first}: {who}.")
+    else:
+        lines.append(_pick(opener, seed))
+        lines.append(who + ".")
 
     # 3. the band (only for groups, only what's known)
     lu = facts.get("lineup") or {}
