@@ -493,9 +493,13 @@ html.lite #narr.talk{box-shadow:none}
    scrolls instead, and the bottom keeps clear of Android's swipe-up gesture area. */
 @media (max-width:820px){
   .app{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
+  /* the records shrink before the page has to scroll */
+  #stage{min-height:180px}
+  /* everything fits: the deck stays put, like an app (see fitDeck) */
+  .app.fixed{overflow-y:hidden}
 }
 @media (max-width:820px) and (pointer:coarse){
-  .app{padding-bottom:calc(max(10px,env(safe-area-inset-bottom)) + 28px)}
+  .app{padding-bottom:calc(max(8px,env(safe-area-inset-bottom)) + 8px)}
   .seek{touch-action:pan-y}
 }
 @media (max-width:820px) and (max-height:900px){
@@ -1189,6 +1193,25 @@ function toolsPeek(){
 // When the deck doesn't fit (phones, big system fonts) it scrolls: say so for
 // 3 seconds, once when it opens and again if it stops fitting (turning the
 // phone). Nothing runs while it fits; it's gone at the first scroll.
+// Phones and tablets: when everything fits, the deck doesn't scroll at all (it
+// stays put like an app); it only scrolls when it really doesn't fit (big system
+// fonts, a small phone, the pull-down open on a short screen). Checked when the
+// screen or any part of the deck changes size, one check per frame at most.
+let fitRaf = 0;
+function fitDeck(){
+  cancelAnimationFrame(fitRaf);
+  fitRaf = requestAnimationFrame(() => {
+    const app = $(".app");
+    const was = app.classList.contains("fixed");
+    if (was) app.classList.remove("fixed");
+    const fits = app.scrollHeight - app.clientHeight <= 1;
+    app.classList.toggle("fixed", fits);
+    if (fits && app.scrollTop) app.scrollTop = 0;
+  });
+}
+if (window.ResizeObserver){ const ro = new ResizeObserver(fitDeck); [...$(".app").children].forEach(c => ro.observe(c)); ro.observe($(".app")); }
+addEventListener("resize", fitDeck);
+setTimeout(fitDeck, 300);
 let hintShown = false, hintT;
 function scrollHint(){
   const app = $(".app"), h = $("#scrollhint");
