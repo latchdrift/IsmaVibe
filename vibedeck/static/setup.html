@@ -423,7 +423,8 @@ $("#dlgtest").onclick = async () => {
     const WHY = {key_unsupported: "Google no aceptó esta llave nueva (las que empiezan por AQ.). Es un problema conocido de Google con algunas llaves recién creadas; prueba creando otra llave en un proyecto nuevo de AI Studio.",
                  key_rejected: "Google rechazó la llave: revisa que la copiaste completa.",
                  quota: "Se acabó por ahora la cuota gratis de Gemini; vuelve a intentarlo más tarde.",
-                 timeout: "La IA tardó demasiado en responder."};
+                 timeout: "La IA tardó demasiado en responder.",
+                 busy: "Tu llave funciona ✅, pero Gemini está saturado en este momento (le pasa a Google en horas pico). IsmaVibe reintenta solo con cada canción."};
     const why = !r.why ? "" : WHY[r.why] || (r.why.startsWith("rejected") ? "La IA inventó algo y se descartó (" + r.why.slice(10) + ")." : "Error: " + r.why.replace(/^error: /, ""));
     const who = r.by === "ai" ? "🤖 IA: " : (dlgKind() === "templates" ? "" : (why || "La IA no respondió a tiempo o inventó algo.") + " Habló el locutor de siempre: ");
     $("#dlgsample").textContent = r.text ? who + "«" + r.text + "»" : "Pon una canción a sonar para probar.";

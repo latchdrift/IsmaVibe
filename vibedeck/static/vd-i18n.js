@@ -218,6 +218,7 @@
 
   // texts built with data: [regex on the whole text, English]
   const PAT = [
+    [/^Tu llave funciona ✅, pero Gemini está saturado en este momento \(le pasa a Google en horas pico\)\. IsmaVibe reintenta solo con cada canción\. Habló el locutor de siempre: (.*)$/, "Your key works ✅, but Gemini is overloaded right now (it happens to Google at peak times). IsmaVibe tries again by itself with each song. The usual host spoke: $1"],
     [/^Google no aceptó esta llave nueva \(las que empiezan por AQ\.\)\. Es un problema conocido de Google con algunas llaves recién creadas; prueba creando otra llave en un proyecto nuevo de AI Studio\. Habló el locutor de siempre: (.*)$/, "Google didn't accept this new key (the ones starting with AQ.). It's a known Google issue with some newly created keys; try creating another key in a new AI Studio project. The usual host spoke: $1"],
     [/^Google rechazó la llave: revisa que la copiaste completa\. Habló el locutor de siempre: (.*)$/, "Google rejected the key: check that you copied all of it. The usual host spoke: $1"],
     [/^Se acabó por ahora la cuota gratis de Gemini; vuelve a intentarlo más tarde\. Habló el locutor de siempre: (.*)$/, "Gemini's free quota is used up for now; try again later. The usual host spoke: $1"],

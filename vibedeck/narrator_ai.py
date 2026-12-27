@@ -172,19 +172,23 @@ class DialogAI:
             return "key_unsupported"
         if r.status_code == 429:
             return "quota"
+        if r.status_code in (500, 503, 504):
+            return "busy"
         if r.status_code in (400, 401, 403) and ("API key" in (e.get("message") or "") or r.status_code != 400):
             return "key_rejected"
         return f"HTTP {r.status_code}: {(e.get('message') or '')[:160]}"
 
-    def _pick_gemini_model(self, key: str) -> str:
-        """The newest Flash model this key can use (the alias can disappear)."""
+    def _pick_gemini_model(self, key: str, avoid: str = "", lite: bool = False) -> str:
+        """The newest Flash model this key can use (the alias can disappear).
+        lite: a Flash-Lite one, for when the usual one is overloaded."""
         r = self.http.get("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", timeout=15,
                           headers={"x-goog-api-key": key})
         if r.status_code >= 400:
             raise RuntimeError(self._gemini_error(r))
         names = [m.get("name", "").split("/")[-1] for m in r.json().get("models", [])
                  if "generateContent" in (m.get("supportedGenerationMethods") or [])]
-        flash = [n for n in names if "flash" in n and not any(x in n for x in ("image", "tts", "live", "audio", "lite", "exp"))]
+        flash = [n for n in names if "flash" in n and n != avoid and ("lite" in n) == lite
+                 and not any(x in n for x in ("image", "tts", "live", "audio", "exp"))]
         flash.sort(key=lambda n: ("preview" in n, [-int(x) for x in re.findall(r"\d+", n)[:2]]))
         return (flash or names or [GEMINI_MODEL])[0]
 
@@ -197,6 +201,15 @@ class DialogAI:
         if r.status_code == 404:                 # that model name is gone: find the current Flash
             self._gemini_model = model = self._pick_gemini_model(key)
             r = self.http.post(GEMINI_URL.format(model=model), timeout=25, headers=hdr, json=body)
+        if r.status_code in (500, 503, 504):     # overloaded ("high demand"): once more, then a lighter model
+            time.sleep(2)
+            r = self.http.post(GEMINI_URL.format(model=model), timeout=25, headers=hdr, json=body)
+            if r.status_code in (500, 503, 504):
+                try:
+                    alt = self._pick_gemini_model(key, avoid=model, lite=True)
+                    r = self.http.post(GEMINI_URL.format(model=alt), timeout=25, headers=hdr, json=body)
+                except Exception:  # noqa: BLE001
+                    pass
         if r.status_code >= 400:
             raise RuntimeError(self._gemini_error(r))
         parts = ((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or []
@@ -223,7 +236,7 @@ class DialogAI:
                    else self._gemini(p, cfg["gemini_api_key"], cfg.get("gemini_model")))
         except Exception as e:  # noqa: BLE001
             msg = str(e).replace(cfg.get("gemini_api_key") or "\0", "…")
-            self.last_error = msg if msg in ("key_unsupported", "quota", "key_rejected") else \
+            self.last_error = msg if msg in ("key_unsupported", "quota", "key_rejected", "busy") else \
                 ("timeout" if "timed out" in msg.lower() or "timeout" in msg.lower() else "error: " + msg[:200])
             log.info("narrator AI (%s) didn't answer: %s", kind, msg)
             return ""

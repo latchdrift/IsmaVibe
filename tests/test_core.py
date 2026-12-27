@@ -2159,3 +2159,29 @@ def test_narrator_ai_says_why_gemini_failed_and_finds_the_model():
     assert ai.write(cfg, song, {}, "en", True, "x") == "" and ai.last_error == "key_unsupported"
     ai = DialogAI(None, session=Http(({"error": {"message": "quota"}}, 429)))
     assert ai.write(cfg, song, {}, "en", True, "x") == "" and ai.last_error == "quota"
+
+
+def test_narrator_ai_gemini_overloaded_tries_a_lighter_model(monkeypatch):
+    from vibedeck import narrator_ai
+    from vibedeck.narrator_ai import DialogAI
+    monkeypatch.setattr(narrator_ai.time, "sleep", lambda s: None)
+    good = "Coming up on IsmaVibe Radio, These Days by Bon Jovi, sit back and enjoy it."
+
+    class Http:
+        def __init__(self):
+            self.urls = []
+
+        def post(self, url, json=None, headers=None, timeout=None):
+            self.urls.append(url)
+            if "lite" in url:
+                return _FakeResp({"candidates": [{"content": {"parts": [{"text": good}]}}]})
+            return _FakeResp({"error": {"message": "high demand"}}, 503)
+
+        def get(self, url, headers=None, timeout=None):
+            return _FakeResp({"models": [{"name": "models/gemini-3.6-flash", "supportedGenerationMethods": ["generateContent"]},
+                                         {"name": "models/gemini-3.6-flash-lite", "supportedGenerationMethods": ["generateContent"]}]})
+    h = Http()
+    ai = DialogAI(None, session=h)
+    cfg = {"narrator_dialog": "gemini", "gemini_api_key": "k"}
+    assert ai.write(cfg, {"title": "These Days", "artist": "Bon Jovi"}, {}, "en", True, "x") == good
+    assert h.urls[-1].endswith("gemini-3.6-flash-lite:generateContent") and len(h.urls) == 3
