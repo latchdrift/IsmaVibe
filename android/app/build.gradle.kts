@@ -1,3 +1,6 @@
+import java.net.URI
+import java.security.MessageDigest
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -106,9 +109,9 @@ val sherpaAar = file("libs/sherpa-onnx-1.12.21.aar")
 if (!sherpaAar.exists()) {
     sherpaAar.parentFile.mkdirs()
     val tmp = file("libs/sherpa-onnx.download")
-    java.net.URI("https://huggingface.co/csukuangfj/sherpa-onnx-libs/resolve/main/android/aar/sherpa-onnx-1.12.21.aar")
+    URI("https://huggingface.co/csukuangfj/sherpa-onnx-libs/resolve/main/android/aar/sherpa-onnx-1.12.21.aar")
         .toURL().openStream().use { inp -> tmp.outputStream().use { inp.copyTo(it) } }
-    val sha = java.security.MessageDigest.getInstance("SHA-256").digest(tmp.readBytes())
+    val sha = MessageDigest.getInstance("SHA-256").digest(tmp.readBytes())
         .joinToString("") { "%02x".format(it) }
     check(sha == "4ce353cda9ab9e4c2e398dfd45aeb43cca1b5f97279051d354ebcdbd043e74ef") { "sherpa-onnx AAR checksum mismatch: $sha" }
     tmp.renameTo(sherpaAar)
