@@ -55,6 +55,8 @@ class DialogAI:
         self._lock = threading.Lock()
         self._cache: dict[str, str] = {}
         self.pull_state = {"state": "", "progress": 0.0, "error": ""}
+        self.last_error = ""            # why the last line wasn't the AI's (shown by "Try an intro")
+        self._gemini_model = ""         # the Flash model this key can use, found once
         if self.cache_file and self.cache_file.exists():
             try:
                 self._cache = json.loads(self.cache_file.read_text(encoding="utf-8"))
@@ -159,14 +161,44 @@ class DialogAI:
         r.raise_for_status()
         return r.json().get("response", "")
 
-    def _gemini(self, prompt: str, key: str, model: str) -> str:
-        r = self.http.post(GEMINI_URL.format(model=model or GEMINI_MODEL), timeout=25,
-                           headers={"x-goog-api-key": key, "Content-Type": "application/json"},
-                           json={"contents": [{"role": "user", "parts": [{"text": prompt}]}],
-                                 "generationConfig": {"temperature": 0.9, "maxOutputTokens": 1024}})
+    @staticmethod
+    def _gemini_error(r) -> str:
+        try:
+            e = r.json().get("error") or {}
+        except Exception:  # noqa: BLE001
+            e = {}
+        reasons = [d.get("reason", "") for d in e.get("details") or [] if isinstance(d, dict)]
+        if "ACCESS_TOKEN_TYPE_UNSUPPORTED" in reasons:
+            return "key_unsupported"
         if r.status_code == 429:
-            raise RuntimeError("Gemini: free quota used up for now")
-        r.raise_for_status()
+            return "quota"
+        if r.status_code in (400, 401, 403) and ("API key" in (e.get("message") or "") or r.status_code != 400):
+            return "key_rejected"
+        return f"HTTP {r.status_code}: {(e.get('message') or '')[:160]}"
+
+    def _pick_gemini_model(self, key: str) -> str:
+        """The newest Flash model this key can use (the alias can disappear)."""
+        r = self.http.get("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", timeout=15,
+                          headers={"x-goog-api-key": key})
+        if r.status_code >= 400:
+            raise RuntimeError(self._gemini_error(r))
+        names = [m.get("name", "").split("/")[-1] for m in r.json().get("models", [])
+                 if "generateContent" in (m.get("supportedGenerationMethods") or [])]
+        flash = [n for n in names if "flash" in n and not any(x in n for x in ("image", "tts", "live", "audio", "lite", "exp"))]
+        flash.sort(key=lambda n: ("preview" in n, [-int(x) for x in re.findall(r"\d+", n)[:2]]))
+        return (flash or names or [GEMINI_MODEL])[0]
+
+    def _gemini(self, prompt: str, key: str, model: str) -> str:
+        model = model or self._gemini_model or GEMINI_MODEL
+        body = {"contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                "generationConfig": {"temperature": 0.9, "maxOutputTokens": 1024}}
+        hdr = {"x-goog-api-key": key, "Content-Type": "application/json"}
+        r = self.http.post(GEMINI_URL.format(model=model), timeout=25, headers=hdr, json=body)
+        if r.status_code == 404:                 # that model name is gone: find the current Flash
+            self._gemini_model = model = self._pick_gemini_model(key)
+            r = self.http.post(GEMINI_URL.format(model=model), timeout=25, headers=hdr, json=body)
+        if r.status_code >= 400:
+            raise RuntimeError(self._gemini_error(r))
         parts = ((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or []
         return " ".join(p.get("text", "") for p in parts if not p.get("thought"))
 
@@ -190,13 +222,18 @@ class DialogAI:
             raw = (self._ollama(p, cfg.get("ollama_model"), cfg.get("ollama_url") or OLLAMA_URL) if kind == "ollama"
                    else self._gemini(p, cfg["gemini_api_key"], cfg.get("gemini_model")))
         except Exception as e:  # noqa: BLE001
-            log.info("narrator AI (%s) didn't answer: %s", kind, str(e).replace(cfg.get("gemini_api_key") or "\0", "…"))
+            msg = str(e).replace(cfg.get("gemini_api_key") or "\0", "…")
+            self.last_error = msg if msg in ("key_unsupported", "quota", "key_rejected") else \
+                ("timeout" if "timed out" in msg.lower() or "timeout" in msg.lower() else "error: " + msg[:200])
+            log.info("narrator AI (%s) didn't answer: %s", kind, msg)
             return ""
         text = self.clean(raw)
         why = self.valid(text, song, facts)
         log.info("narrator AI (%s) %.1fs%s: %s", kind, time.monotonic() - t0, f" REJECTED ({why})" if why else "", text)
         if why:
+            self.last_error = "rejected: " + why
             return ""
+        self.last_error = ""
         with self._lock:
             self._cache[ck] = text
             if len(self._cache) > 3000:

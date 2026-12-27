@@ -218,6 +218,13 @@
 
   // texts built with data: [regex on the whole text, English]
   const PAT = [
+    [/^Google no aceptó esta llave nueva \(las que empiezan por AQ\.\)\. Es un problema conocido de Google con algunas llaves recién creadas; prueba creando otra llave en un proyecto nuevo de AI Studio\. Habló el locutor de siempre: (.*)$/, "Google didn't accept this new key (the ones starting with AQ.). It's a known Google issue with some newly created keys; try creating another key in a new AI Studio project. The usual host spoke: $1"],
+    [/^Google rechazó la llave: revisa que la copiaste completa\. Habló el locutor de siempre: (.*)$/, "Google rejected the key: check that you copied all of it. The usual host spoke: $1"],
+    [/^Se acabó por ahora la cuota gratis de Gemini; vuelve a intentarlo más tarde\. Habló el locutor de siempre: (.*)$/, "Gemini's free quota is used up for now; try again later. The usual host spoke: $1"],
+    [/^La IA tardó demasiado en responder\. Habló el locutor de siempre: (.*)$/, "The AI took too long to answer. The usual host spoke: $1"],
+    [/^La IA no respondió a tiempo o inventó algo\. Habló el locutor de siempre: (.*)$/, "The AI didn't answer in time or made something up. The usual host spoke: $1"],
+    [/^La IA inventó algo y se descartó \((.*)\)\. Habló el locutor de siempre: (.*)$/, "The AI made something up and it was dropped ($1). The usual host spoke: $2"],
+    [/^Error: (.*) Habló el locutor de siempre: (.*)$/, "Error: $1 The usual host spoke: $2"],
     [/^🤖 IA: (.*)$/, "🤖 AI: $1"],
     [/^Descargando (.+)… (\d+) %$/, "Downloading $1… $2 %"],
     [/^Ollama está listo, falta el modelo (.+) \(unos 3 GB, una sola vez\)\.$/, "Ollama is ready; the model $1 is missing (about 3 GB, once)."],

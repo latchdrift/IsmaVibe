@@ -1135,8 +1135,10 @@ def make_handler(engine: Engine):
                     if act == "test":
                         engine._narr = {}
                         engine.dialog._cache.clear()
+                        engine.dialog.last_error = ""
                         n = engine.narration(engine.narr_cfg.get("lang", "en"))
-                        return self._json({"text": n.get("text", ""), "by": n.get("by", "template")})
+                        return self._json({"text": n.get("text", ""), "by": n.get("by", "template"),
+                                           "why": engine.dialog.last_error})
                     raise ValueError("action must be pull or test")
                 if u.path == "/api/narrator":       # {"action": "prepare"}: install + download Kokoro
                     k = getattr(engine, "kokoro", None)

@@ -2127,3 +2127,35 @@ def test_narration_uses_the_ai_line_or_falls_back(tmp_path):
     e.dialog = DialogAI(None, session=_FakeHttp(lambda u, j: {"response": "Totally invented Grammy winner!"}))
     n = e.narrated("en")
     assert n["by"] == "template" and st["title"] in n["text"]
+
+
+def test_narrator_ai_says_why_gemini_failed_and_finds_the_model():
+    from vibedeck.narrator_ai import DialogAI
+    song = {"title": "These Days", "artist": "Bon Jovi", "bpm": 90}
+    good = "Coming up on IsmaVibe Radio, These Days by Bon Jovi, sit back and enjoy it."
+
+    class Http:
+        def __init__(self, first):
+            self.first, self.urls = first, []
+
+        def post(self, url, json=None, headers=None, timeout=None):
+            self.urls.append(url)
+            if "gemini-flash-latest" in url:
+                return _FakeResp(*self.first)
+            return _FakeResp({"candidates": [{"content": {"parts": [{"text": good}]}}]})
+
+        def get(self, url, headers=None, timeout=None):
+            return _FakeResp({"models": [
+                {"name": "models/gemini-3.6-flash-image", "supportedGenerationMethods": ["generateContent"]},
+                {"name": "models/gemini-2.5-flash", "supportedGenerationMethods": ["generateContent"]},
+                {"name": "models/gemini-3.6-flash", "supportedGenerationMethods": ["generateContent"]},
+                {"name": "models/text-embedding", "supportedGenerationMethods": ["embedContent"]}]})
+    cfg = {"narrator_dialog": "gemini", "gemini_api_key": "AQ.secret"}
+    h = Http(({"error": {"code": 404, "message": "not found"}}, 404))
+    ai = DialogAI(None, session=h)
+    assert ai.write(cfg, song, {}, "en", True, "x") == good and h.urls[-1].endswith("gemini-3.6-flash:generateContent")
+    ai = DialogAI(None, session=Http(({"error": {"status": "UNAUTHENTICATED", "details": [
+        {"reason": "ACCESS_TOKEN_TYPE_UNSUPPORTED"}]}}, 401)))
+    assert ai.write(cfg, song, {}, "en", True, "x") == "" and ai.last_error == "key_unsupported"
+    ai = DialogAI(None, session=Http(({"error": {"message": "quota"}}, 429)))
+    assert ai.write(cfg, song, {}, "en", True, "x") == "" and ai.last_error == "quota"
