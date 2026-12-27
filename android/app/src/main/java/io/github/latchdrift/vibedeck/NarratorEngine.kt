@@ -179,6 +179,8 @@ class NarratorEngine(private val context: Context, private val base: () -> Strin
     private fun voiceFor(n: JSONObject): File? {
         val audio = n.optString("audio")
         michael = n.optString("voice") == "kokoro" && n.optString("lang", "en") == "en"
+        // Michael is the default voice: fetch him once by himself on Wi-Fi (~122 MB); until then the phone's voice
+        if (michael && !KokoroVoice.ready(context) && KokoroVoice.supported(context) && onWifi()) KokoroVoice.prepare(context)
         return when {
             mode == "sonos" && audio.isNotEmpty() -> null                  // the server has it
             audio.isNotEmpty() -> download(audio)                           // the PC made it
@@ -187,6 +189,11 @@ class NarratorEngine(private val context: Context, private val base: () -> Strin
             else -> null                                                    // the phone's voice, live
         }
     }
+
+    private fun onWifi(): Boolean = try {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        cm.activeNetwork != null && !cm.isActiveNetworkMetered
+    } catch (_: Exception) { false }
 
     /** Michael (Kokoro) right on this phone; its length goes into n["seconds"]. */
     private fun kokoro(n: JSONObject): File? {

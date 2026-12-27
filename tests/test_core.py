@@ -2000,7 +2000,7 @@ def test_narrator_voice_volume_levels(tmp_path):
     class FakeGenres:
         def get(self, isrc, title, artist):
             return {"main": "Rock", "subs": []}
-    assert narr_level({}) == "louder" and narr_level({"narrator_level": "nope"}) == "louder"
+    assert narr_level({}) == "loudest" and narr_level({"narrator_level": "nope"}) == "loudest"
     e = Engine(DemoBridge(), DemoTidal(), LastFm(""))
     e.mode, e.features, e.genres, e.demo = "sonos", None, FakeGenres(), False
     e.facts = Facts(FakeGenres())

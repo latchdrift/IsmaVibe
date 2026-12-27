@@ -359,7 +359,7 @@ async function loadNarr(c){
   const r = document.querySelector(`input[name=narrvoice][value="${n.voice === "kokoro" && (n.kokoro !== "unavailable" || devKoko()) ? "kokoro" : "system"}"]`);
   if (r) r.checked = true;
   const nl = document.querySelector(`input[name=narrlang][value="${n.lang || "en"}"]`); if (nl) nl.checked = true;
-  const nv = document.querySelector(`input[name=narrlevel][value="${n.level || "louder"}"]`); if (nv) nv.checked = true;
+  const nv = document.querySelector(`input[name=narrlevel][value="${n.level || "loudest"}"]`); if (nv) nv.checked = true;
   const dk = n.dialog === "ollama" && CFG.android ? "templates" : (n.dialog || "templates");
   const dr = document.querySelector(`input[name=narrdialog][value="${dk}"]`); if (dr) dr.checked = true;
   $("#ollama_model").value = c.ollama_model || "";
@@ -447,7 +447,7 @@ $("#save").onclick = async () => {
   const nl = document.querySelector("input[name=narrlang]:checked");
   body.narrator_lang = nl ? nl.value : "en";
   const lv = document.querySelector("input[name=narrlevel]:checked");
-  body.narrator_level = lv ? lv.value : "louder";
+  body.narrator_level = lv ? lv.value : "loudest";
   body.narrator_dialog = dlgKind();
   body.ollama_model = $("#ollama_model").value.trim();
   body.gemini_api_key = $("#gemini_api_key").value.trim();

@@ -60,7 +60,7 @@ NARR_LEVELS = {
 
 def narr_level(cfg: dict) -> str:
     v = cfg.get("narrator_level")
-    return v if v in NARR_LEVELS else "louder"
+    return v if v in NARR_LEVELS else "loudest"      # default: well above the music
 
 
 def player_mode(cfg: dict) -> str:
@@ -225,8 +225,15 @@ class Engine:
         if not on_android() and getattr(self, "kokoro", None) is None:
             from .voice import Kokoro
             self.kokoro = Kokoro(base / "kokoro")
+        if (not on_android() and not self.demo and (cfg.get("narrator_voice") or "kokoro") == "kokoro"
+                and getattr(self, "kokoro", None) is not None and self.kokoro.state not in ("ready", "error")):
+            try:
+                self.kokoro.prepare()          # once, in the background: install + ~120 MB
+            except Exception as e:  # noqa: BLE001
+                log.info("Kokoro not prepared: %s", e)
         self.port = int(cfg.get("port") or 5000)
-        self.narr_cfg = {"voice": cfg.get("narrator_voice") or "system",
+        # default: Michael (Kokoro), on this PC or made on the phone; until it's ready the device's voice speaks
+        self.narr_cfg = {"voice": cfg.get("narrator_voice") or "kokoro",
                          "level": narr_level(cfg),
                          "lang": "es" if cfg.get("narrator_lang") == "es" else "en",   # English by default
                          "es": cfg.get("narrator_voice_es") or "", "en": cfg.get("narrator_voice_en") or ""}
@@ -545,7 +552,7 @@ class Engine:
             if len(self._narr) > 60:
                 self._narr.pop(next(iter(self._narr)))
         out = dict(hit, audio="", voice=self.narr_cfg["voice"],
-                   gain=NARR_LEVELS[self.narr_cfg.get("level", "louder")]["gain"])   # the app makes Michael itself if "kokoro"
+                   gain=NARR_LEVELS[self.narr_cfg.get("level", "loudest")]["gain"])   # the app makes Michael itself if "kokoro"
         k = getattr(self, "kokoro", None)
         if self.narr_cfg["voice"] == "kokoro" and k is not None and k.state == "ready":
             out["audio"] = f"/api/narration.wav?k={zlib.crc32(hit['text'].encode('utf-8')):x}&lang={lang}"
@@ -680,7 +687,7 @@ class Engine:
             return {"ok": False, "reason": str(e)[:200]}
 
     def _level(self) -> dict:
-        return NARR_LEVELS[getattr(self, "narr_cfg", {}).get("level", "louder")]
+        return NARR_LEVELS[getattr(self, "narr_cfg", {}).get("level", "loudest")]
 
     def duck(self, on: bool) -> dict:
         """Lower the music while the narrator talks (Sonos and Pear; on the
@@ -1208,7 +1215,7 @@ def public_config(engine) -> dict:
     out["modes"] = list(PLAYERS) if out["android"] else ["sonos", "pear"]
     out["tv_audio"] = bool(getattr(engine, "tv_audio", None))
     k = getattr(engine, "kokoro", None)
-    out["narrator"] = {"voice": cfg.get("narrator_voice") or "system", "kokoro": k.status()["state"] if k else "unavailable",
+    out["narrator"] = {"voice": cfg.get("narrator_voice") or "kokoro", "kokoro": k.status()["state"] if k else "unavailable",
                        "lang": "es" if cfg.get("narrator_lang") == "es" else "en", "level": narr_level(cfg),
                        "es": cfg.get("narrator_voice_es") or "", "en": cfg.get("narrator_voice_en") or "",
                        "dialog": cfg.get("narrator_dialog") or "templates"}
