@@ -75,6 +75,7 @@
 
   // single texts: buttons, labels, titles, messages
   const TXT = {
+    "Volumen de la voz": "Voice volume", "Al nivel de la música": "Same as the music", "Un poco más alto": "A bit louder", "Bien por encima de la música": "Well above the music",
     "Michael · Kokoro (voz natural, en este dispositivo)": "Michael · Kokoro (natural voice, on this device)",
     "✅ Michael listo en este dispositivo.": "✅ Michael is ready on this device.",
     "Guardado. Descargando a Michael (puedes volver a la consola mientras tanto; hasta que termine habla la voz del sistema).": "Saved. Downloading Michael (you can go back to the console meanwhile; until it's done the system voice speaks).",

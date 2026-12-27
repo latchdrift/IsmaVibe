@@ -168,6 +168,12 @@ button{flex:1;padding:15px;border-radius:14px;border:0;font:inherit;font-weight:
         <label><input type="radio" name="narrlang" value="en"><span>Inglés (recomendado)</span></label>
         <label><input type="radio" name="narrlang" value="es"><span>Español</span></label>
       </div>
+      <label>Volumen de la voz</label>
+      <div class="fx" id="narrlevel" style="margin-bottom:12px">
+        <label><input type="radio" name="narrlevel" value="same"><span>Al nivel de la música</span></label>
+        <label><input type="radio" name="narrlevel" value="louder"><span>Un poco más alto</span></label>
+        <label><input type="radio" name="narrlevel" value="loudest"><span>Bien por encima de la música</span></label>
+      </div>
       <div class="fx" id="narrvoice">
         <label><input type="radio" name="narrvoice" value="system"><span>Voz del dispositivo</span></label>
         <label id="kokolab"><input type="radio" name="narrvoice" value="kokoro"><span>Kokoro (voz natural, en este PC)</span></label>
@@ -334,6 +340,7 @@ async function loadNarr(c){
   const r = document.querySelector(`input[name=narrvoice][value="${n.voice === "kokoro" && (n.kokoro !== "unavailable" || devKoko()) ? "kokoro" : "system"}"]`);
   if (r) r.checked = true;
   const nl = document.querySelector(`input[name=narrlang][value="${n.lang || "en"}"]`); if (nl) nl.checked = true;
+  const nv = document.querySelector(`input[name=narrlevel][value="${n.level || "louder"}"]`); if (nv) nv.checked = true;
   if (devKoko()) devKokoStatus();
   else if (n.kokoro !== "unavailable"){
     const st = await kokoStatus();
@@ -365,6 +372,8 @@ $("#save").onclick = async () => {
   body.narrator_voice = nv ? nv.value : "system";
   const nl = document.querySelector("input[name=narrlang]:checked");
   body.narrator_lang = nl ? nl.value : "en";
+  const lv = document.querySelector("input[name=narrlevel]:checked");
+  body.narrator_level = lv ? lv.value : "louder";
   if (body.narrator_voice === "kokoro" && !devKoko()){
     body.narrator_voice_es = $("#narrator_voice_es").value; body.narrator_voice_en = $("#narrator_voice_en").value;
   }

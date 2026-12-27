@@ -272,6 +272,8 @@ class NarratorEngine(private val context: Context, private val base: () -> Strin
             player = MediaPlayer().apply {
                 setAudioAttributes(attrs)
                 setDataSource(f.absolutePath)
+                val g = n.optDouble("gain", 0.85).toFloat().coerceIn(0.1f, 1f)   // Settings → Narrator → voice volume
+                setVolume(g, g)
                 setOnCompletionListener { done() }
                 setOnErrorListener { _, _, _ -> done(); true }
                 prepare()
@@ -287,7 +289,7 @@ class NarratorEngine(private val context: Context, private val base: () -> Strin
     private fun speak(n: JSONObject) {
         // the TTS helper asks for its own audio focus
         val t = tts ?: Narrator(context) { main.post { done() } }.also { tts = it }
-        t.speak(n.optString("text"), n.optString("lang", "en"))
+        t.speak(n.optString("text"), n.optString("lang", "en"), n.optDouble("gain", 0.85).toFloat())
     }
 
     private fun done() {

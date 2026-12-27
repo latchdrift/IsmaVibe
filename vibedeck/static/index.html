@@ -186,7 +186,7 @@ html.lite #explore,html.lite #explore .eglobe{animation-duration:2.4s,6s}
 .qi div{min-width:0}
 .qi .t{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .qi .a{font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.transport{flex:none;margin-top:8px;display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,1.3fr) minmax(0,1fr);
+.transport{flex:none;margin-top:8px;display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,1.3fr) minmax(0,1fr);
   align-items:center;gap:18px;padding:12px 18px;border-radius:var(--r);background:var(--panel);border:1px solid var(--line);
   backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
 .now{min-width:0}
@@ -239,14 +239,29 @@ html.lite #artcard .acbrand img{animation:none}
 @keyframes mmb{0%{opacity:.3}100%{opacity:1}}
 .mmnote{font-size:10.5px;color:var(--mut);white-space:nowrap}
 .mid{display:flex;flex-direction:column;align-items:center;gap:6px}
+/* the deck: BPM and key read out like a DJ console's, the play button wrapped in the song's progress */
+.deck{display:flex;align-items:center;justify-content:center;gap:16px;width:100%}
+.led{width:68px;flex:none;text-align:center;line-height:1}
+.led b{display:block;font:700 24px/1 ui-monospace,"SF Mono","Roboto Mono",Menlo,Consolas,monospace;color:var(--same,#ffb020);
+  font-variant-numeric:tabular-nums;letter-spacing:.5px;white-space:nowrap}
+.led.k b{color:rgb(var(--a3))}
+.led small{display:block;margin-top:4px;font-size:10.5px;color:var(--mut);letter-spacing:.8px;text-transform:uppercase}
+.led.est b::before{content:"~";opacity:.7}
+.led.nd b{color:var(--mut)}
+.ppwrap{position:relative;width:76px;height:76px;display:grid;place-items:center;flex:none}
+.ctrls .ppring{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);pointer-events:none}
+.ppring circle{fill:none;stroke-width:5}
+.ppring .trk{stroke:rgba(255,255,255,.12)}
+.ppring .pg{stroke:var(--acc);stroke-linecap:round;transition:stroke-dashoffset .5s linear}
+html.lite .ppring .pg{transition:none}
 .ctrls{display:flex;align-items:center;gap:26px}
 .ctrls svg{width:26px;height:26px}
-#pp{width:56px;height:56px;border-radius:50%;background:var(--txt);color:#111;display:grid;place-items:center;box-shadow:0 8px 30px rgb(var(--a1) / .35)}
+#pp{width:58px;height:58px;border-radius:50%;background:var(--txt);color:#111;display:grid;place-items:center;box-shadow:0 8px 30px rgb(var(--a1) / .35)}
 #pp svg{width:26px;height:26px}
 .prog{width:100%;display:flex;align-items:center;gap:10px;font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
 .seek{flex:1;position:relative;padding:10px 0;cursor:pointer;touch-action:none}
 .seek.off{cursor:default}
-.bar{height:5px;background:rgba(255,255,255,.12);border-radius:5px;overflow:hidden;transition:height .15s}
+.bar{height:3px;background:rgba(255,255,255,.12);border-radius:5px;overflow:hidden;transition:height .15s}
 .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--acc2))}
 .seek:not(.off):hover .bar,.seek.drag .bar{height:8px}
 .seek .knob{position:absolute;top:50%;left:0;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:#fff;
@@ -256,16 +271,18 @@ html.lite #artcard .acbrand img{animation:none}
   color:#fff;font-size:12px;opacity:0;pointer-events:none;white-space:nowrap}
 .seek.drag .tip{opacity:1}
 .vol{display:flex;align-items:center;gap:10px;color:var(--mut);justify-content:flex-end}
+.vol .vc{display:flex;align-items:center;gap:8px}
+.vol #fav,.vol #ainfo{flex:none}
 .vol svg{width:18px;height:18px;flex:none}
 /* touch screens: − / + buttons instead of the slider, so the Android "swipe up
    to go home" gesture can't change the volume by accident */
-.vb{display:none;width:44px;height:40px;border-radius:12px;background:var(--panel);border:1px solid var(--line);
+.vb{display:none;width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.06);border:0;
   color:var(--txt,#fff);font-size:24px;line-height:1;place-items:center;flex:none;cursor:pointer;touch-action:manipulation}
 .vb:active{transform:scale(.94)}
 @media (pointer:coarse){
   .vol #vol{display:none}
   .vb{display:grid}
-  .vol #volv{width:36px!important;text-align:center!important;font-size:16px!important;color:var(--txt,#fff)}
+  .vol #volv{width:30px!important;text-align:center!important;font-size:15px!important;color:var(--txt,#fff)}
 }
 input[type=range]{width:min(200px,100%);accent-color:var(--acc);height:28px}
 
@@ -412,6 +429,8 @@ html.lite .genre .gload{animation:none}
   .qi .t{font-size:clamp(12px,.9vw,16px)} .qi .a{font-size:clamp(11px,.8vw,14px)}
   .qi img{width:40px;height:40px} .qi{max-width:300px}
   .chip{font-size:clamp(12px,.85vw,16px)}
+  .led{width:clamp(68px,5vw,96px)} .led b{font-size:clamp(24px,1.9vw,36px)} .led small{font-size:clamp(10.5px,.7vw,14px)}
+  .ppwrap{width:clamp(76px,5vw,96px);height:clamp(76px,5vw,96px)} #pp{width:clamp(58px,3.8vw,74px);height:clamp(58px,3.8vw,74px)}
 }
 
 /* phones / portrait */
@@ -434,8 +453,9 @@ html.lite .genre .gload{animation:none}
   .sp{display:none}
   .transport{grid-template-columns:1fr;gap:8px;padding:12px}
   .now{text-align:center}
+  .subrow{justify-content:center}
   #curchips{justify-content:center}
-  .vol{justify-content:center}
+  .vol{justify-content:space-between;padding:0 4px}
   /* phones: the vibe filter and the country picker share one row above the queue */
   .qbar{flex-wrap:wrap;row-gap:6px;margin-top:4px}
   .qbar::before{content:"";order:3;flex-basis:100%;height:0}
@@ -448,11 +468,16 @@ html.lite .genre .gload{animation:none}
   .mid{gap:2px}
   .ctrls{gap:22px}
   .ctrls svg{width:22px;height:22px}
-  #pp{width:48px;height:48px}
+  #pp{width:50px;height:50px}
   #pp svg{width:22px;height:22px}
+  .ppwrap{width:66px;height:66px}
+  .deck{gap:8px}
+  .led{width:60px}
+  .led b{font-size:21px}
+  .ctrls{gap:16px}
   .prog{font-size:11px}
   .seek{padding:6px 0}
-  .vb{height:34px;width:40px;font-size:20px}
+  .vb{height:32px;width:32px;font-size:19px}
 }
 /* phones: never cut the player off. With big system fonts or a tall header the deck
    scrolls instead, and the bottom keeps clear of Android's swipe-up gesture area. */
@@ -467,6 +492,7 @@ html.lite .genre .gload{animation:none}
   #curchips{margin:2px 0}
   .now .mmnote{display:none}
 }
+html.night .led b{color:#ddd} html.night .ppring .pg{stroke:#bbb}
 /* night mode: no color at all. Swaps the palette and greys the covers; nothing
    extra is redrawn per frame (no full-screen filter), so it costs nothing on TVs. */
 html.night{--acc:#e6e6ea;--acc2:#8d8d98;--a1:230 230 234;--a2:141 141 152;--a3:220 220 226;--up:#d0d0d6;--down:#9a9aa6;--same:#b8b8c2}
@@ -620,23 +646,28 @@ html.djon #djbtn,html.djon #djbtn::after{animation:none}
   <div class="transport">
     <div class="now">
       <h1 id="title">Conectando…</h1>
-      <div class="subrow"><div id="sub"></div><button id="ainfo" title="Quién es este artista: integrantes y una breve reseña" aria-label="Información del artista" hidden>i</button><button id="fav" title="Guardar en favoritas" aria-label="Guardar en favoritas" aria-pressed="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-9.3-9.1C1.4 8 3.5 4.5 7.1 4.5c2 0 3.6 1.1 4.9 2.9 1.3-1.8 2.9-2.9 4.9-2.9 3.6 0 5.7 3.5 4.4 6.9-1.8 4.5-9.3 9.1-9.3 9.1z"/></svg></button></div>
+      <div class="subrow"><div id="sub"></div></div>
       <div class="chips" id="curchips"></div>
       <div class="genre" id="genre"></div>
     </div>
     <div class="mid">
+      <div class="deck">
+      <div class="led" id="ledbpm" title="Tempo de la canción"><b>—</b><small>BPM</small></div>
       <div class="ctrls">
         <button id="prev" aria-label="Anterior"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
-        <button id="pp" aria-label="Play/Pausa"><svg id="ppi" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>
+        <div class="ppwrap"><svg class="ppring" viewBox="0 0 100 100" aria-hidden="true"><circle class="trk" cx="50" cy="50" r="46"/><circle class="pg" id="pppg" cx="50" cy="50" r="46" stroke-dasharray="289" stroke-dashoffset="289"/></svg>
+        <button id="pp" aria-label="Play/Pausa"><svg id="ppi" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button></div>
         <button id="next" aria-label="Siguiente"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+      </div>
+      <div class="led k" id="ledkey" title="Tonalidad (rueda de Camelot)"><b>—</b><small>Camelot</small></div>
       </div>
       <div class="prog"><span id="tpos">0:00</span><div class="seek" id="seek" tabindex="0" title="Arrastra o toca para mover la canción"><div class="bar"><i id="barfill"></i></div><b class="knob" id="knob"></b><span class="tip" id="seektip">0:00</span></div><span id="tdur">0:00</span></div>
     </div>
-    <div class="vol"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9v6h4l5 4V5L8 9z"/></svg>
+    <div class="vol"><button id="fav" title="Guardar en favoritas" aria-label="Guardar en favoritas" aria-pressed="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-9.3-9.1C1.4 8 3.5 4.5 7.1 4.5c2 0 3.6 1.1 4.9 2.9 1.3-1.8 2.9-2.9 4.9-2.9 3.6 0 5.7 3.5 4.4 6.9-1.8 4.5-9.3 9.1-9.3 9.1z"/></svg></button><span class="vc"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9v6h4l5 4V5L8 9z"/></svg>
       <button class="vb" id="vdn" aria-label="Bajar volumen">−</button>
       <input type="range" id="vol" min="0" max="100" value="0" aria-label="Volumen">
       <span id="volv" style="width:28px;text-align:right;font-size:13px">0</span>
-      <button class="vb" id="vup" aria-label="Subir volumen">+</button></div>
+      <button class="vb" id="vup" aria-label="Subir volumen">+</button></span><button id="ainfo" title="Quién es este artista: integrantes y una breve reseña" aria-label="Información del artista" hidden>i</button></div>
   </div>
 </div>
 
@@ -1091,15 +1122,16 @@ function say(n){
       if (ducks()){ ducked = true; await api("/api/duck", {on:true}).catch(()=>{ ducked = false; }); }
       if (n.audio){
         narrAudio = new Audio(n.audio);
+        narrAudio.volume = Math.min(1, Math.max(0.1, n.gain || 0.85));   // Settings → Narrator → voice volume
         narrAudio.onended = narrAudio.onerror = () => { narrAudio = null; done(); };
         await narrAudio.play().catch(() => { narrAudio = null; speakHere(n.text, n.lang || "en", done); });
-      } else speakHere(n.text, n.lang || "en", done);
+      } else speakHere(n.text, n.lang || "en", done, n.gain);
     } catch(e){ done(); }
   })();
 }
 // this device's own voice: Android's inside the app, the browser's elsewhere
 window.vdSpoke = () => { if (window._vdSpoke) { const f = window._vdSpoke; window._vdSpoke = null; f(); } };
-function speakHere(text, lang, done){
+function speakHere(text, lang, done, gain){
   if (window.VD && VD.speak){
     window._vdSpoke = done;
     try { VD.speak(text, lang); } catch(e){ window._vdSpoke = null; done(); }
@@ -1113,7 +1145,7 @@ function speakHere(text, lang, done){
   // the most natural one the system has (online/neural voices first)
   const best = vs.find(v => /natural|neural|online|google/i.test(v.name)) || vs[0];
   if (best) u.voice = best;
-  u.rate = 1.04; u.pitch = 0.95;
+  u.rate = 1.04; u.pitch = 0.95; u.volume = Math.min(1, Math.max(0.1, gain || 0.85));
   u.onend = u.onerror = done;
   setTimeout(done, 30000);
   speechSynthesis.speak(u);
@@ -1169,7 +1201,10 @@ function renderState(){
   document.documentElement.classList.toggle("isplaying", playing);   // Colores "Al ritmo": the light pulses only while playing
   $("#ppi").innerHTML = playing ? '<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>' : '<path d="M8 5v14l11-7z"/>';
   $("#title").textContent = S.title || "Nada sonando";
-  $("#sub").textContent = [S.artist, S.album].filter(Boolean).join(" · ");
+  // the album only when it's not just the artist's name again (self-titled albums)
+  const same = (a, b) => (a || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "") === (b || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+  const alb = S.album && !same(S.album, S.artist) ? S.album : "";
+  $("#sub").textContent = [S.artist, alb].filter(Boolean).join(" · ");
   $("#ainfo").hidden = !S.artist;
   const art = (sugg.current && sugg.current.cover && sugg._key === (S.tidal_id || (S.artist + "|" + S.title))) ? sugg.current.cover : (S.art || ytThumb(S.tidal_id) || PLACE);
   if ($("#art").dataset.src !== art){
@@ -1321,9 +1356,21 @@ $("#ctry").onchange = e => setCountry(e.target.value, true);
   apply(); (mq.addEventListener ? mq.addEventListener("change", apply) : mq.addListener(apply));
 })();
 
+function leds(c){
+  const est = !!c.est, nd = c.title && !c.bpm && !c.camelot;
+  const tip = est ? "Estimado escuchando la muestra de 30 s de Deezer (manual matching)" : nd ? "Sin BPM ni tonalidad en Deezer / GetSongBPM para esta canción" : "";
+  for (const [id, v] of [["#ledbpm", c.bpm ? Math.round(showBpm(c.bpm)) : ""], ["#ledkey", c.camelot || ""]]){
+    const el = $(id);
+    el.querySelector("b").textContent = v === "" ? "—" : v;
+    el.classList.toggle("est", est && v !== "");
+    el.classList.toggle("nd", v === "");
+    if (tip) el.title = tip;
+  }
+}
 function renderCur(){
   const c = sugg.current || {}, m = (S && S.match) || {};
-  let h = chips(c, false);
+  leds(c);
+  let h = "";
   if (c.country) h += `<span class="chip cc" title="${esc(regionName(c.country))}">${flag(c.country)} ${esc(c.country)}</span>`;
   const unmatched = c.title && !c.bpm && !c.camelot;
   if (m.available && m.auto){
@@ -1595,6 +1642,8 @@ function tick(){
     $("#knob").style.left = g * 100 + "%";
     $("#seek").classList.toggle("off", !S.duration);
     $("#ringpg").style.strokeDashoffset = RING * (1 - f);
+    const rf = Math.round(f * 400) / 400;          // the play button's ring: touch it only when it visibly moves
+    if (rf !== tick.rf){ tick.rf = rf; $("#pppg").style.strokeDashoffset = 289 * (1 - rf); }
     // walk the needle toward the label; only touch the style when it visibly moves
     if (lyricsOn) lyrPlace(false, seekDrag !== null ? seekDrag * S.duration : p);
     if (genreKey && S.duration && p >= S.duration - 0.5) genreLoading();   // song is over

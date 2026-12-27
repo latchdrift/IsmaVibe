@@ -83,7 +83,7 @@ class Narrator(context: Context, private val onDone: () -> Unit) {
         t.setPitch(0.95f)
     }
 
-    fun speak(text: String, lang: String) {
+    fun speak(text: String, lang: String, gain: Float = 0.85f) {
         val t = engine()
         if (!ready) { pending = text to lang; return }
         val loc = if (lang == "en") Locale.US else Locale("es", "US")
@@ -93,7 +93,8 @@ class Narrator(context: Context, private val onDone: () -> Unit) {
         t.setSpeechRate(1.04f)
         t.setPitch(0.95f)
         duck(true)
-        t.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), "vibedeck-intro")
+        val p = Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, gain.coerceIn(0.1f, 1f)) }
+        t.speak(text, TextToSpeech.QUEUE_FLUSH, p, "vibedeck-intro")
     }
 
     private fun bestVoice(t: TextToSpeech, lang: String): Voice? = try {

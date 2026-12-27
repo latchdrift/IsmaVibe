@@ -1954,3 +1954,30 @@ def test_sonos_clip_goes_to_every_speaker_in_the_group():
     clips = [m for m in sent if m[0].get("command") == "loadAudioClip"]
     assert [c[0]["playerId"] for c in clips] == ["P1", "P2"]          # the group, not the other room
     assert clips[0][1]["streamUrl"].endswith("/api/clip.wav?n=1") and clips[0][1]["volume"] == 20
+
+
+def test_narrator_voice_volume_levels(tmp_path):
+    from vibedeck.demo import DemoBridge, DemoTidal
+    from vibedeck.server import Engine, LastFm, NARR_LEVELS, narr_level
+    from vibedeck.narrator import Facts
+
+    class FakeGenres:
+        def get(self, isrc, title, artist):
+            return {"main": "Rock", "subs": []}
+    assert narr_level({}) == "louder" and narr_level({"narrator_level": "nope"}) == "louder"
+    e = Engine(DemoBridge(), DemoTidal(), LastFm(""))
+    e.mode, e.features, e.genres, e.demo = "sonos", None, FakeGenres(), False
+    e.facts = Facts(FakeGenres())
+    e._narr, e.kokoro = {}, None
+    gains = []
+    for lv in ("same", "louder", "loudest"):
+        e.narr_cfg = {"voice": "system", "es": "", "en": "", "level": lv}
+        gains.append(e.narrated("en")["gain"])
+        vol = e.bridge.state()["volume"]
+        assert e.duck(True)["ok"]
+        assert e.bridge.state()["volume"] == max(3, round(vol * NARR_LEVELS[lv]["duck"]))
+        assert e.duck(False)["ok"] and e.bridge.state()["volume"] == vol
+    assert gains == sorted(gains) and gains[0] < gains[-1] == 1.0
+    # the louder the setting, the louder the Sonos clip next to music at 30
+    clip = [min(100, max(12, round(30 * NARR_LEVELS[lv]["clip"] + NARR_LEVELS[lv]["plus"]))) for lv in ("same", "louder", "loudest")]
+    assert clip == [30, 42, 55]

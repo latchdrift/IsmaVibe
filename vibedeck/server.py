@@ -46,6 +46,22 @@ PLAYERS = ("sonos", "tidal", "ytmusic", "pear")
 APP_PLAYERS = ("tidal", "ytmusic")          # only inside the Android app
 
 
+# How loud the narrator is next to the music (Settings → Narrator):
+#  clip/plus: the Sonos clip's volume from the music's (vol × clip + plus)
+#  duck: how far the music goes down while it talks (Sonos/Pear, when this device speaks)
+#  gain: the voice's own volume where the device plays it (phone, browser)
+NARR_LEVELS = {
+    "same":    {"clip": 1.0,  "plus": 0,  "duck": 0.7,  "gain": 0.6},
+    "louder":  {"clip": 1.25, "plus": 4,  "duck": 0.45, "gain": 0.85},
+    "loudest": {"clip": 1.5,  "plus": 10, "duck": 0.3,  "gain": 1.0},
+}
+
+
+def narr_level(cfg: dict) -> str:
+    v = cfg.get("narrator_level")
+    return v if v in NARR_LEVELS else "louder"
+
+
 def player_mode(cfg: dict) -> str:
     """The mode this config asks for, made possible on this device."""
     p = str(cfg.get("player") or "")
@@ -210,6 +226,7 @@ class Engine:
             self.kokoro = Kokoro(base / "kokoro")
         self.port = int(cfg.get("port") or 5000)
         self.narr_cfg = {"voice": cfg.get("narrator_voice") or "system",
+                         "level": narr_level(cfg),
                          "lang": "es" if cfg.get("narrator_lang") == "es" else "en",   # English by default
                          "es": cfg.get("narrator_voice_es") or "", "en": cfg.get("narrator_voice_en") or ""}
         self._narr = {}
@@ -517,7 +534,8 @@ class Engine:
             self._narr[(key, lang, upcoming)] = hit
             if len(self._narr) > 60:
                 self._narr.pop(next(iter(self._narr)))
-        out = dict(hit, audio="", voice=self.narr_cfg["voice"])   # the app makes Michael itself if "kokoro"
+        out = dict(hit, audio="", voice=self.narr_cfg["voice"],
+                   gain=NARR_LEVELS[self.narr_cfg.get("level", "louder")]["gain"])   # the app makes Michael itself if "kokoro"
         k = getattr(self, "kokoro", None)
         if self.narr_cfg["voice"] == "kokoro" and k is not None and k.state == "ready":
             out["audio"] = f"/api/narration.wav?k={zlib.crc32(hit['text'].encode('utf-8')):x}&lang={lang}"
@@ -610,12 +628,17 @@ class Engine:
                 vol = int(c.volume)
             except Exception:  # noqa: BLE001
                 vol = None
-            # the voice as loud as the music was (never a whisper); Sonos ducks the music under it
-            got = sonos_clip.play(ip, url, max(vol, 12) if vol is not None else None)
+            # the voice relative to the music's volume (Settings → Narrator); Sonos ducks the music under it
+            lv = self._level()
+            got = sonos_clip.play(ip, url, None if vol is None else
+                                  min(100, max(12, round(vol * lv["clip"] + lv["plus"]))))
             return {"ok": True, "speakers": got}
         except Exception as e:  # noqa: BLE001
             log.info("Sonos clip failed: %s", e)
             return {"ok": False, "reason": str(e)[:200]}
+
+    def _level(self) -> dict:
+        return NARR_LEVELS[getattr(self, "narr_cfg", {}).get("level", "louder")]
 
     def duck(self, on: bool) -> dict:
         """Lower the music while the narrator talks (Sonos and Pear; on the
@@ -628,7 +651,7 @@ class Engine:
                 if vol is None or getattr(self, "_duck_from", None) is not None:
                     return {"ok": False}
                 self._duck_from = int(vol)
-                self.bridge.control("volume", max(3, round(int(vol) * 0.45)))
+                self.bridge.control("volume", max(3, round(int(vol) * self._level()["duck"])))
                 t = threading.Timer(30, lambda: self.duck(False))
                 t.daemon = True
                 t.start()
@@ -1080,7 +1103,7 @@ def make_handler(engine: Engine):
 
 EDITABLE = ("player", "room", "speaker_ip", "tidal_client_id", "tidal_client_secret",
             "country", "pear_host", "pear_port", "language",
-            "narrator_voice", "narrator_voice_es", "narrator_voice_en", "narrator_lang",
+            "narrator_voice", "narrator_voice_es", "narrator_voice_en", "narrator_lang", "narrator_level",
             "lastfm_api_key", "getsongbpm_api_key", "demo", "auto_match", "bpm_range")
 SECRETS = ("tidal_client_secret", "lastfm_api_key", "getsongbpm_api_key")
 
@@ -1123,7 +1146,7 @@ def public_config(engine) -> dict:
     out["tv_audio"] = bool(getattr(engine, "tv_audio", None))
     k = getattr(engine, "kokoro", None)
     out["narrator"] = {"voice": cfg.get("narrator_voice") or "system", "kokoro": k.status()["state"] if k else "unavailable",
-                       "lang": "es" if cfg.get("narrator_lang") == "es" else "en",
+                       "lang": "es" if cfg.get("narrator_lang") == "es" else "en", "level": narr_level(cfg),
                        "es": cfg.get("narrator_voice_es") or "", "en": cfg.get("narrator_voice_en") or ""}
     out["pear_port"] = cfg.get("pear_port") or 26538
     out["pear_host"] = cfg.get("pear_host") or "127.0.0.1"
@@ -1144,6 +1167,8 @@ def save_config(engine, body: dict) -> dict:
             continue
         if k == "narrator_voice" and v not in ("system", "kokoro"):
             continue
+        if k == "narrator_level" and v not in NARR_LEVELS:
+            raise ValueError("narrator_level must be same, louder or loudest")
         if k == "narrator_lang" and v not in ("es", "en"):
             continue
         cfg[k] = v.strip() if isinstance(v, str) else v
