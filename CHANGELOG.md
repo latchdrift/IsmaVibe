@@ -16,6 +16,7 @@
   - The voice: **Kokoro** (a free, natural-sounding speech model, Michael by default) when IsmaVibe runs on a PC: pick it in Settings and the PC installs it and downloads it once (about 120 MB), then it works offline. Otherwise the device's own voice (Android's text-to-speech in the app, the browser's elsewhere).
   - While it talks, the music goes down: Sonos and Pear through IsmaVibe, TIDAL and YouTube Music on the phone by Android itself. It comes back up when it's done (30 s at most).
   - Performance: off by default. Turned on, one MusicBrainz lookup per new song and per new artist (cached in vibedeck-lineup.json). With Kokoro, the PC spends about a second of CPU per intro (made ahead for the next song) and holds ~300 MB of RAM once loaded; phones and TVs only play a ~100 KB WAV. With the device's voice, nothing to download.
+- Phones: the option buttons (favorites, DJ mode, themes, narrator, night mode, help, refresh, settings, full screen) fold into a pull-down that opens with the ⌄ button next to the mode and closes by itself after you pick something (or with Back). The first time, it opens a little and closes again so people know it's there. Tablets, TVs and PCs keep the row as it was. Performance: none (a CSS transition).
 - The active-user signal now says the mode (`sonos`, `tidal`, `ytmusic` or `pear`) instead of the edition. Still nothing personal.
 - The repository is now **github.com/latchdrift/IsmaVibe** (old links redirect).
 

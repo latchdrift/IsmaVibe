@@ -184,7 +184,7 @@
     "Con un Sonos en este Wi-Fi, IsmaVibe lo controla. Las canciones salen de TIDAL.": "With a Sonos on this Wi-Fi, IsmaVibe controls it. The songs come from TIDAL.",
     "Al guardar, esta app busca en tu Wi-Fi el PC que tiene IsmaVibe y Pear Desktop, y muestra su consola.": "When you save, this app looks on your Wi-Fi for the PC with IsmaVibe and Pear Desktop, and shows its deck.",
     "¿Dónde suena la música? Toca para cambiar": "Where does the music play? Tap to change",
-    "Narrador: como un DJ de radio, anuncia la siguiente canción en este dispositivo": "Narrator: like a radio DJ, it announces the next song on this device", "Narrador": "Narrator",
+    "Narrador: como un DJ de radio, anuncia la siguiente canción en este dispositivo": "Narrator: like a radio DJ, it announces the next song on this device", "Narrador": "Narrator", "Más opciones": "More options",
     "🎙 Narrador": "🎙 Narrator", "Voz del dispositivo": "This device's voice", "Kokoro (voz natural, en este PC)": "Kokoro (natural voice, on this PC)",
     "Voz en español": "Spanish voice", "Voz en inglés": "English voice", "Idioma del narrador": "Narrator's language",
     "Inglés (recomendado)": "English (recommended)", "Español": "Spanish",
