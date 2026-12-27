@@ -56,6 +56,11 @@ class MainActivity : AppCompatActivity() {
     private var onDeck = false
     @Volatile private var searching = false     // one connect/scan at a time
     private var found: List<Pair<String, String>> = emptyList()   // (http://ip:port/, name)
+    // the narrator's voice when the PC has no Kokoro (or there's no PC): Android's own
+    private var narratorObj: Narrator? = null
+    private fun narrator() = narratorObj ?: Narrator(this) {
+        handler.post { if (onDeck) web.evaluateJavascript("window.vdSpoke && vdSpoke()", null) }
+    }.also { narratorObj = it }
 
     private val prefs by lazy { getSharedPreferences("vd", Context.MODE_PRIVATE) }
     private var server: String?
@@ -349,6 +354,9 @@ class MainActivity : AppCompatActivity() {
             scan()
         }.let { }
         @JavascriptInterface fun isRemote(): Boolean = mode == "pc"
+        /** The narrator, with this device's voice (lang = es | en). */
+        @JavascriptInterface fun speak(text: String, lang: String) = handler.post { narrator().speak(text, lang) }.let { }
+        @JavascriptInterface fun stopSpeaking() = handler.post { narratorObj?.stop() }.let { }
         @JavascriptInterface fun modeChanged(player: String) { /* the service reads the new mode from the server */ }
         @JavascriptInterface fun scan() = handler.post { this@MainActivity.scan() }.let { }
         @JavascriptInterface fun pick(i: Int) = handler.post {
@@ -457,6 +465,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        narratorObj?.release()
         web.destroy()
         super.onDestroy()
     }

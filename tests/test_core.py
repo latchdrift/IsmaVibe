@@ -1781,3 +1781,103 @@ def test_android_remix_credited_to_other_artist_counts_as_started():
         return ok
     mb.playTrack = credited
     assert b.play({"id": "7", "title": "Promises (Skrillex & Nero Remix)", "artist": "NERO"})
+
+
+# ---- the narrator ----
+
+def test_narrator_lineup_for_the_song_year():
+    from vibedeck.narrator import Facts
+    members = [
+        {"name": "Jon Bon Jovi", "begin": "1983", "end": "", "ended": False, "roles": ["lead vocals", "original"]},
+        {"name": "Tico Torres", "begin": "1983", "end": "", "ended": False, "roles": ["drums (drum set)"]},
+        {"name": "Alec John Such", "begin": "1983", "end": "1994", "ended": True, "roles": ["bass guitar"]},
+        {"name": "Hugh McDonald", "begin": "1994", "end": "", "ended": False, "roles": ["bass guitar"]},
+    ]
+    lu = Facts.lineup_for(members, 1995)
+    assert lu == {"vocals": ["Jon Bon Jovi"], "drums": ["Tico Torres"], "bass": ["Hugh McDonald"]}
+    assert Facts.lineup_for(members, 1986)["bass"] == ["Alec John Such"]
+
+
+def test_narrator_script_spanish_and_english():
+    from vibedeck.narrator import script, clean_title
+    facts = {"year": 1995, "kind": "group",
+             "lineup": {"vocals": ["Jon Bon Jovi"], "drums": ["Tico Torres"], "bass": ["Hugh McDonald"]}}
+    song = {"title": "These Days", "artist": "Bon Jovi", "bpm": 90, "genre": "Rock"}
+    es = script(song, facts, "es", prev_bpm=124)
+    assert "Bon Jovi, «These Days», del 95." in es
+    assert "Jon Bon Jovi a la voz, Tico Torres en la batería y Hugh McDonald en el bajo." in es
+    assert "Rock de los noventa, a medio tiempo, unos 90 BPM." in es
+    assert es.startswith(("Bajamos un cambio…", "Vamos con algo más tranquilo", "Respiramos un poco…"))
+    en = script(song, facts, "en", prev_bpm=124)
+    assert 'Bon Jovi, "These Days", from ’95.' in en
+    assert "Jon Bon Jovi on vocals, Tico Torres on drums and Hugh McDonald on bass." in en
+    assert "Mid-tempo nineties rock, about 90 BPM." in en
+    # same song, same words; unknowns are left out; tags are cleaned
+    assert script(song, facts, "es", prev_bpm=124) == es
+    bare = script({"title": "Drop It (Original Mix)", "artist": "KillaGraham", "bpm": 140, "genre": "Electrónica"}, {}, "en")
+    assert '"Drop It".' in bare and "on drums" not in bare and "High-energy electronic, about 140 BPM." in bare
+    assert clean_title("Promises (feat. Nero)") == ("Promises", "Nero")
+    assert clean_title("Smells Like Teen Spirit - 2009 Remaster")[0] == "Smells Like Teen Spirit"
+    assert clean_title("Promises (Skrillex & Nero Remix)")[0] == "Promises (Skrillex & Nero Remix)"
+    # half/double time counts as the same groove
+    assert script(song, facts, "en", prev_bpm=180).startswith(("Keeping the groove going", "Same vibe, next track", "Holding that rhythm"))
+
+
+def test_narration_endpoint_text_and_duck(tmp_path):
+    from vibedeck.demo import DemoBridge, DemoTidal
+    from vibedeck.server import Engine, LastFm
+    from vibedeck.narrator import Facts
+
+    class FakeGenres:
+        def get(self, isrc, title, artist):
+            return {"main": "Rock", "subs": []}
+    e = Engine(DemoBridge(), DemoTidal(), LastFm(""))
+    e.mode, e.features, e.genres, e.demo = "sonos", None, FakeGenres(), False
+    e.facts = Facts(FakeGenres())          # no MusicBrainz here: facts stay empty
+    e.narr_cfg, e._narr, e.kokoro = {"voice": "system", "es": "", "en": ""}, {}, None
+    n = e.narrated("es")
+    st = e.bridge.state()
+    assert st["title"] in n["text"] and n["audio"] == "" and "Rock" in n["text"]
+    assert e.narrated("en")["text"].startswith(("This is IsmaVibe", "Here we go", "Listen up"))
+    vol = st["volume"]
+    assert e.duck(True)["ok"] and e.bridge.state()["volume"] < vol
+    assert e.duck(True)["ok"] is False                     # already down: never lower it twice
+    assert e.duck(False)["ok"] and e.bridge.state()["volume"] == vol
+
+
+def test_narrator_facts_from_musicbrainz_answers():
+    """The same shapes MusicBrainz answers with (recording search, artist + artist-rels)."""
+    from vibedeck.narrator import Facts
+
+    class MB:
+        calls = []
+
+        def _mb(self, path, params):
+            self.calls.append(path)
+            if path == "/recording":
+                return {"recordings": [
+                    {"score": 100, "first-release-date": "1995-06-27",
+                     "artist-credit": [{"artist": {"id": "bj", "name": "Bon Jovi"}}]},
+                    {"score": 95, "first-release-date": "1996-03-01",
+                     "artist-credit": [{"artist": {"id": "bj", "name": "Bon Jovi"}}]},
+                    {"score": 90, "first-release-date": "1980",
+                     "artist-credit": [{"artist": {"id": "x", "name": "Somebody Else"}}]}]}
+            if path == "/artist/bj":
+                rel = lambda n, attrs, b, e="": {"type": "member of band", "direction": "backward",  # noqa: E731
+                                                  "artist": {"name": n}, "attributes": attrs,
+                                                  "begin": b, "end": e, "ended": bool(e)}
+                return {"type": "Group", "relations": [
+                    rel("Jon Bon Jovi", ["original", "lead vocals", "guitar"], "1983"),
+                    rel("Tico Torres", ["original", "drums (drum set)"], "1983"),
+                    rel("Alec John Such", ["original", "bass guitar"], "1983", "1994-11"),
+                    rel("Hugh McDonald", ["bass guitar"], "1994", "2016"),
+                    {"type": "tribute", "direction": "backward", "artist": {"name": "Cover Band"}}]}
+            raise AssertionError(path)
+    mb = MB()
+    f = Facts(mb)
+    fx = f.get("These Days", "Bon Jovi")
+    assert fx == {"year": 1995, "kind": "group",
+                  "lineup": {"vocals": ["Jon Bon Jovi"], "drums": ["Tico Torres"], "bass": ["Hugh McDonald"]}}
+    n = len(mb.calls)
+    f.get("These Days", "Bon Jovi")
+    assert len(mb.calls) == n                      # cached: MusicBrainz isn't asked again

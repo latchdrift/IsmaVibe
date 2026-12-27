@@ -304,7 +304,9 @@ html.lite .genre .gload{animation:none}
 /* lyrics mode: LP on the left, lyrics scrolling on the right */
 #lyrbox,#lyrinfo{display:none}
 .lyrics .sat,.lyrics .qbar,.lyrics #msg{display:none!important}
-#night.on{background:linear-gradient(90deg,var(--acc),var(--acc2));color:#111;border-color:transparent}
+#night.on,#narr.on{background:linear-gradient(90deg,var(--acc),var(--acc2));color:#111;border-color:transparent}
+#narr.talk svg{animation:narrpulse 1s ease-in-out infinite}
+@keyframes narrpulse{50%{transform:scale(1.15)}}
 .lyrics #lyrbox{display:flex;flex-direction:column;position:absolute;top:0;bottom:0;right:0;left:50%;padding:0 2% 0 3%}
 .lyrics #lyrinfo{display:flex;position:absolute;flex-direction:column;align-items:center;gap:8px;text-align:center}
 #lyrinfo .ladj{font-size:13px;color:var(--mut);font-weight:600}
@@ -466,7 +468,7 @@ html.night .chip.k{background:rgba(255,255,255,.12);color:#ddd}
 html.night .chip.up,html.night .chip.down,html.night .chip.same{background:rgba(255,255,255,.1)}
 html.night .chip.est{border-color:rgba(255,255,255,.35)}
 html.night .mm{border-color:rgba(255,255,255,.4);color:#ddd}
-html.night .mm.on,html.night .adj.on .seg button.on,html.night #lyr.on,html.night #tva.on,html.night #night.on,html.night .gok{background:#e6e6ea;color:#111}
+html.night .mm.on,html.night .adj.on .seg button.on,html.night #lyr.on,html.night #tva.on,html.night #night.on,html.night #narr.on,html.night .gok{background:#e6e6ea;color:#111}
 html.night #pp{box-shadow:0 8px 30px rgba(255,255,255,.12)}
 html.night .kb :focus,html.night.kb :focus{box-shadow:0 0 0 7px rgba(255,255,255,.25)}
 html.night .kb .sat:focus .vinyl{box-shadow:0 0 0 4px #fff,0 0 0 9px rgba(255,255,255,.35)}
@@ -550,6 +552,7 @@ html.djon #djbtn,html.djon #djbtn::after{animation:none}
     <button class="ib" id="favbtn" title="Mis favoritas: las canciones que guardaste con ♥" aria-label="Favoritas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-9.3-9.1C1.4 8 3.5 4.5 7.1 4.5c2 0 3.6 1.1 4.9 2.9 1.3-1.8 2.9-2.9 4.9-2.9 3.6 0 5.7 3.5 4.4 6.9-1.8 4.5-9.3 9.1-9.3 9.1z"/></svg></button>
     <button class="ib" id="djbtn" title="Modo DJ: el DJ pone la música por ti" aria-label="Modo DJ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="6.2" stroke-opacity=".45"/><path d="M13.2 5.6 8.4 13h3.2l-1 5.4 5-7.6h-3.3z" fill="currentColor" stroke="none"/></svg></button>
     <button class="ib tx" id="temas" title="Temas: estilos (cómo se acomodan los discos), colores del entorno e idioma" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3a9 9 0 0 0 0 18c1.4 0 2-1 2-2 0-1.4-1.2-1.6-1.2-3 0-1.1.9-2 2-2H17a4 4 0 0 0 4-4c0-3.9-4-7-9-7z"/><circle cx="7.5" cy="11" r="1.2" fill="currentColor"/><circle cx="10" cy="7" r="1.2" fill="currentColor"/><circle cx="15" cy="7" r="1.2" fill="currentColor"/></svg><span>Temas</span></button>
+    <button class="ib" id="narr" title="Narrador: un DJ presenta cada canción en este dispositivo" aria-label="Narrador" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg></button>
     <button class="ib" id="night" title="Modo noche: todo en escala de grises"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
     <button class="ib" id="help" title="Guía rápida: qué significa cada símbolo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.4-2.7 4"/><circle cx="12" cy="17.4" r=".6" fill="currentColor"/></svg></button>
     <button class="ib" id="refresh" title="Nuevas sugerencias"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
@@ -688,6 +691,8 @@ html.djon #djbtn,html.djon #djbtn::after{animation:none}
       <p><b>Favoritas</b>: toca ♥ junto a la canción que suena (o en la ventana de un disco sugerido) para guardarla. El botón ♥ de arriba abre tu lista: ▶ la pone ya, ⏭ después de la actual, y ＋ Todas las manda a la cola. Se guardan en el PC, así que las ves desde cualquier pantalla.</p></div>
     <div class="gi"><div class="sym"><span class="chip">⚡</span></div>
       <p><b>Modo DJ</b>: un DJ en pixeles llena la pantalla y pone la música por ti. Pon una canción y él sigue con esa vibra (Auto-DJ <b>siempre</b> + <b>Mantener</b>); se mueve al ritmo de cada canción y se queda quieto cuando la música para. Abajo a la derecha: BPM, tonalidad, la hora y tu ciudad. Al salir, todo vuelve como estaba.</p></div>
+    <div class="gi"><div class="sym"><span class="chip">🎙</span></div>
+      <p><b>Narrador</b>: un DJ presenta cada canción que empieza: quién la canta, quién toca la batería y el bajo, el año y una reseña corta, en inglés (o en español, si lo eliges en la configuración). Se activa en cada dispositivo: habla el que lo tenga encendido, mientras la música baja un poco.</p></div>
     <div class="gi"><div class="sym"><span class="chip">☾</span></div>
       <p><b>Modo noche</b>: todo en escala de grises, sin colores. Se recuerda en cada pantalla.</p></div>
     <div class="gi"><div class="sym"><span class="chip">⚙ ⛶</span></div>
@@ -954,6 +959,78 @@ function layout(){
   });
 }
 new ResizeObserver(layout).observe($("#stage"));
+
+// ---- The narrator: a DJ presents each song, on the device where it's turned on.
+// The words come from the server (same data as the deck). The voice: Kokoro if
+// the PC that runs IsmaVibe has it (a WAV), otherwise this device's own voice
+// (Android's text-to-speech inside the app, the browser's elsewhere). While it
+// talks the music goes down (Sonos and Pear; on the phone Android does it).
+let narrOn = false, narrBusy = false, narrAudio = null;
+try { narrOn = localStorage.getItem("vdNarr") === "1"; } catch(e){}
+function renderNarr(){
+  $("#narr").classList.toggle("on", narrOn);
+  $("#narr").setAttribute("aria-pressed", narrOn ? "true" : "false");
+}
+renderNarr();
+$("#narr").onclick = () => {
+  narrOn = !narrOn;
+  try { localStorage.setItem("vdNarr", narrOn ? "1" : "0"); } catch(e){}
+  renderNarr();
+  const EN = window.VDLANG === "en";
+  toast(narrOn ? (EN ? "🎙 Narrator on: it presents each song on this device" : "🎙 Narrador activado: presenta cada canción en este dispositivo")
+               : (EN ? "Narrator off" : "Narrador apagado"), 3500);
+  if (narrOn && "speechSynthesis" in window) try { speechSynthesis.getVoices(); } catch(e){}   // wake the voices up
+  if (!narrOn) stopNarr();
+};
+function stopNarr(){
+  if (narrAudio){ try { narrAudio.pause(); } catch(e){} narrAudio = null; }
+  if ("speechSynthesis" in window) try { speechSynthesis.cancel(); } catch(e){}
+  if (window.VD && VD.stopSpeaking) try { VD.stopSpeaking(); } catch(e){}
+}
+const ducks = () => MODE === "sonos" || MODE === "pear";
+async function narrate(key){
+  if (!narrOn || narrBusy || (S && S.state && S.state !== "PLAYING" && S.state !== "TRANSITIONING")) return;
+  narrBusy = true;
+  let ducked = false, fin = false;
+  const done = () => {
+    if (fin) return; fin = true;
+    $("#narr").classList.remove("talk");
+    if (ducked) api("/api/duck", {on:false}).catch(()=>{});
+    ducked = false; narrBusy = false;
+  };
+  try {
+    const n = await api("/api/narration");          // in the narrator's language (Settings; English by default)
+    if (!n || !n.text || !narrOn || key !== lastKey){ done(); return; }
+    $("#narr").classList.add("talk");
+    if (ducks()){ ducked = true; await api("/api/duck", {on:true}).catch(()=>{ ducked = false; }); }
+    if (n.audio){
+      narrAudio = new Audio(n.audio);
+      narrAudio.onended = narrAudio.onerror = () => { narrAudio = null; done(); };
+      await narrAudio.play().catch(() => { narrAudio = null; speakHere(n.text, n.lang || "en", done); });
+    } else speakHere(n.text, n.lang || "en", done);
+  } catch(e){ done(); }
+}
+// this device's own voice: Android's inside the app, the browser's elsewhere
+window.vdSpoke = () => { if (window._vdSpoke) { const f = window._vdSpoke; window._vdSpoke = null; f(); } };
+function speakHere(text, lang, done){
+  if (window.VD && VD.speak){
+    window._vdSpoke = done;
+    try { VD.speak(text, lang); } catch(e){ window._vdSpoke = null; done(); }
+    setTimeout(() => window.vdSpoke(), 30000);       // never stay ducked
+    return;
+  }
+  if (!("speechSynthesis" in window)){ done(); return; }
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = lang === "en" ? "en-US" : "es-ES";
+  const vs = speechSynthesis.getVoices().filter(v => v.lang && v.lang.toLowerCase().startsWith(lang));
+  // the most natural one the system has (online/neural voices first)
+  const best = vs.find(v => /natural|neural|online|google/i.test(v.name)) || vs[0];
+  if (best) u.voice = best;
+  u.rate = 1.04; u.pitch = 0.95;
+  u.onend = u.onerror = done;
+  setTimeout(done, 30000);
+  speechSynthesis.speak(u);
+}
 
 // When the deck doesn't fit (phones, big system fonts) it scrolls: say so for
 // 3 seconds, once when it opens and again if it stops fitting (turning the
@@ -1301,7 +1378,7 @@ async function poll(){
     if (S.filter && S.filter !== filter && Date.now() - filterAt > 4000) setFilter(S.filter, false);   // another deck changed it
     if ((S.country || "") !== country && Date.now() - countryAt > 4000){ setCountry(S.country, false); softReload(); }
     const key = S.tidal_id || (S.artist + "|" + S.title);
-    if (key !== lastKey && S.title){ lastKey = key; loadSugg(false); loadGenre(); if (lyricsOn) loadLyrics(); }
+    if (key !== lastKey && S.title){ const first = lastKey === null; lastKey = key; loadSugg(false); loadGenre(); if (lyricsOn) loadLyrics(); if (!first) narrate(key); }
   }catch(e){
     setOnline(false, e);
   }

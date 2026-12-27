@@ -10,6 +10,7 @@ import mimetypes
 import os
 import queue
 import threading
+import zlib
 import time
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -30,6 +31,7 @@ from .vibe import annotate, camelot
 from .genres import family_label, genre_fit
 from .artist_info import ArtistInfo, DemoArtistInfo
 from . import tv_audio
+from .narrator import Facts, script as narrator_script
 
 log = logging.getLogger("vibedeck")
 STATIC = Path(__file__).parent / "static"
@@ -201,6 +203,15 @@ class Engine:
             self.genres = Genres(base / "vibedeck-genres.json", gsb_key=cfg.get("getsongbpm_api_key", ""))
         # the ⓘ card: members (MusicBrainz) and a short review (Wikipedia)
         self.artists = DemoArtistInfo() if self.demo else ArtistInfo(self.genres, base / "vibedeck-artists.json")
+        # the narrator: year and band lineup (MusicBrainz), and on a PC the Kokoro voice
+        self.facts = Facts(self.genres, None if self.demo else base / "vibedeck-lineup.json")
+        if not on_android() and getattr(self, "kokoro", None) is None:
+            from .voice import Kokoro
+            self.kokoro = Kokoro(base / "kokoro")
+        self.narr_cfg = {"voice": cfg.get("narrator_voice") or "system",
+                         "lang": "es" if cfg.get("narrator_lang") == "es" else "en",   # English by default
+                         "es": cfg.get("narrator_voice_es") or "", "en": cfg.get("narrator_voice_en") or ""}
+        self._narr = {}
         self.heartbeat = None if self.demo else Heartbeat(base / "vibedeck-id.json", self.mode, __version__)
         # favorite songs, kept on the PC and shared by every screen
         self.favorites = Favorites(None if self.demo else base / "vibedeck-favorites.json")
@@ -447,6 +458,122 @@ class Engine:
                 "autodj": adj, "filter": self.filter, "country": self.country_filter,
                 "next": nxt, "next_by": by, "art": st.get("art", "") if st.get("title") else ""}
 
+    # ------------------------------------------------------------ the narrator
+    def _song_for_narration(self, song: dict) -> dict:
+        """BPM and genre for one song, from the same (cached) sources as the deck."""
+        t = {"title": song.get("title", ""), "artist": song.get("artist", ""), "id": song.get("tidal_id") or song.get("id")}
+        isrc = ""
+        try:
+            if t["id"] and self.tidal.enabled and hasattr(self.tidal, "get_track"):
+                isrc = (self.tidal.get_track(str(t["id"])) or {}).get("isrc") or ""
+        except Exception as e:  # noqa: BLE001
+            log.debug("isrc lookup for the narrator failed: %s", e)
+        if isrc:
+            t["isrc"] = isrc
+        bpm = song.get("bpm")
+        if not bpm and self.features:
+            try:
+                self.features.enrich([t])
+                bpm = t.get("bpm")
+            except Exception as e:  # noqa: BLE001
+                log.debug("bpm for the narrator failed: %s", e)
+        g = {}
+        try:
+            g = self.genres.get(isrc, t["title"], t["artist"]) or {}
+        except Exception as e:  # noqa: BLE001
+            log.debug("genre for the narrator failed: %s", e)
+        subs = [x for x in (g.get("subs") or []) if x]
+        return {"title": t["title"], "artist": t["artist"], "bpm": bpm, "genre": g.get("main", ""),
+                "sub": subs[0] if subs else ""}
+
+    def narration(self, lang: str = "es", song: dict | None = None, prev_bpm=None) -> dict:
+        """The intro for the song playing now (or `song`): its text, and with
+        Kokoro ready on this PC the address of its audio."""
+        lang = "en" if lang == "en" else "es"
+        if song is None:
+            st = self.bridge.state()
+            song = {"title": st.get("title", ""), "artist": st.get("artist", ""), "tidal_id": st.get("tidal_id")}
+        if not song.get("title"):
+            return {"text": "", "audio": ""}
+        key = f"{song.get('artist', '')}|{song.get('title', '')}"
+        hit = self._narr.get((key, lang))
+        if not hit:
+            info = self._song_for_narration(song)
+            if prev_bpm is None:
+                prev = getattr(self, "_narr_last", None)
+                prev_bpm = prev[1] if prev and prev[0] != key else None
+            try:
+                facts = self.facts.get(info["title"], info["artist"])
+            except Exception as e:  # noqa: BLE001
+                log.info("narrator facts failed: %s", e)
+                facts = {}
+            hit = {"key": key, "text": narrator_script(info, facts, lang, prev_bpm), "lang": lang, "bpm": info["bpm"]}
+            self._narr[(key, lang)] = hit
+            if len(self._narr) > 60:
+                self._narr.pop(next(iter(self._narr)))
+        out = dict(hit, audio="")
+        k = getattr(self, "kokoro", None)
+        if self.narr_cfg["voice"] == "kokoro" and k is not None and k.state == "ready":
+            out["audio"] = f"/api/narration.wav?k={zlib.crc32(hit['text'].encode('utf-8')):x}&lang={lang}"
+            self._narr_audio = getattr(self, "_narr_audio", {})
+            self._narr_audio[f"{zlib.crc32(hit['text'].encode('utf-8')):x}"] = (hit["text"], lang)
+        return out
+
+    def narrated(self, lang: str = "") -> dict:
+        """The deck asks for this when a new song starts; then the next one is
+        prepared in the background, so its intro is ready on time. The
+        narrator speaks the language set in Settings (English by default)."""
+        lang = lang or self.narr_cfg.get("lang", "en")
+        out = self.narration(lang)
+        if out.get("text"):
+            self._narr_last = (out["key"], out.get("bpm"))
+            self._pool.submit(self._prepare_next, lang, out["key"], out.get("bpm"))
+        return out
+
+    def _prepare_next(self, lang, now_key, now_bpm):
+        try:
+            st = self.bridge.state(queue_preview=1)
+            nxt = (st.get("next") or [None])[0]
+            if not nxt:
+                pk = getattr(self, "_notice_pick", None)
+                nxt = pk[1] if pk and pk[1] else None
+            if not nxt or f"{nxt.get('artist', '')}|{nxt.get('title', '')}" == now_key:
+                return
+            n = self.narration(lang, {"title": nxt.get("title", ""), "artist": nxt.get("artist", ""),
+                                      "tidal_id": nxt.get("tidal_id") or nxt.get("id")}, prev_bpm=now_bpm)
+            if n.get("audio"):
+                self.narration_wav(n["audio"].split("k=")[1].split("&")[0])
+        except Exception as e:  # noqa: BLE001
+            log.debug("preparing the next intro failed: %s", e)
+
+    def narration_wav(self, k: str) -> bytes:
+        text, lang = (getattr(self, "_narr_audio", {}) or {})[k]
+        return self.kokoro.speak(text, lang, self.narr_cfg.get(lang) or "")
+
+    def duck(self, on: bool) -> dict:
+        """Lower the music while the narrator talks (Sonos and Pear; on the
+        phone Android does it by itself). Comes back up after 30 s at most."""
+        if self.mode not in ("sonos", "pear") or self.demo:
+            return {"ok": False}
+        try:
+            if on:
+                vol = self.bridge.state().get("volume")
+                if vol is None or getattr(self, "_duck_from", None) is not None:
+                    return {"ok": False}
+                self._duck_from = int(vol)
+                self.bridge.control("volume", max(3, round(int(vol) * 0.45)))
+                t = threading.Timer(30, lambda: self.duck(False))
+                t.daemon = True
+                t.start()
+            else:
+                vol, self._duck_from = getattr(self, "_duck_from", None), None
+                if vol is not None:
+                    self.bridge.control("volume", vol)
+            return {"ok": True}
+        except Exception as e:  # noqa: BLE001
+            log.info("duck failed: %s", e)
+            return {"ok": False}
+
     def _no_suggestions(self) -> str:
         if self.mode in ("sonos", "tidal") and not self.tidal.enabled:
             return "Add your TIDAL keys in Settings to get suggestions."
@@ -687,6 +814,24 @@ def make_handler(engine: Engine):
                     return self._json(public_config(engine))
                 if u.path == "/api/audio/stream":
                     return self._audio_stream()
+                if u.path == "/api/narration":
+                    want = (q.get("lang") or [""])[0]
+                    return self._json(engine.narrated(want if want in ("es", "en") else ""))
+                if u.path == "/api/narration.wav":
+                    try:
+                        wav = engine.narration_wav((q.get("k") or [""])[0])
+                    except Exception as e:  # noqa: BLE001
+                        return self._json({"error": str(e)}, 404)
+                    self.send_response(200)
+                    self.send_header("Content-Type", "audio/wav")
+                    self.send_header("Content-Length", str(len(wav)))
+                    self.send_header("Cache-Control", "max-age=3600")
+                    self.end_headers()
+                    self.wfile.write(wav)
+                    return None
+                if u.path == "/api/narrator":
+                    k = getattr(engine, "kokoro", None)
+                    return self._json(dict(k.status() if k else {"state": "unavailable"}, voice=engine.narr_cfg["voice"]))
                 if u.path == "/api/notify":     # the phone's notification (see VibeDeckService.kt)
                     n = engine.notice()
                     n["art"] = proxy_art(n.get("art", ""))
@@ -826,6 +971,13 @@ def make_handler(engine: Engine):
                     else:
                         raise ValueError("action must be access or app")
                     return self._json({"ok": True})
+                if u.path == "/api/narrator":       # {"action": "prepare"}: install + download Kokoro
+                    k = getattr(engine, "kokoro", None)
+                    if not k:
+                        raise ValueError("Kokoro only runs on a PC")
+                    return self._json(k.prepare())
+                if u.path == "/api/duck":
+                    return self._json(engine.duck(bool(b.get("on"))))
                 if u.path == "/api/room":
                     engine.bridge.set_room(b.get("name", ""))
                     remember_room(engine, b.get("name", ""))
@@ -842,6 +994,7 @@ def make_handler(engine: Engine):
 
 EDITABLE = ("player", "room", "speaker_ip", "tidal_client_id", "tidal_client_secret",
             "country", "pear_host", "pear_port", "language",
+            "narrator_voice", "narrator_voice_es", "narrator_voice_en", "narrator_lang",
             "lastfm_api_key", "getsongbpm_api_key", "demo", "auto_match", "bpm_range")
 SECRETS = ("tidal_client_secret", "lastfm_api_key", "getsongbpm_api_key")
 
@@ -882,6 +1035,10 @@ def public_config(engine) -> dict:
     out["android"] = on_android()   # this server runs inside the Android app
     out["modes"] = list(PLAYERS) if out["android"] else ["sonos", "pear"]
     out["tv_audio"] = bool(getattr(engine, "tv_audio", None))
+    k = getattr(engine, "kokoro", None)
+    out["narrator"] = {"voice": cfg.get("narrator_voice") or "system", "kokoro": k.status()["state"] if k else "unavailable",
+                       "lang": "es" if cfg.get("narrator_lang") == "es" else "en",
+                       "es": cfg.get("narrator_voice_es") or "", "en": cfg.get("narrator_voice_en") or ""}
     out["pear_port"] = cfg.get("pear_port") or 26538
     out["pear_host"] = cfg.get("pear_host") or "127.0.0.1"
     return out
@@ -898,6 +1055,10 @@ def save_config(engine, body: dict) -> dict:
         if k == "bpm_range" and v not in BPM_RANGES:
             continue
         if k == "player" and v not in PLAYERS:
+            continue
+        if k == "narrator_voice" and v not in ("system", "kokoro"):
+            continue
+        if k == "narrator_lang" and v not in ("es", "en"):
             continue
         cfg[k] = v.strip() if isinstance(v, str) else v
     path = getattr(engine, "cfg_path", None)

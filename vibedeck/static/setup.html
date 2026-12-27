@@ -20,9 +20,10 @@ h1 b{background:linear-gradient(90deg,var(--acc),var(--acc2));-webkit-background
 .card h2{font-size:16px;margin:0 0 4px}
 .card p{color:var(--mut);font-size:14px;margin:0 0 12px;line-height:1.45}
 label{display:block;font-size:13px;font-weight:600;margin:12px 0 6px}
-input[type=text],input[type=password]{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);
+input[type=text],input[type=password],select{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);
   background:rgba(255,255,255,.06);color:var(--txt);font:inherit;font-size:16px}
 input:focus{outline:2px solid var(--acc2);outline-offset:1px}
+select option{background:#17171f;color:#fff}
 .row{display:flex;gap:10px}.row>div{flex:1}
 .toggle{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .switch{position:relative;width:52px;height:30px;flex:none}
@@ -159,6 +160,27 @@ button{flex:1;padding:15px;border-radius:14px;border:0;font:inherit;font-weight:
       <p style="margin:10px 0 0;font-size:12px">Datos de BPM y tonalidad: <a href="https://getsongbpm.com" target="_blank" rel="noopener">GetSongBPM.com</a> y Deezer.</p>
     </div>
 
+    <div class="card" id="narrcard">
+      <h2>🎙 Narrador</h2>
+      <p>Un DJ presenta cada canción: quién la canta, quién toca la batería y el bajo, el año y una reseña corta. Se enciende con el botón del micrófono en la consola, en el dispositivo que quieras que hable.</p>
+      <label>Idioma del narrador</label>
+      <div class="fx" id="narrlang" style="margin-bottom:12px">
+        <label><input type="radio" name="narrlang" value="en"><span>Inglés (recomendado)</span></label>
+        <label><input type="radio" name="narrlang" value="es"><span>Español</span></label>
+      </div>
+      <div class="fx" id="narrvoice">
+        <label><input type="radio" name="narrvoice" value="system"><span>Voz del dispositivo</span></label>
+        <label id="kokolab"><input type="radio" name="narrvoice" value="kokoro"><span>Kokoro (voz natural, en este PC)</span></label>
+      </div>
+      <p id="kokonote" style="margin:10px 0 0;font-size:12px">Kokoro es una voz libre que suena mucho más natural. La primera vez este PC la descarga (unos 120 MB) y después funciona sin internet. Usa un poco de CPU del PC por cada presentación (alrededor de un segundo); los celulares y TV solo reproducen el audio.</p>
+      <p id="kokoapp" hidden style="margin:10px 0 0;font-size:12px">En la app se usa la voz del sistema de Android. Kokoro solo corre cuando IsmaVibe corre en un PC.</p>
+      <div class="row" id="kokovoices">
+        <div><label for="narrator_voice_es">Voz en español</label><select id="narrator_voice_es"></select></div>
+        <div><label for="narrator_voice_en">Voz en inglés</label><select id="narrator_voice_en"></select></div>
+      </div>
+      <p id="kokostate" style="margin:10px 0 0;font-size:13px"></p>
+    </div>
+
     <div class="card">
       <h2>Last.fm (opcional)</h2>
       <p data-for="sonos tidal">Solo para sugerir cuando la canción no viene de TIDAL.</p>
@@ -215,6 +237,7 @@ async function load(){
       const b = document.querySelector(`input[name=bpmr][value="${d}"]`); if (b) b.checked = true;
     }
     syncPlayer();
+    loadNarr(c);
   }catch(e){ $("#msg").textContent = "No se pudo leer la configuración: " + e.message; }
   syncDemo();
 }
@@ -266,6 +289,46 @@ addEventListener("keydown", e => {
   if (best){ if (best.type === "radio"){ const c = document.querySelector(`input[name="${best.name}"]:checked`); (c || best).focus(); } else best.focus();
     best.scrollIntoView({block: "nearest"}); }
 });
+// ---- narrator voice
+let kokoTimer = null;
+function syncNarr(){
+  const k = (CFG.narrator || {}).kokoro || "unavailable", kok = k !== "unavailable";
+  $("#kokolab").hidden = !kok; $("#kokonote").hidden = !kok; $("#kokoapp").hidden = kok;
+  const v = document.querySelector("input[name=narrvoice]:checked");
+  $("#kokovoices").style.display = kok && v && v.value === "kokoro" ? "" : "none";
+  const l = document.querySelector("input[name=narrlang]:checked"), lang = l ? l.value : "en";
+  $("#narrator_voice_es").parentElement.style.display = lang === "es" ? "" : "none";
+  $("#narrator_voice_en").parentElement.style.display = lang === "en" ? "" : "none";
+}
+async function kokoStatus(){
+  try{
+    const st = await (await fetch("/api/narrator")).json();
+    const t = {installing: "Instalando Kokoro en este PC…", downloading: `Descargando la voz… ${Math.round((st.progress || 0) * 100)} %`,
+               ready: "✅ Kokoro listo.", error: "No se pudo preparar Kokoro: " + (st.error || ""), off: ""}[st.state] || "";
+    $("#kokostate").textContent = t;
+    clearTimeout(kokoTimer);
+    if (st.state === "installing" || st.state === "downloading") kokoTimer = setTimeout(kokoStatus, 1500);
+    return st;
+  }catch(e){ return null; }
+}
+async function loadNarr(c){
+  const n = c.narrator || {voice: "system", kokoro: "unavailable"};
+  const r = document.querySelector(`input[name=narrvoice][value="${n.voice === "kokoro" && n.kokoro !== "unavailable" ? "kokoro" : "system"}"]`);
+  if (r) r.checked = true;
+  const nl = document.querySelector(`input[name=narrlang][value="${n.lang || "en"}"]`); if (nl) nl.checked = true;
+  if (n.kokoro !== "unavailable"){
+    const st = await kokoStatus();
+    const voices = (st && st.voices) || {es: ["em_alex"], en: ["am_michael"]};
+    const NAMES = {em_alex: "Alex (hombre)", em_santa: "Santa (hombre)", ef_dora: "Dora (mujer)", am_michael: "Michael (man)",
+                   am_onyx: "Onyx (man)", am_fenrir: "Fenrir (man)", am_puck: "Puck (man)", af_heart: "Heart (woman)", bm_george: "George (UK man)"};
+    ["es", "en"].forEach(l => {
+      $("#narrator_voice_" + l).innerHTML = voices[l].map(v => `<option value="${v}">${NAMES[v] || v}</option>`).join("");
+      if (n[l]) $("#narrator_voice_" + l).value = n[l];
+    });
+  }
+  syncNarr();
+}
+document.querySelectorAll("input[name=narrvoice],input[name=narrlang]").forEach(r => r.onchange = syncNarr);
 $("#demo").onchange = syncDemo;
 $("#back").onclick = () => location.href = "/";
 $("#save").onclick = async () => {
@@ -279,10 +342,24 @@ $("#save").onclick = async () => {
   body.tidal_client_secret = $("#tidal_client_secret").value.trim();
   body.lastfm_api_key = $("#lastfm_api_key").value.trim();
   body.getsongbpm_api_key = $("#getsongbpm_api_key").value.trim();
+  const nv = document.querySelector("input[name=narrvoice]:checked");
+  body.narrator_voice = nv ? nv.value : "system";
+  const nl = document.querySelector("input[name=narrlang]:checked");
+  body.narrator_lang = nl ? nl.value : "en";
+  if (body.narrator_voice === "kokoro"){
+    body.narrator_voice_es = $("#narrator_voice_es").value; body.narrator_voice_en = $("#narrator_voice_en").value;
+  }
   $("#msg").textContent = "Guardando…";
   try{
     const r = await (await fetch("/api/config", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)})).json();
     if (r.ok === false) throw new Error(r.error || "error");
+    if (body.narrator_voice === "kokoro" && (r.narrator || {}).kokoro !== "ready"){
+      // install + download in the background; stay here to show the progress
+      await fetch("/api/narrator", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"});
+      $("#msg").textContent = "Guardado. Preparando la voz Kokoro (puedes volver a la consola mientras tanto).";
+      kokoStatus();
+      return;
+    }
     if (!r.configured){ $("#msg").textContent = "Guardado. Faltan las llaves de TIDAL para tener sugerencias (o activa el modo demo)."; return; }
     if (APP && VD.modeChanged) VD.modeChanged(body.player);
     $("#msg").textContent = "¡Listo! Abriendo IsmaVibe…";

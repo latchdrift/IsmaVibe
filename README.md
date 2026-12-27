@@ -97,6 +97,18 @@ While IsmaVibe runs, Android shows a notification, also on the lock screen, with
 
 Performance: very light. The app asks its server for a tiny summary (a few hundred bytes) every 2 seconds with the screen on and every 5 seconds with it off, redraws only when something changes and downloads each cover once, as a small thumbnail. The DJ's next pick is worked out once per song, from suggestions the deck already has. On TVs it stays off in *Pear on a PC* mode, where nobody would see it.
 
+### 🎙 The narrator
+
+A DJ presents each song as it starts: who sings it, who's on drums and bass (for the year of the song), the year and a short review, like *"Taking it down a notch… Bon Jovi, "These Days", from ’95. Jon Bon Jovi on vocals, Tico Torres on drums and Hugh McDonald on bass. Mid-tempo nineties rock, about 90 BPM."*
+
+- Turn it on with the 🎙 button, on the device that should talk: the tablet next to your Sonos, your phone, the PC.
+- English by default (Spanish in *Settings → Narrator*).
+- Voice: **Kokoro** when IsmaVibe runs on a PC (pick it in Settings; the PC downloads it once, about 120 MB, then works offline), otherwise the device's own voice.
+- The music goes down while it talks and comes back up after.
+- Data: MusicBrainz band memberships and first-release dates, plus the deck's own BPM and genre. No AI, no account.
+
+Performance: off by default. On, one MusicBrainz lookup per new song and per new artist, cached. Kokoro costs the PC about a second of CPU per intro (prepared ahead for the next song) and ~300 MB of RAM once loaded; phones and TVs only play a small WAV.
+
 ## How it works
 
 ```
@@ -216,6 +228,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md). Ideas, issues and pull requests are welc
 
 - **[Sonos](https://www.sonos.com) and the free [SoCo](https://github.com/SoCo/SoCo) library**, for letting a home-made program find the speakers on your Wi-Fi, read what's playing and build the queue as if it were the official app.
 - **[TIDAL](https://developer.tidal.com) and its developer API**, for the catalog, the covers and each song's "radio", where the suggestions come from.
+- **[Kokoro](https://huggingface.co/hexgrad/Kokoro-82M)** and **[kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx)**, the free speech model that gives the narrator its voice on a PC.
 - **[Pear Desktop](https://github.com/pear-devs/pear-desktop)**, the free YouTube Music app the community built, with the local API that lets other apps read the song and edit the queue, and **[ytmusicapi](https://github.com/sigma67/ytmusicapi)**, for YouTube Music's catalog and "radio". Together they opened the door YouTube Music never did.
 - **Android's media-session API**, the one watches and cars use, for letting IsmaVibe drive the TIDAL or YouTube Music app on your phone like a remote. The idea came from two open projects: [KDE Connect](https://invent.kde.org/network/kdeconnect-android) and Google's [Media Controller Test](https://github.com/googlesamples/android-media-controller).
 
@@ -303,6 +316,8 @@ Los dos modos "aquí" solo están en la app de Android. En la app, *Pear en un P
 **Conteo de usuarios activos:** IsmaVibe **no recolecta información personal**. Cada 24 horas, tu IsmaVibe envía una sola señal diminuta (desde una de sus pantallas abiertas; el PC se asegura de que sea una sola al día por instalación) para saber cuántas personas lo están usando. Lleva solamente un número de instalación al azar (creado la primera vez que corre IsmaVibe; no dice nada de ti, de tu PC, de tu música ni de tu casa), el modo (`sonos`, `tidal`, `ytmusic` o `pear`) y la versión. Eso es todo: ni nombres, ni canciones, ni historial, ni datos del equipo, ni cookies. El conteo llega a [GoatCounter](https://www.goatcounter.com), un contador de código abierto: como cualquier sitio web ve la IP que envía la señal, y [no la guarda](https://www.goatcounter.com/help/sessions). El número vive en `vibedeck-id.json` junto a tu configuración; si borras ese archivo, se crea uno nuevo. El código está en [`vibedeck/heartbeat.py`](vibedeck/heartbeat.py). El modo demo no envía nada.
 
 **¿Sin Sonos? TIDAL o YouTube Music en este dispositivo:** abre el menú de arriba y elige *TIDAL Mode* o *YT Mode* (YouTube Music necesita Premium). IsmaVibe maneja esa app del mismo celular o tablet como un control remoto (suena por su parlante, audífonos o Bluetooth) y todo lo demás funciona igual: sugerencias, BPM y tonalidad, Auto-DJ, Modo DJ, Explorar un país y favoritos. Android te pide el *acceso a notificaciones*: IsmaVibe no lee tus notificaciones, es el mismo permiso que usan los relojes y los carros para mostrar y controlar lo que suena. Como un control remoto no puede meter canciones en la cola de la app, IsmaVibe lleva su propia cola y pone cada canción cuando la anterior está por terminar. Solo Android (iPhone y iPad no lo permiten). Muy liviano: leer el reproductor es una consulta local dos veces por segundo, sin red.
+
+**🎙 Narrador:** un DJ presenta cada canción que empieza: quién la canta, quién toca la batería y el bajo (los del año de la canción), el año y una reseña corta. Se enciende con el botón 🎙 en el dispositivo que debe hablar (la tablet junto a los Sonos, el celular, el PC). Habla en inglés por defecto (español en *Configuración → Narrador*). La voz es **Kokoro** cuando IsmaVibe corre en un PC (se elige en la configuración; el PC la descarga una vez, unos 120 MB, y luego funciona sin internet); si no, la voz del dispositivo. La música baja mientras habla. Rendimiento: apagado por defecto; encendido, una consulta a MusicBrainz por canción y por artista nuevos (guardadas), y con Kokoro cerca de un segundo de CPU del PC por presentación y unos 300 MB de RAM; celulares y TV solo reproducen un audio pequeño.
 
 **Pear en un PC (YouTube Music):** instala [Pear Desktop](https://github.com/pear-devs/pear-desktop/releases/latest), entra con tu cuenta de YouTube Music y activa *Plugins → API Server*. Corre `scripts\start-windows.bat`, elige *Pear en un PC* en la consola y dale *Permitir* en Pear la primera vez. En el TV o el celular, la app de IsmaVibe encuentra el PC sola. Con el botón 🔊 *Escuchar aquí* el sonido de Pear (solo el de Pear) sale también por el TV. IsmaVibe nunca reproduce ni descarga audio de YouTube: solo le dice a Pear qué poner en la cola. Pear tiene plugins (bloqueo de anuncios, descargas). IsmaVibe no los necesita ni los usa.
 

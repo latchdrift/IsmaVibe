@@ -37,3 +37,7 @@ vibedeck-favorites.json
 
 # Pear Desktop access token
 vibedeck-pear.json
+
+# narrator: band lineups cache and the Kokoro voice model (downloaded on the PC)
+vibedeck-lineup.json
+kokoro/
