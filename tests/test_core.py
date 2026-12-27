@@ -2228,3 +2228,12 @@ def test_ai_host_works_ahead_and_retries_before_the_templates(monkeypatch):
     # when the narrator asks ~90 s before the end, the AI's line is there already
     n = e.narrated("en", "next")
     assert n["text"] == good and n["by"] == "ai" and len(calls) == 3
+
+
+def test_install_number_kept_from_the_start_for_about(tmp_path):
+    from vibedeck.heartbeat import Heartbeat
+    p = tmp_path / "vibedeck-id.json"
+    hb = Heartbeat(p, "sonos", "0.13.1", now=lambda: 10_000_000.0)
+    assert p.exists() and len(hb.install_id) == 16
+    assert Heartbeat(p, "sonos", "0.13.1").install_id == hb.install_id      # same number after a restart
+    assert hb.install_id in hb.due()["url"]                                 # and it's the one that's counted

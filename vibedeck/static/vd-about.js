@@ -109,7 +109,16 @@
     box.innerHTML = '<h4>' + d.title + '</h4><p class="ab-in"><b>' + d.thanks + '</b> ' + d.intro + '</p>' +
       d.groups.map((g, i) => '<details class="ab-g"' + (i === 0 ? ' open' : '') + '><summary>' + g[0] + '</summary><ul>' +
         g[1].map(x => '<li>' + x + '</li>').join("") + '</ul></details>').join("") +
-      '<h4>' + d.why + '</h4><div class="ab-note">' + d.note + '<p class="ab-sign">' + d.sign + '</p></div>';
+      '<h4>' + d.why + '</h4><div class="ab-note">' + d.note + '<p class="ab-sign">' + d.sign + '</p></div>' +
+      '<p class="ab-id" id="abid"></p>';
+    // the anonymous number this install is counted by, to tell your own devices apart on the counter
+    fetch("/api/health").then(r => r.json()).then(h => {
+      const el = document.getElementById("abid");
+      if (!el || !h.install) return;
+      el.textContent = (window.VDLANG === "en" ? "This install's anonymous number (active-user count): "
+                                               : "Número anónimo de esta instalación (conteo de usuarios activos): ") +
+        h.install + " · " + (h.mode || "") + " " + (h.version || "");
+    }).catch(() => {});
   }
   const css = document.createElement("style");
   css.textContent = "#about{margin-top:14px;font-size:13px;line-height:1.45}" +
@@ -117,7 +126,8 @@
     "#about details{border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:8px 12px;margin:0 0 8px;background:rgba(255,255,255,.02)}" +
     "#about summary{cursor:pointer;font-weight:700}#about ul{margin:8px 0 2px;padding-left:18px}#about li{margin:0 0 6px}" +
     "#about a{color:inherit;text-decoration:underline;text-decoration-color:rgba(255,255,255,.35)}" +
-    "#about .ab-note p{margin:0 0 9px}#about .ab-sign{color:var(--mut)}";
+    "#about .ab-note p{margin:0 0 9px}#about .ab-sign{color:var(--mut)}" +
+    "#about .ab-id{margin:10px 0 0;font-size:11.5px;color:var(--mut);font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all;user-select:all}";
   document.head.appendChild(css);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", render); else render();
 })();

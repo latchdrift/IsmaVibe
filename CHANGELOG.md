@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.1
+
+- **About shows this install's anonymous number** (the random number the active-user count uses), with the mode and version, e.g. `7a4cd88dd42a7605 · tidal 0.13.1`. It lets you recognise your own devices on the counter; it says nothing about you. The number is now saved from the first start, so the one shown is the one that's counted. Performance: none (one small request when About is drawn).
+- The active-user count now keeps the **country** the signal comes from (never the IP), see Privacy in the README.
+
 ## 0.13.0
 
 - **One app for every situation.** IsmaVibe for Sonos and IsmaVibe Rebel Edition are now one app. Open the menu at the top of the deck (Sonos Mode, TIDAL Mode, YT Mode or YT Pear Mode) and pick where the music plays: **🏠 Sonos at home** (TIDAL), **📱 TIDAL here**, **📱 YouTube Music here** (Premium) or **💻 Pear on a PC**. A fresh install asks first; Sonos users keep their settings and stay on Sonos. Settings shows only what the chosen mode needs (Sonos, TIDAL keys, Pear's address). Performance: none while you use it; switching rebuilds the player and the catalog once.

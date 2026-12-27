@@ -30,6 +30,14 @@ class Heartbeat:
         self.edition, self.version, self.now = edition, version, now
         self._lock = threading.Lock()
         self.data = self._load()
+        if not self.path.exists():
+            self._save()                # keep the number from the start, so About shows the one that's sent
+
+    @property
+    def install_id(self) -> str:
+        """The random number this install is counted by (shown in About, so the owner
+        can recognise their own devices on the counter)."""
+        return self.data["id"]
 
     def _load(self) -> dict:
         try:

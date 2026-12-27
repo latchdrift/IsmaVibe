@@ -1142,7 +1142,9 @@ def make_handler(engine: Engine):
                     hb = getattr(engine, "heartbeat", None)
                     return self._json(hb.due() if hb else {"due": False})
                 if u.path == "/api/health":
-                    return self._json({"ok": True, "version": __version__})
+                    hb = getattr(engine, "heartbeat", None)
+                    return self._json({"ok": True, "version": __version__,
+                                       "install": hb.install_id if hb else "", "mode": engine.mode})
                 return self._json({"error": "not found"}, 404)
             except Exception as e:  # noqa: BLE001
                 log.warning("GET %s failed: %s", u.path, e)
