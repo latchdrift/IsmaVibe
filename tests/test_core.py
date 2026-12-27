@@ -1799,7 +1799,11 @@ def test_narrator_lineup_for_the_song_year():
 
 
 def test_narrator_script_spanish_and_english():
-    from vibedeck.narrator import script, clean_title
+    from datetime import datetime
+    from functools import partial
+    from vibedeck import narrator
+    from vibedeck.narrator import clean_title
+    script = partial(narrator.script, now=datetime(2000, 1, 1, 10))     # a 5-year-old song: no "classic" talk here
     facts = {"year": 1995, "kind": "group",
              "lineup": {"vocals": ["Jon Bon Jovi"], "drums": ["Tico Torres"], "bass": ["Hugh McDonald"]}}
     song = {"title": "These Days", "artist": "Bon Jovi", "bpm": 90, "genre": "Rock"}
@@ -1838,7 +1842,7 @@ def test_narration_endpoint_text_and_duck(tmp_path):
     n = e.narrated("es")
     st = e.bridge.state()
     assert st["title"] in n["text"] and n["audio"] == "" and "Rock" in n["text"]
-    assert e.narrated("en")["text"].startswith(("This is IsmaVibe", "Here we go", "Listen up"))
+    assert e.narrated("en")["text"].startswith(("This is IsmaVibe", "Here we go", "Listen up", "Let's get started"))
     vol = st["volume"]
     assert e.duck(True)["ok"] and e.bridge.state()["volume"] < vol
     assert e.duck(True)["ok"] is False                     # already down: never lower it twice
@@ -1888,7 +1892,10 @@ def test_narrator_facts_from_musicbrainz_answers():
 
 
 def test_narrator_announces_the_next_song():
-    from vibedeck.narrator import script
+    from datetime import datetime
+    from functools import partial
+    from vibedeck import narrator
+    script = partial(narrator.script, now=datetime(2000, 1, 1, 10))
     facts = {"year": 1995, "kind": "group", "lineup": {"vocals": ["Jon Bon Jovi"], "drums": [], "bass": []}}
     t = script({"title": "These Days", "artist": "Bon Jovi", "bpm": 90, "genre": "Rock"}, facts, "en", prev_bpm=124)
     lead = t.split(":")[0]
@@ -1897,7 +1904,36 @@ def test_narrator_announces_the_next_song():
     assert lead.split(", ")[1] in ("taking it down a notch", "easing off a little", "slowing things down")
     assert ': Bon Jovi, "These Days", from ’95.' in t
     assert t.endswith(("Enjoy!", "Have fun!", "This one's for you.", "Sit back and enjoy.", "Hope you love it.",
-                       "Enjoy the ride.", "Have a good one!", "Feel it.", "You're gonna love this one."))
+                       "Enjoy the ride.", "Have a good one!", "Feel it.", "You're gonna love this one.",
+                       "Saturday morning!"))
+
+
+def test_narrator_talks_like_a_live_radio_host():
+    from datetime import datetime
+    from vibedeck.narrator import script, _star
+    now = datetime(2026, 12, 26, 22, 30)            # a Saturday night
+    metallica = {"year": 1984, "kind": "group",
+                 "lineup": {"vocals": ["James Hetfield"], "drums": ["Lars Ulrich"], "bass": ["Cliff Burton"]}}
+    assert _star(metallica, "Metallica") == "James" and _star({"kind": "person"}, "Billy Idol") == "Billy"
+    assert _star({"kind": "group", "lineup": {"vocals": ["A B", "C D"]}}, "Duo") == ""     # two singers: no first name
+    songs = [{"title": t, "artist": "Metallica", "bpm": 104, "genre": "Rock"} for t in
+             ("For Whom the Bell Tolls", "Enter Sandman", "One", "Fade to Black", "Master of Puppets", "Battery",
+              "Sad but True", "Nothing Else Matters", "Seek & Destroy", "The Unforgiven")]
+    texts = [script(s, metallica, "en", prev_bpm=104, now=now) for s in songs]
+    classic = [t for t in texts if "classic" in t]
+    assert len(classic) >= 4 and any("James" in t.split(":")[0] for t in classic)       # most of the time
+    assert all("by Metallica" in t for t in classic)
+    assert any("IsmaVibe Radio" in t for t in texts)                                     # the station, now and then
+    assert any("Saturday night" in t for t in texts)                                     # and the night it is
+    es = [script(s, metallica, "es", prev_bpm=104, now=now) for s in songs]
+    assert any("clásico de James" in t for t in es) and any("IsmaVibe Radio" in t for t in es)
+    # the same artist twice in a row
+    b2b = script(songs[1], metallica, "en", prev_bpm=104, prev_artist="Metallica", now=now)
+    assert b2b.startswith(("Back to back Metallica", "More Metallica", "Staying with Metallica"))
+    # a new song is "fresh", never a classic
+    new = [script({"title": f"Song {i}", "artist": "Nova", "bpm": 120, "genre": "Pop"}, {"year": 2026, "kind": "group"},
+                  "en", prev_bpm=120, now=now) for i in range(12)]
+    assert not any("classic" in t for t in new) and any(w in " ".join(new) for w in ("fresh", "Brand new", "Hot off"))
 
 
 def test_narration_next_locks_in_the_auto_dj_pick():

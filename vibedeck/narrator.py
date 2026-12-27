@@ -25,6 +25,7 @@ import re
 import threading
 import time
 import zlib
+from datetime import datetime
 from pathlib import Path
 
 import requests
@@ -98,11 +99,45 @@ def _tempo(bpm: float | None, lang: str) -> str:
     return ("slow-burn" if b < 80 else "mid-tempo" if b < 105 else "driving" if b < 128 else "high-energy")
 
 
-def script(song: dict, facts: dict, lang: str = "es", prev_bpm: float | None = None, upcoming: bool = True) -> str:
+STATION = {
+    "es": ["Esto es IsmaVibe Radio.", "Estás en IsmaVibe Radio.", "Sintonizas IsmaVibe Radio.",
+           "IsmaVibe Radio, la música no para.", "Sigue con nosotros en IsmaVibe Radio.", "Es IsmaVibe Radio."],
+    "en": ["This is IsmaVibe Radio.", "You're tuned to IsmaVibe Radio.", "You're listening to IsmaVibe Radio.",
+           "IsmaVibe Radio, keeping the music going.", "Stay with us on IsmaVibe Radio.", "It's IsmaVibe Radio."],
+}
+DAYS = {"es": ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"],
+        "en": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]}
+
+
+def _part_of_day(h: int, lang: str) -> str:
+    if lang == "es":
+        return "en la mañana" if 5 <= h < 12 else "en la tarde" if 12 <= h < 19 else "en la noche"
+    return "morning" if 5 <= h < 12 else "afternoon" if 12 <= h < 18 else "evening" if h < 21 and h >= 18 else "night"
+
+
+def _star(facts: dict, artist: str) -> str:
+    """How a radio DJ calls the artist by name: the singer's first name for a band
+    with one lead singer ("James" for Metallica), the first name for a solo artist."""
+    lu = facts.get("lineup") or {}
+    voc = [v for v in (lu.get("vocals") or []) if v]
+    if facts.get("kind") == "group" and len(voc) == 1:
+        return voc[0].split()[0]
+    if facts.get("kind") == "person" and len(artist.split()) >= 2:
+        return artist.split()[0]
+    return ""
+
+
+def script(song: dict, facts: dict, lang: str = "es", prev_bpm: float | None = None, upcoming: bool = True,
+           prev_artist: str = "", now: datetime | None = None) -> str:
     """The words for one song. song: title, artist, bpm, genre, sub (a finer genre).
     facts: year, kind ('group'|'person'), lineup {vocals, drums, bass: [names]}.
-    upcoming: announced before it plays ("Coming up…"); prev_bpm is then the
-    song playing now. Otherwise it presents the song that just started."""
+    upcoming: announced before it plays ("Coming up…"); prev_bpm and prev_artist
+    are then the song playing now. Otherwise it presents the song that just started.
+
+    It talks like a live radio host: an old song is "another classic from James",
+    the same artist twice is "back to back", a new one is "fresh", and now and
+    then it names the station ("This is IsmaVibe Radio") or the day ("Enjoy your
+    Saturday night!")."""
     lang = "en" if lang == "en" else "es"
     title, feat = clean_title(song.get("title", ""))
     artist = (song.get("artist") or "").split(",")[0].strip()
@@ -122,11 +157,11 @@ def script(song: dict, facts: dict, lang: str = "es", prev_bpm: float | None = N
         "es": {"up": ["¡Subimos la energía!", "Le metemos velocidad.", "¡Arriba ese ánimo!"],
                "down": ["Bajamos un cambio…", "Vamos con algo más tranquilo.", "Respiramos un poco…"],
                "same": ["Seguimos en la misma onda.", "Mantenemos el ritmo.", "Sin soltar la vibra."],
-               "start": ["Esto es IsmaVibe.", "Aquí vamos.", "Atentos…"]},
+               "start": ["Esto es IsmaVibe Radio.", "Aquí vamos.", "Atentos…", "Arrancamos."]},
         "en": {"up": ["Turning it up!", "Picking up the pace.", "Let's lift it up!"],
                "down": ["Taking it down a notch…", "Easing off a little.", "Let's slow it down…"],
                "same": ["Keeping the groove going.", "Same vibe, next track.", "Holding that rhythm."],
-               "start": ["This is IsmaVibe.", "Here we go.", "Listen up…"]},
+               "start": ["This is IsmaVibe Radio.", "Here we go.", "Listen up…", "Let's get started."]},
     }[lang][move]
     # 2. who and what
     who = f"{artist}, «{title}»" if lang == "es" else f"{artist}, \"{title}\""
@@ -135,7 +170,55 @@ def script(song: dict, facts: dict, lang: str = "es", prev_bpm: float | None = N
     if year:
         who += f", del {str(year)[2:] if 1950 <= year < 2000 else year}" if lang == "es" else \
             f", from {('’' + str(year)[2:]) if 1950 <= year < 2000 else year}"
-    if upcoming:
+    now = now or datetime.now()
+    age = now.year - year if year else None
+    star = _star(facts, artist)
+    same_artist = bool(prev_artist) and prev_artist.split(",")[0].strip().lower() == artist.lower()
+    yr = ""
+    if year:
+        yr = (f", del {str(year)[2:] if 1950 <= year < 2000 else year}" if lang == "es" else
+              f", from {('’' + str(year)[2:]) if 1950 <= year < 2000 else year}")
+    t_q = f"«{title}»" if lang == "es" else f"\"{title}\""
+    with_feat = (f" con {feat}" if lang == "es" else f" featuring {feat}") if feat else ""
+    live = ""      # a live host's way in, when there's something to say about the song
+    roll = zlib.crc32((seed + "|live").encode("utf-8")) % 10
+    if same_artist and upcoming:
+        live = _pick({"es": [f"Más {artist}, una tras otra: {t_q}{with_feat}{yr}.",
+                             f"Seguimos con {artist}: ahora {t_q}{with_feat}{yr}.",
+                             f"Doble de {artist}: después viene {t_q}{with_feat}{yr}."],
+                      "en": [f"Back to back {artist}: {t_q}{with_feat}{yr}.",
+                             f"More {artist} coming up, {t_q}{with_feat}{yr}.",
+                             f"Staying with {artist}: next it's {t_q}{with_feat}{yr}."]}[lang], seed + "|b2b")
+    elif age is not None and age >= 20 and roll < 7:
+        by = (f", de {artist}" if lang == "es" else f" by {artist}") + with_feat + yr
+        if star:
+            opts = {"es": [f"Aquí va otro clásico de {star}: {t_q}{by}.", f"Un clásico de {star} para ti: {t_q}{by}.",
+                           f"Prepárate, que viene {star} con un clásico: {t_q}{by}.",
+                           f"Lo que sigue es puro clásico, {star} y {t_q}{by}."],
+                    "en": [f"Here's another classic from {star}: {t_q}{by}.", f"A true classic from {star} coming up: {t_q}{by}.",
+                           f"Get ready, {star}'s back with a classic: {t_q}{by}.",
+                           f"Next up, one of {star}'s classics: {t_q}{by}."]}[lang]
+        else:
+            opts = {"es": [f"Aquí va otro clásico: {t_q}{by}.", f"Nos vamos al pasado con un clásico: {t_q}{by}.",
+                           f"Un clásico de los buenos: {t_q}{by}."],
+                    "en": [f"Here's another classic: {t_q}{by}.", f"Taking you back with a classic: {t_q}{by}.",
+                           f"Now that's a classic: {t_q}{by}."]}[lang]
+        if not upcoming:
+            opts = [o.replace("viene ", "llega ").replace("coming up", "right now").replace("Lo que sigue es", "Esto es")
+                     .replace("Next up, one", "Here's one") for o in opts]
+        live = _pick(opts, seed + "|classic")
+    elif age is not None and age <= 1 and roll < 6:
+        by = (f", de {artist}" if lang == "es" else f" from {artist}") + with_feat
+        live = _pick({"es": [f"Algo recién salido del horno: {t_q}{by}.", f"Lo nuevo{(' de ' + star) if star else ''}: {t_q}{by}.",
+                             f"Bien fresquita: {t_q}{by}."],
+                      "en": [f"Something fresh: {t_q}{by}.", f"Brand new{(' from ' + star) if star else ''}: {t_q}{by}.",
+                             f"Hot off the press: {t_q}{by}."]}[lang], seed + "|fresh")
+    if live and upcoming:
+        lines.append(live)
+    elif live:
+        lines.append(_pick(opener, seed))
+        lines.append(live)
+    elif upcoming:
         lead = {"es": ["A continuación", "Lo que sigue", "Ya viene", "Después de esta", "Enseguida",
                        "Ahora viene", "Lo próximo"],
                 "en": ["Coming up", "Next up", "Up next", "Right after this", "Stay tuned for",
@@ -156,7 +239,8 @@ def script(song: dict, facts: dict, lang: str = "es", prev_bpm: float | None = N
 
     # 3. the band (only for groups, only what's known)
     lu = facts.get("lineup") or {}
-    if facts.get("kind") == "group" and any(lu.get(k) for k in ("vocals", "drums", "bass")):
+    named = bool(live) and bool(star) and star in live
+    if facts.get("kind") == "group" and (any(lu.get(k) for k in ("drums", "bass")) or (lu.get("vocals") and not named)):
         parts = []
         v, d, b = _people(lu.get("vocals") or [], lang), _people(lu.get("drums") or [], lang), \
             _people(lu.get("bass") or [], lang)
@@ -212,7 +296,17 @@ def script(song: dict, facts: dict, lang: str = "es", prev_bpm: float | None = N
     if move == "down":      # no "crank it up" right after slowing things down
         closer = [c for c in closer if c not in ("Sube el volumen.", "¡A darle!", "¡Que suene!", "Turn it up!",
                                                   "Let's go!", "Crank it up!")]
-    lines.append(_pick(closer, seed + "|bye"))
+    # now and then the station's name, like a live host, and sometimes the day
+    said = " ".join(lines)
+    r2 = zlib.crc32((seed + "|id").encode("utf-8")) % 10
+    if r2 < 4 and "IsmaVibe Radio" not in said:
+        lines.append(_pick(STATION[lang], seed + "|station"))
+    if r2 in (4, 5):
+        day, part = DAYS[lang][now.weekday()], _part_of_day(now.hour, lang)
+        lines.append(_pick({"es": [f"¡Que disfrutes este {day} {part}!", f"¡Feliz {day} {part}!"],
+                            "en": [f"Enjoy your {day} {part}!", f"Happy {day} {part}!"]}[lang], seed + "|day"))
+    else:
+        lines.append(_pick(closer, seed + "|bye"))
     return " ".join(lines)
 
 

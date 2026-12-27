@@ -508,7 +508,8 @@ class Engine:
         return {"title": t["title"], "artist": t["artist"], "bpm": bpm, "genre": g.get("main", ""),
                 "sub": subs[0] if subs else ""}
 
-    def narration(self, lang: str = "es", song: dict | None = None, prev_bpm=None, upcoming: bool = False) -> dict:
+    def narration(self, lang: str = "es", song: dict | None = None, prev_bpm=None, upcoming: bool = False,
+                  prev_artist: str = "") -> dict:
         """The intro for the song playing now (or `song`): its text, and with
         Kokoro ready on this PC the address of its audio."""
         lang = "en" if lang == "en" else "es"
@@ -529,7 +530,8 @@ class Engine:
             except Exception as e:  # noqa: BLE001
                 log.info("narrator facts failed: %s", e)
                 facts = {}
-            hit = {"key": key, "text": narrator_script(info, facts, lang, prev_bpm, upcoming=upcoming),
+            hit = {"key": key, "text": narrator_script(info, facts, lang, prev_bpm, upcoming=upcoming,
+                                                          prev_artist=prev_artist),
                    "lang": lang, "bpm": info["bpm"]}
             self._narr[(key, lang, upcoming)] = hit
             if len(self._narr) > 60:
@@ -572,7 +574,7 @@ class Engine:
                 now_bpm = self._song_for_narration(now).get("bpm")
             out = self.narration(lang, {"title": nxt.get("title", ""), "artist": nxt.get("artist", ""),
                                         "tidal_id": nxt.get("tidal_id") or nxt.get("id")},
-                                 prev_bpm=now_bpm, upcoming=True)
+                                 prev_bpm=now_bpm, upcoming=True, prev_artist=now.get("artist", ""))
         out["now"] = now_key
         out["seconds"] = round(len(out.get("text", "").split()) / 2.6 + 0.8, 1)    # a device voice's pace
         if out.get("audio"):
