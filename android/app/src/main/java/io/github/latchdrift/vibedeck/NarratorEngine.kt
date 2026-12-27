@@ -38,9 +38,8 @@ class NarratorEngine(private val context: Context, private val base: () -> Strin
         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
         .build()
 
-    var on: Boolean
+    val on: Boolean
         get() = prefs.getBoolean("narrator", false)
-        set(v) = prefs.edit().putBoolean("narrator", v).apply()
     @Volatile var talking = false
         private set
 
@@ -67,8 +66,8 @@ class NarratorEngine(private val context: Context, private val base: () -> Strin
     @Volatile private var presented = ""   // the song presented "now" (never twice)
 
     /** Turned on from the deck: presents the song playing right away. */
-    fun setOn(v: Boolean) {
-        on = v
+    fun turn(v: Boolean) {
+        prefs.edit().putBoolean("narrator", v).apply()
         reset()
         if (v) Thread { sayNow() }.start() else stop()
     }
