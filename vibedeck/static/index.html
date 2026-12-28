@@ -767,6 +767,12 @@ html.djon #djbtn,html.djon #djbtn::after{animation:none}
       <p><b>Temas</b>: tres secciones en un solo botón. <b>Estilos</b>: Original (discos alrededor), Fila (disco grande y los demás en fila abajo) o Lista (los demás en columna a la derecha). <b>Colores</b>: Original, Océano, Fuego, Esmeralda o <b>Al ritmo de la música</b>, que da a cada canción el color de su tonalidad, late con su tempo y va cambiando mientras suena. <b>Idioma</b>: automático, español o inglés. Se recuerda en cada pantalla.</p></div>
     <div class="gi"><div class="sym"><span class="chip">♥</span></div>
       <p><b>Favoritas</b>: toca ♥ junto a la canción que suena (o en la ventana de un disco sugerido) para guardarla. El botón ♥ de arriba abre tu lista: ▶ la pone ya, ⏭ después de la actual, y ＋ Todas las manda a la cola. Se guardan en el PC, así que las ves desde cualquier pantalla.</p></div>
+    <div class="gi"><div class="sym"><span class="chip">QR</span></div>
+      <p><b>Modo fiesta</b>: el botón del código QR abre la fiesta. Tus invitados lo escanean con el celular (en el mismo Wi‑Fi) y piden canciones sin instalar nada; van al final de la cola y aquí ves quién pidió qué. Cada fiesta tiene un código nuevo.</p></div>
+    <div class="gi"><div class="sym"><span class="chip">▮▮</span></div>
+      <p><b>Visualizador</b>: las barras en bits alrededor del disco saltan al ritmo de la canción, como en Winamp. Se apaga solo en TVs; lo cambias en Configuración → Efectos visuales.</p></div>
+    <div class="gi"><div class="sym"><span class="chip">Nueva</span></div>
+      <p><b>Cola propia</b> (Sonos): IsmaVibe no hereda la cola vieja del Sonos. Al abrirlo después de un rato, deja solo la canción que suena y el Auto-DJ y lo que tú elijas arman la nueva. En la cola, <b>Nueva</b> lo hace cuando quieras.</p></div>
     <div class="gi"><div class="sym"><span class="chip">⚡</span></div>
       <p><b>Modo DJ</b>: un DJ en pixeles llena la pantalla y pone la música por ti. Pon una canción y él sigue con esa vibra (Auto-DJ <b>siempre</b> + <b>Mantener</b>); se mueve al ritmo de cada canción y se queda quieto cuando la música para. Abajo a la derecha: BPM, tonalidad, la hora y tu ciudad. Al salir, todo vuelve como estaba.</p></div>
     <div class="gi"><div class="sym"><span class="chip">📻</span></div>
@@ -1582,6 +1588,7 @@ async function poll(){
     posBase = S.position; posAt = performance.now();
     $("#dot").className = "dot on"; setOnline(true);
     renderState(); renderAdj(S.autodj); renderExplore(); renderAndroid(); renderFavBtn();
+    if (window.VDFiesta) VDFiesta.state(S);
     if (S.fav_rev != null && S.fav_rev !== favRev) loadFavs();   // another screen saved or removed one
     if (S.match){
       if (matchRev !== null && S.match.rev !== matchRev) softReload(); else renderCur();
@@ -1751,6 +1758,7 @@ const DIRS = {ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1
 function layer(){
   if (window.VDDJ && VDDJ.isOpen()) return VDDJ.el;                 // Modo DJ covers everything
   if (window.VDMenu && VDMenu.isOpen()) return VDMenu.isOpen();     // an open Estilos / Colores menu
+  if (window.VDFiesta && VDFiesta.isOpen()) return VDFiesta.el;
   if ($("#artcard").classList.contains("on")) return $("#artcard");
   if ($("#guide").classList.contains("on")) return $("#guide");
   if ($("#sheet").classList.contains("on")) return $("#sheet");
@@ -2240,5 +2248,7 @@ try { if (localStorage.getItem("vdLyrics") === "1") setLyrics(true); } catch(e){
 <script src="/static/vd-world.js"></script>
 <script src="/static/vd-dj.js"></script>
 <script src="/static/vd-about.js"></script>
+<script src="/static/vd-viz.js"></script>
+<script src="/static/vd-fiesta.js"></script>
 </body>
 </html>

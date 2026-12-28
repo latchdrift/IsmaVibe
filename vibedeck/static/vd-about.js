@@ -36,7 +36,8 @@
      "<b><a href=\"https://github.com/features/actions\" target=\"_blank\" rel=\"noopener\">GitHub Actions</a></b>, que compila y firma cada versión en la nube, y <b><a href=\"https://github.com/ImranR98/Obtainium\" target=\"_blank\" rel=\"noopener\">Obtainium</a></b>, que se la lleva a todos sin tiendas de por medio.",
      "<b><a href=\"https://huggingface.co/hexgrad/Kokoro-82M\" target=\"_blank\" rel=\"noopener\">Kokoro</a></b> y <b><a href=\"https://github.com/thewh1teagle/kokoro-onnx\" target=\"_blank\" rel=\"noopener\">kokoro-onnx</a></b>, la voz libre que le da vida al narrador, y <b><a href=\"https://github.com/k2-fsa/sherpa-onnx\" target=\"_blank\" rel=\"noopener\">sherpa-onnx</a></b> y <b><a href=\"https://github.com/espeak-ng/espeak-ng\" target=\"_blank\" rel=\"noopener\">eSpeak NG</a></b>, que la hacen hablar también desde el celular y la tablet.",
      "<b><a href=\"https://ollama.com\" target=\"_blank\" rel=\"noopener\">Ollama</a></b>, <b><a href=\"https://ai.google.dev/gemma\" target=\"_blank\" rel=\"noopener\">Gemma</a></b> y <b><a href=\"https://ai.google.dev/gemini-api\" target=\"_blank\" rel=\"noopener\">Gemini</a></b>, las IA que le escriben al locutor lo que dice, como en una radio en vivo.",
-     "<b><a href=\"https://www.goatcounter.com\" target=\"_blank\" rel=\"noopener\">GoatCounter</a></b>, por contar usuarios activos sin recoger un solo dato personal."
+     "<b><a href=\"https://www.goatcounter.com\" target=\"_blank\" rel=\"noopener\">GoatCounter</a></b>, por contar usuarios activos sin recoger un solo dato personal.",
+     "<b><a href=\"https://www.nayuki.io/page/qr-code-generator-library\" target=\"_blank\" rel=\"noopener\">QR Code generator de Project Nayuki</a></b>, que dibuja el código QR del modo fiesta."
     ]
    ],
    [
@@ -85,7 +86,8 @@
      "<b><a href=\"https://github.com/features/actions\" target=\"_blank\" rel=\"noopener\">GitHub Actions</a></b>, which builds and signs every version in the cloud, and <b><a href=\"https://github.com/ImranR98/Obtainium\" target=\"_blank\" rel=\"noopener\">Obtainium</a></b>, which delivers it to everyone without app stores.",
      "<b><a href=\"https://huggingface.co/hexgrad/Kokoro-82M\" target=\"_blank\" rel=\"noopener\">Kokoro</a></b> and <b><a href=\"https://github.com/thewh1teagle/kokoro-onnx\" target=\"_blank\" rel=\"noopener\">kokoro-onnx</a></b>, the free voice that brings the narrator to life, and <b><a href=\"https://github.com/k2-fsa/sherpa-onnx\" target=\"_blank\" rel=\"noopener\">sherpa-onnx</a></b> and <b><a href=\"https://github.com/espeak-ng/espeak-ng\" target=\"_blank\" rel=\"noopener\">eSpeak NG</a></b>, which make it speak from phones and tablets too.",
      "<b><a href=\"https://ollama.com\" target=\"_blank\" rel=\"noopener\">Ollama</a></b>, <b><a href=\"https://ai.google.dev/gemma\" target=\"_blank\" rel=\"noopener\">Gemma</a></b> and <b><a href=\"https://ai.google.dev/gemini-api\" target=\"_blank\" rel=\"noopener\">Gemini</a></b>, the AIs that write the host's lines, like live radio.",
-     "<b><a href=\"https://www.goatcounter.com\" target=\"_blank\" rel=\"noopener\">GoatCounter</a></b>, for counting active users without collecting a single piece of personal data."
+     "<b><a href=\"https://www.goatcounter.com\" target=\"_blank\" rel=\"noopener\">GoatCounter</a></b>, for counting active users without collecting a single piece of personal data.",
+     "<b><a href=\"https://www.nayuki.io/page/qr-code-generator-library\" target=\"_blank\" rel=\"noopener\">Project Nayuki's QR Code generator</a></b>, which draws the party mode's QR code."
     ]
    ],
    [

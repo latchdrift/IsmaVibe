@@ -47,3 +47,4 @@ android/app/libs/
 
 # the narrator AI's lines (cache)
 vibedeck-dialog.json
+vibedeck-queue.json

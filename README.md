@@ -67,6 +67,9 @@ Thanks for letting it play in your home.
 - **Night mode.** One tap turns the whole deck grayscale for late listening.
 - **Lyrics mode.** One tap on the lyrics button and the deck becomes a sing-along screen: the record spins on the left with the Auto-DJ status, BPM and key, and the lyrics scroll on the right with the current line lit up, in time with the song (seeking moves them too). Lyrics come from [LRCLIB](https://lrclib.net), a free and open lyrics database. IsmaVibe doesn't include any lyrics; they're fetched while the song plays.
 - **Queue.** Shows the next songs, and a tap on *EN COLA* opens the whole Sonos queue. After queueing it tells you where your song landed and when it plays.
+- **Its own queue (Sonos).** IsmaVibe doesn't inherit an old Sonos queue: when a deck opens after a few hours (or in another room), only the song playing stays and the Auto-DJ plus what people pick build the new queue. The queue panel's **New** button does it any time.
+- **Party mode (QR).** Guests scan a QR code on the deck and ask for songs from their phone's browser, on the same Wi‑Fi, without installing anything. Their picks go to the end of the queue, with a short wait between requests so nobody takes over, and the deck shows who asked for what. Each party gets a new code.
+- **Pixel visualizer.** LED bars in pixel squares around the record jump to each beat, like the old Winamp spectrum. They follow the song's BPM (IsmaVibe never touches the audio itself). Off on TVs by default.
 - **Auto-DJ.** A switch at the top with three settings. *Off* only shows suggestions. *At end of queue* (the default) respects your queue and adds the best match only when it is about to run out, so the music never stops. *Always* puts the best match right after every song. In *Always* it lets songs people queued play first. It never repeats the current artist or songs already in the queue, and it runs in the server, so it keeps going even if the screen you're using turns off.
 - **Any screen, any browser.** Landscape layout for tablets and PCs, single column for phones, full screen, and you can add it to the Android home screen.
 - **Demo mode.** Try the whole UI with no speakers and no API keys.
@@ -254,6 +257,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md). Ideas, issues and pull requests are welc
 - **[SERRAFON](https://github.com/SERRAFON)**, who first pointed me to Pear Desktop (IsmaVibe plays YouTube Music too because of him), designed and built *Styles and Colors* ([his module](https://github.com/Serrafon/Style-and-Colors----VibeDeck-Rebel-Edition-for-YM-)) and tests every version before anyone else.
 - **My family**, who listened to it, criticized it and gave it ideas: a DJ who travels the world, and a zombie hand that had to stop looking like a Pac-Man ghost.
 - The **pixel DJ**, his 210 flags, his landscapes and his graveyard: all drawn by hand, dot by dot, copied from no one.
+- **[Project Nayuki's QR Code generator](https://www.nayuki.io/page/qr-code-generator-library)** (MIT), which draws the party mode's QR code.
 
 *Data licenses:* Wikidata facts are CC0; Wikipedia reviews are CC BY-SA 4.0, and each card credits and links its article. Lyrics belong to their authors and publishers.
 

@@ -78,6 +78,13 @@ button{flex:1;padding:15px;border-radius:14px;border:0;font:inherit;font-weight:
     </div>
     <p class="fxnow" id="fxnow"></p>
     <button class="sec" id="fxagain" type="button" style="width:100%;padding:11px;font-size:14px">Volver a medir este equipo</button>
+    <h2 style="margin-top:18px">Visualizador</h2>
+    <p>Barras en bits alrededor del disco que saltan al ritmo de la canción, como en Winamp. En automático se enciende, menos en TVs y en el modo liviano.</p>
+    <div class="fx" id="viz">
+      <label><input type="radio" name="viz" value="auto"><span>Automático</span></label>
+      <label><input type="radio" name="viz" value="on"><span>Encendido</span></label>
+      <label><input type="radio" name="viz" value="off"><span>Apagado</span></label>
+    </div>
   </div>
 
   <div id="real">
@@ -286,6 +293,8 @@ function fxNow(){
 $("#fx").onchange = e => { lsSet("vdFx", e.target.value === "auto" ? null : e.target.value); fxNow(); };
 $("#fxagain").onclick = () => { lsSet("vdProbe", null); $("#fxagain").textContent = "Listo, se medirá al volver a la consola"; fxNow(); };
 fxNow();
+document.querySelectorAll("#viz input").forEach(i => i.checked = i.value === (lsGet("vdViz") || "auto"));
+$("#viz").onchange = e => lsSet("vdViz", e.target.value === "auto" ? null : e.target.value);
 // TV remote: arrows jump to the nearest field or button in that direction
 addEventListener("keydown", e => {
   const el = document.activeElement;
