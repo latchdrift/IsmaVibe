@@ -68,7 +68,7 @@ Archivo `vibedeck/testers.json`, una entrada por persona (`link` es opcional y s
 >
 > **Qué necesitas:** parlantes Sonos en tu Wi-Fi y unas llaves gratuitas de desarrollador de TIDAL (la app te explica cómo sacarlas). ¿No tienes Sonos? Prueba todo con el **modo demo**.
 >
-> IsmaVibe es **software libre** (GPL-3.0): gratis, sin anuncios, sin cuentas y sin recoger datos personales. Lo hizo un DJ en silencio, de noche y en fines de semana. El código completo está en github.com/latchdrift/IsmaVibe.
+> IsmaVibe es **software libre** (GPL-3.0): gratis, sin anuncios y sin cuentas. Solo envía un conteo anónimo de usuarios activos, nada personal. Lo hizo un DJ en silencio, de noche y en fines de semana. El código completo está en github.com/latchdrift/IsmaVibe.
 >
 > IsmaVibe es un proyecto independiente, sin relación con Sonos, Inc. ni con TIDAL. Sonos y TIDAL son marcas de sus respectivos dueños.
 
@@ -99,13 +99,13 @@ Archivo `vibedeck/testers.json`, una entrada por persona (`link` es opcional y s
 >
 > **What you need:** Sonos speakers on your Wi-Fi and free TIDAL developer keys (the app explains how to get them). No Sonos? Try everything in **demo mode**.
 >
-> IsmaVibe is **free software** (GPL-3.0): free of charge, no ads, no accounts and no personal data collected. It was made by a silent DJ, on nights and weekends. The full source code is at github.com/latchdrift/IsmaVibe.
+> IsmaVibe is **free software** (GPL-3.0): free of charge, no ads and no accounts. It only sends an anonymous active-user count, nothing personal. It was made by a silent DJ, on nights and weekends. The full source code is at github.com/latchdrift/IsmaVibe.
 >
 > IsmaVibe is an independent project, not affiliated with Sonos, Inc. or TIDAL. Sonos and TIDAL are trademarks of their respective owners.
 
 ### Gráficos
 
-En `docs/play/`: ícono 512×512, gráfico destacado 1024×500 y capturas de celular y tablet tomadas del modo demo (música de mentiras, sin portadas reales).
+En `docs/play/`: ícono 512×512, gráfico destacado 1024×500 y capturas de celular (1080×1920, 9:16) y tablet (2560×1440, 16:9) tomadas del modo demo (música de mentiras, sin portadas reales).
 
 ## Contenido de la app (Play Console → Política → Contenido de la app)
 
@@ -116,7 +116,7 @@ En `docs/play/`: ícono 512×512, gráfico destacado 1024×500 y capturas de cel
 
 **Clasificación de contenido:** categoría «Todas las demás apps» (no es juego). Respuestas: sin violencia, sexo, lenguaje fuerte, drogas, apuestas ni contenido generado por usuarios en línea. ¿Los usuarios pueden interactuar? **No en línea**: el modo fiesta solo funciona dentro de la red Wi-Fi de la casa y nada se publica. ¿Comparte la ubicación? No. ¿Compras digitales? No.
 
-**Público objetivo:** 18 años o más (así no aplica la política de Familias). Sin atractivo especial para niños.
+**Público objetivo:** 13 años en adelante (13–15, 16–17 y 18+). Así no aplica la política de Familias, que es para menores de 13. Clasificación resultante: 12+ (Teen en Norteamérica), por el lenguaje que pueden traer los títulos del catálogo.
 
 **Apps de noticias, salud, finanzas, gobierno:** No.
 
