@@ -2356,3 +2356,51 @@ def test_party_mode_guests_ask_for_songs():
     assert p.check("g", "9", {"2"}) == ""                                   # once they play, more
     svg = qr_svg("http://192.168.1.20:5000/fiesta?k=abc")
     assert svg.startswith("<svg") and "<path" in svg
+
+
+def test_play_edition_is_sonos_and_tidal_only(monkeypatch, tmp_path):
+    import threading
+    import urllib.request
+    from vibedeck import server
+    monkeypatch.delenv("VIBEDECK_EDITION", raising=False)
+    assert server.player_mode({"player": "pear"}) == "pear"
+    monkeypatch.setenv("VIBEDECK_EDITION", "play")
+    assert server.player_mode({"player": "pear"}) == "sonos" and server.player_mode({"player": "ytmusic"}) == "sonos"
+    assert server.mode_chosen({}) is True                     # one mode: nothing to ask
+    cfg = tmp_path / "config.json"
+    cfg.write_text("{}", encoding="utf-8")
+    eng, srv = server.build(server.load_config(cfg) | {"port": 0, "host": "127.0.0.1"}, cfg_path=cfg, demo=True)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+    try:
+        c = server.public_config(eng)
+        assert c["edition"] == "play" and c["player"] == "sonos"
+        server.save_config(eng, {"player": "ytmusic"})
+        assert server.public_config(eng)["player"] == "sonos"
+        page = urllib.request.urlopen(base + "/").read().decode()
+        assert '<html data-edition="play"' in page and "vd-play.js" in page
+        assert json.loads(urllib.request.urlopen(base + "/api/lyrics").read())["status"] == "off"
+        assert json.loads(urllib.request.urlopen(base + "/api/health").read())["edition"] == "play"
+        monkeypatch.setenv("VIBEDECK_EDITION", "full")
+        assert '<html data-edition' not in urllib.request.urlopen(base + "/").read().decode()
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_founding_testers_credits_and_dedication(tmp_path):
+    from vibedeck import testers
+    p = tmp_path / "testers.json"
+    p.write_text(json.dumps({"testers": [
+        {"name": "Ana", "link": "https://github.com/ana", "song": "Livin' on a Prayer", "artist": "Bon Jovi"},
+        {"name": "Luis", "link": "javascript:alert(1)", "song": "Livin on a prayer"},
+        {"name": " "}]}), encoding="utf-8")
+    cr = testers.credits(p)
+    assert [t["name"] for t in cr] == ["Ana", "Luis"] and cr[1]["link"] == ""        # only https links
+    assert testers.fans("Living On A Prayer (2003 Remaster)", "Bon Jovi, Someone", p) == ["Ana", "Luis"]
+    assert testers.fans("Living On A Prayer", "Cover Band", p) == ["Luis"]             # Ana chose Bon Jovi's
+    assert testers.fans("Always", "Bon Jovi", p) == []
+    line = testers.with_dedication("A continuación: Bon Jovi, «Livin' On A Prayer». ¡Disfrútala!", ["Ana"], "Livin' On A Prayer")
+    assert line.startswith("A continuación: Bon Jovi, «Livin' On A Prayer». ") and "Ana" in line and line.endswith("¡Disfrútala!")
+    assert "Ana" in testers.with_dedication("Coming up next. Enjoy!", ["Ana"], "Livin' on a Prayer", "en")
+    assert testers.credits(tmp_path / "none.json") == [] and testers.load() == []      # the shipped list starts empty

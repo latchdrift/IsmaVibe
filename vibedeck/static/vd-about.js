@@ -104,13 +104,39 @@
   "sign": "— <b>Isma</b> · <i>latchdrift</i> · Bogotá · <a href=\"https://github.com/latchdrift/IsmaVibe\" target=\"_blank\" rel=\"noopener\">github.com/latchdrift/IsmaVibe</a> · free software (GPL)"
  }
 };
+  // the Google Play edition is Sonos + TIDAL only: leave out the parts it doesn't have
+  const PLAY = document.documentElement.dataset.edition === "play";
+  const NOT_PLAY = /pear-desktop|kdeconnect|Windows|lrclib/;
+  const SERRA = {
+    es: "<b><a href=\"https://github.com/SERRAFON\" target=\"_blank\" rel=\"noopener\">SERRAFON</a></b>, que diseñó y programó <i>Estilos y Colores</i> y prueba cada versión antes que nadie.",
+    en: "<b><a href=\"https://github.com/SERRAFON\" target=\"_blank\" rel=\"noopener\">SERRAFON</a></b>, who designed and built <i>Styles and Colors</i> and tests every version before anyone else."
+  };
+  function items(list, lang) {
+    if (!PLAY) return list;
+    return list.filter(x => !NOT_PLAY.test(x))
+      .map(x => x.indexOf("github.com/SERRAFON") >= 0 ? SERRA[lang] : x)
+      .map(x => x.replace(/,? (y|and) <b><a href="https:\/\/github.com\/ImranR98\/Obtainium"[\s\S]*$/, "."));
+  }
+  // Testers fundadores: the first people who tested IsmaVibe for Google Play
+  let fans = [];
+  function fanGroup(lang) {
+    if (!fans.length) return "";
+    const e = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;"}[c]));
+    const title = lang === "en" ? "Founding testers" : "Testers fundadores";
+    const intro = lang === "en" ? "The first ones who tested IsmaVibe for Google Play. Their names stay here forever, and when their favorite song plays, the narrator dedicates it to them."
+                                : "Los primeros que probaron IsmaVibe para Google Play. Sus nombres quedan aquí para siempre, y cuando suena su canción favorita el narrador se la dedica.";
+    return '<details class="ab-g" open><summary>🏅 ' + title + '</summary><p class="ab-fi">' + intro + '</p><ul class="ab-fans">' +
+      fans.map(f => '<li><b>' + (f.link ? '<a href="' + e(f.link) + '" target="_blank" rel="noopener">' + e(f.name) + '</a>' : e(f.name)) + '</b>' +
+        (f.song ? ' · <i>' + e(f.song) + '</i>' + (f.artist ? ' (' + e(f.artist) + ')' : '') : '') + '</li>').join("") + '</ul></details>';
+  }
   function render() {
     const box = document.getElementById("about");
     if (!box) return;
-    const d = A[window.VDLANG === "en" ? "en" : "es"];
+    const lang = window.VDLANG === "en" ? "en" : "es";
+    const d = A[lang];
     box.innerHTML = '<h4>' + d.title + '</h4><p class="ab-in"><b>' + d.thanks + '</b> ' + d.intro + '</p>' +
       d.groups.map((g, i) => '<details class="ab-g"' + (i === 0 ? ' open' : '') + '><summary>' + g[0] + '</summary><ul>' +
-        g[1].map(x => '<li>' + x + '</li>').join("") + '</ul></details>').join("") +
+        items(g[1], lang).map(x => '<li>' + x + '</li>').join("") + '</ul></details>').join("") + fanGroup(lang) +
       '<h4>' + d.why + '</h4><div class="ab-note">' + d.note + '<p class="ab-sign">' + d.sign + '</p></div>' +
       '<p class="ab-id" id="abid"></p>';
     // the anonymous number this install is counted by, to tell your own devices apart on the counter
@@ -128,8 +154,13 @@
     "#about details{border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:8px 12px;margin:0 0 8px;background:rgba(255,255,255,.02)}" +
     "#about summary{cursor:pointer;font-weight:700}#about ul{margin:8px 0 2px;padding-left:18px}#about li{margin:0 0 6px}" +
     "#about a{color:inherit;text-decoration:underline;text-decoration-color:rgba(255,255,255,.35)}" +
+    "#about .ab-fi{margin:8px 0 4px;color:var(--mut)}#about .ab-fans li{margin:0 0 3px}" +
     "#about .ab-note p{margin:0 0 9px}#about .ab-sign{color:var(--mut)}" +
     "#about .ab-id{margin:10px 0 0;font-size:11.5px;color:var(--mut);font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all;user-select:all}";
   document.head.appendChild(css);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", render); else render();
+  fetch("/api/testers").then(r => r.json()).then(t => {
+    fans = (t && t.testers) || [];
+    if (fans.length) render();
+  }).catch(() => {});
 })();

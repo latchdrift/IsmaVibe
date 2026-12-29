@@ -22,6 +22,8 @@ import requests
 from . import __version__
 from .audio_features import AudioFeatures
 from .lyrics import DemoLyrics, Lyrics
+from .edition import edition, is_play, players
+from . import testers
 from .genres import DemoGenres, Genres
 from .autodj import AutoDJ
 from .heartbeat import Heartbeat
@@ -72,12 +74,17 @@ def player_mode(cfg: dict) -> str:
         p = "tidal"
     if p in APP_PLAYERS and not on_android():
         p = "sonos" if p == "tidal" else "pear"
+    if is_play():                        # the Google Play edition: Sonos + TIDAL only
+        return "sonos"
     return p if p in PLAYERS else "sonos"
 
 
 def mode_chosen(cfg: dict) -> bool:
     """False on a fresh install: the deck asks "where does the music play?" first.
-    Older Sonos installs (TIDAL keys, no player) count as Sonos."""
+    Older Sonos installs (TIDAL keys, no player) count as Sonos.
+    The Play edition has one mode, so there is nothing to ask."""
+    if is_play():
+        return True
     return str(cfg.get("player") or "") in PLAYERS + ("android",) or bool(
         cfg.get("tidal_client_id") and cfg.get("tidal_client_secret"))
 
@@ -254,7 +261,8 @@ class Engine:
                                                           "gemini_api_key", "gemini_model")}
         if on_android() and self.dialog_cfg["narrator_dialog"] == "ollama":
             self.dialog_cfg["narrator_dialog"] = "templates"      # Ollama runs on a PC
-        self.heartbeat = None if self.demo else Heartbeat(base / "vibedeck-id.json", self.mode, __version__)
+        self.heartbeat = None if self.demo else Heartbeat(base / "vibedeck-id.json",
+                                                             ("play-" if is_play() else "") + self.mode, __version__)
         # favorite songs, kept on the PC and shared by every screen
         self.favorites = Favorites(None if self.demo else base / "vibedeck-favorites.json")
         # "explore a country": its music, ranked against what's playing (see explore.py)
@@ -683,7 +691,11 @@ class Engine:
                 facts = {}
             text = narrator_script(info, facts, lang, prev_bpm, upcoming=upcoming, prev_artist=prev_artist)
             ai = self._ai_line(info, facts, lang, upcoming, text, prev_bpm, prev_artist)
-            hit = {"key": key, "text": ai or text, "lang": lang, "bpm": info["bpm"], "by": "ai" if ai else "template",
+            said = ai or text
+            fans = testers.fans(info["title"], info["artist"])      # a founding tester's favorite
+            if fans:
+                said = testers.with_dedication(said, fans, clean_title(info["title"])[0], lang)
+            hit = {"key": key, "text": said, "lang": lang, "bpm": info["bpm"], "by": "ai" if ai else "template",
                    "tried": time.monotonic()}
             self._narr[(key, lang, upcoming)] = hit
             if len(self._narr) > 60:
@@ -1100,6 +1112,8 @@ def make_handler(engine: Engine):
             if not p.is_file():
                 return self._json({"error": "not found"}, 404)
             data = p.read_bytes()
+            if p.suffix == ".html" and is_play():    # the pages hide what this edition doesn't have
+                data = data.replace(b"<html", b'<html data-edition="play"', 1)
             self.send_response(200)
             ctype = mimetypes.guess_type(str(p))[0] or "application/octet-stream"
             if p.suffix == ".webmanifest":
@@ -1231,6 +1245,8 @@ def make_handler(engine: Engine):
                     st = engine.bridge.state()
                     res = engine.suggestions(st, refresh="refresh" in q)
                     return self._json(engine.view(res))
+                if u.path == "/api/lyrics" and is_play():
+                    return self._json({"status": "off"})
                 if u.path == "/api/lyrics":
                     st = engine.bridge.state()
                     res = engine.lyrics.get(st.get("title", ""), st.get("artist", ""),
@@ -1297,10 +1313,13 @@ def make_handler(engine: Engine):
                 if u.path == "/api/beat":       # active-user count, once a day (see heartbeat.py)
                     hb = getattr(engine, "heartbeat", None)
                     return self._json(hb.due() if hb else {"due": False})
+                if u.path == "/api/testers":    # founding testers, for About
+                    return self._json({"testers": testers.credits()})
                 if u.path == "/api/health":
                     hb = getattr(engine, "heartbeat", None)
                     return self._json({"ok": True, "version": __version__,
-                                       "install": hb.install_id if hb else "", "mode": engine.mode})
+                                       "install": hb.install_id if hb else "", "mode": engine.mode,
+                                       "edition": edition()})
                 return self._json({"error": "not found"}, 404)
             except Exception as e:  # noqa: BLE001
                 log.warning("GET %s failed: %s", u.path, e)
@@ -1444,7 +1463,8 @@ def public_config(engine) -> dict:
     out["player"] = mode
     out["mode_chosen"] = mode_chosen(cfg) or out["demo"]
     out["android"] = on_android()   # this server runs inside the Android app
-    out["modes"] = list(PLAYERS) if out["android"] else ["sonos", "pear"]
+    out["modes"] = list(players()) if out["android"] else ["sonos", "pear"]
+    out["edition"] = edition()
     out["tv_audio"] = bool(getattr(engine, "tv_audio", None))
     k = getattr(engine, "kokoro", None)
     out["narrator"] = {"voice": cfg.get("narrator_voice") or "kokoro", "kokoro": k.status()["state"] if k else "unavailable",
@@ -1466,7 +1486,7 @@ def save_config(engine, body: dict) -> dict:
             continue  # empty secret field = keep the current one
         if k == "bpm_range" and v not in BPM_RANGES:
             continue
-        if k == "player" and v not in PLAYERS:
+        if k == "player" and v not in players():
             continue
         if k == "narrator_voice" and v not in ("system", "kokoro"):
             continue

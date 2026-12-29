@@ -67,8 +67,11 @@ class MainActivity : AppCompatActivity() {
         get() = prefs.getString("server", null)
         set(v) = prefs.edit().putString("server", v).apply()
     private var mode: String
-        get() = prefs.getString("mode", "device") ?: "device"
+        // the Play edition has no "Pear on a PC": always IsmaVibe on this device
+        get() = if (PLAY) "device" else prefs.getString("mode", "device") ?: "device"
         set(v) = prefs.edit().putString("mode", v).apply()
+
+    private val PLAY = BuildConfig.EDITION == "play"
 
     private val isTv by lazy {
         (getSystemService(UI_MODE_SERVICE) as UiModeManager).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
@@ -349,11 +352,14 @@ class MainActivity : AppCompatActivity() {
         }.let { }
         /** Show a PC's console (Pear on a PC). */
         @JavascriptInterface fun usePC() = handler.post {
+            if (PLAY) return@post
             mode = "pc"
             stopService(Intent(this@MainActivity, VibeDeckService::class.java))
             scan()
         }.let { }
         @JavascriptInterface fun isRemote(): Boolean = mode == "pc"
+        /** "full" (GitHub) or "play" (Google Play: Sonos + TIDAL only). */
+        @JavascriptInterface fun edition(): String = BuildConfig.EDITION
         /** The narrator lives in the background service (it keeps talking with the app in the
          *  background). True when that service runs here; on a TV showing a PC it doesn't. */
         @JavascriptInterface fun nativeNarrator(): Boolean = NarratorEngine.current != null

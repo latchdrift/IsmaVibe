@@ -54,6 +54,8 @@ button{flex:1;padding:15px;border-radius:14px;border:0;font:inherit;font-weight:
 .kb :focus{outline:3px solid #fff;outline-offset:3px}
 .kb .switch input:focus+.slider{outline:3px solid #fff;outline-offset:3px}
 .kb input[type=radio]:focus+span{outline:3px solid #fff;outline-offset:2px}
+/* the Google Play edition (Sonos + TIDAL only): hide what it doesn't have */
+html[data-edition=play] [data-full]{display:none!important}
 </style>
 </head>
 <body>
@@ -88,7 +90,7 @@ button{flex:1;padding:15px;border-radius:14px;border:0;font:inherit;font-weight:
   </div>
 
   <div id="real">
-    <div class="card" id="playercard">
+    <div class="card" id="playercard" data-full>
       <h2>¿Dónde suena la música?</h2>
       <p>Elige según dónde estés. Puedes cambiarlo cuando quieras desde el menú de arriba de la consola.</p>
       <div class="fx" id="player">
@@ -128,7 +130,7 @@ button{flex:1;padding:15px;border-radius:14px;border:0;font:inherit;font-weight:
       </div>
     </div>
 
-    <div class="card" data-for="pear" id="pearcard">
+    <div class="card" data-for="pear" id="pearcard" data-full>
       <h2>Pear Desktop (YouTube Music)</h2>
       <p>En este modo IsmaVibe maneja YouTube Music a través de <a href="https://github.com/pear-devs/pear-desktop" target="_blank" rel="noopener">Pear Desktop</a>, la app libre que la comunidad construyó porque YouTube Music no ofrece una API.</p>
       <ol>
@@ -490,5 +492,6 @@ $("#save").onclick = async () => {
 };
 load();
 </script>
+<script src="/static/vd-play.js"></script>
 </body>
 </html>

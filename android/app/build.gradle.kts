@@ -41,6 +41,24 @@ android {
         }
     }
 
+    // Two editions from the same code:
+    //  full  GitHub Releases / Obtainium: the four modes (APK)
+    //  play  Google Play: Sonos speakers with TIDAL only, no lyrics, a welcome note (AAB)
+    // Same app id and signing key, so settings carry over between them.
+    buildFeatures { buildConfig = true }
+    flavorDimensions += "edition"
+    productFlavors {
+        create("full") {
+            dimension = "edition"
+            isDefault = true
+            buildConfigField("String", "EDITION", "\"full\"")
+        }
+        create("play") {
+            dimension = "edition"
+            buildConfigField("String", "EDITION", "\"play\"")
+        }
+    }
+
     // Release signing comes from environment variables (set by GitHub Actions
     // from repository secrets). Without them the release build stays unsigned.
     val ksPath = System.getenv("VD_KEYSTORE_PATH")
