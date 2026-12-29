@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.14.0 (beta 2)
+
+- **Google Play edition.** The same code now builds two editions: the full one (GitHub Releases / Obtainium, the four modes, APK) and the **Play** edition (Sonos + TIDAL only, no lyrics, no notification access, AAB). The Play edition shows a welcome note once (*"Welcome to IsmaVibe 🎧 This edition works with your Sonos speakers and TIDAL…"*) and leaves the other modes out of the menu, the guide, Settings and About. Same app id and signing key, so settings carry over. Performance: none.
+- **Founding testers.** About gets a 🏅 *Founding testers* section (vibedeck/testers.json), and when a tester's favorite song plays the narrator dedicates it to them: *"…«Livin' On A Prayer», from '86. Ana's favorite!…"*. Both editions. Performance: none (a small JSON read once).
+- **The narrator stays quiet on a fresh install.** It used to present whatever the Sonos had queued as soon as the app found the speakers, before anything was set up. Now it waits until IsmaVibe is set up (or in demo mode) and music is actually playing.
+- Privacy policy for every edition: docs/PRIVACY.md.
+
 ## 0.14.0 (beta 1)
 
 - **🎉 Party mode.** The new QR button (next to ♥) opens the party: a big QR code that guests scan with their phone's camera. They land on a small IsmaVibe page (no app, nothing to install, same Wi‑Fi) that shows what's playing and what comes next, lets them search the catalog or tap one of the DJ's suggestions, and puts their song **at the end of the queue**. The deck shows who asked for what (*"🎉 Ana asked for: …"*). Each guest waits 20 s between requests and can have 3 songs waiting at most, a song already queued can't be asked for twice, and the names come from the catalog, not from the guest's page. Every party gets a new code, so an old photo of the QR stops working; *End the party* closes it. Works in all four modes. Nothing leaves the home network. Performance: none while it's off; on, each guest's phone asks for a small summary every 5 s (only while their page is open) and one catalog search per search typed.

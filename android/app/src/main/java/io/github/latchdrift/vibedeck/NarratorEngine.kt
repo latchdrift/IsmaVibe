@@ -59,6 +59,7 @@ class NarratorEngine(private val context: Context, private val base: () -> Strin
     private var position = 0.0
     private var duration = 0.0
     private var playing = false
+    private var ready = true
     private var seenAt = 0L
     private var firstSeen = true
 
@@ -91,13 +92,15 @@ class NarratorEngine(private val context: Context, private val base: () -> Strin
         position = n.optDouble("position", 0.0)
         duration = n.optDouble("duration", 0.0)
         playing = n.optString("state") == "PLAYING" || n.optString("state") == "TRANSITIONING"
+        // quiet until IsmaVibe is set up (a fresh install never talks through the speakers by itself)
+        ready = n.optBoolean("ready", true)
         seenAt = SystemClock.elapsedRealtime()
         if (k != key) {
             val wasFirst = firstSeen
             firstSeen = false
             key = k
             preparedFor = ""; plan = null; planWav = null; pending = null
-            if (on && k.isNotEmpty()) {
+            if (on && ready && playing && k.isNotEmpty()) {
                 if (announced.isNotEmpty() && announced.equals(k, ignoreCase = true)) announced = ""
                 else if (!(wasFirst && position > 20)) { announced = ""; Thread { sayNow() }.start() }
             }
@@ -111,7 +114,7 @@ class NarratorEngine(private val context: Context, private val base: () -> Strin
 
     /** Every half second, from the service's thread. */
     fun tick() {
-        if (!on || key.isEmpty() || duration <= 0 || !playing) return
+        if (!on || !ready || key.isEmpty() || duration <= 0 || !playing) return
         val k = key
         val rem = remaining()
         val lead = if (michael && KokoroVoice.ready(context)) 110 else 75

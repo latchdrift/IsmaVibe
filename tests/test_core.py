@@ -2404,3 +2404,22 @@ def test_founding_testers_credits_and_dedication(tmp_path):
     assert line.startswith("A continuación: Bon Jovi, «Livin' On A Prayer». ") and "Ana" in line and line.endswith("¡Disfrútala!")
     assert "Ana" in testers.with_dedication("Coming up next. Enjoy!", ["Ana"], "Livin' on a Prayer", "en")
     assert testers.credits(tmp_path / "none.json") == [] and testers.load() == []      # the shipped list starts empty
+
+
+def test_fresh_install_narrator_stays_quiet(monkeypatch, tmp_path):
+    from vibedeck import server
+    monkeypatch.setenv("VIBEDECK_EDITION", "play")
+    cfg = tmp_path / "config.json"
+    cfg.write_text("{}", encoding="utf-8")
+    eng, srv = server.build(server.load_config(cfg) | {"port": 0, "host": "127.0.0.1"}, cfg_path=cfg, demo=True)
+    try:
+        assert eng.notice()["ready"] is True                # demo: the user turned it on
+        eng.demo = False
+        assert eng._narrator_ready() is False               # Sonos found, but nothing set up yet
+        eng.cfg = dict(eng.cfg, tidal_client_id="a", tidal_client_secret="b")
+        assert eng._narrator_ready() is True
+        monkeypatch.setenv("VIBEDECK_EDITION", "full")
+        eng.cfg = {}
+        assert eng._narrator_ready() is False               # full edition: "where does it play?" not answered
+    finally:
+        srv.server_close()

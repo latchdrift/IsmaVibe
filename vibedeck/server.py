@@ -634,7 +634,20 @@ class Engine:
                 # for the narrator in the Android service (it keeps time while the app is in the background)
                 "key": f"{st.get('artist', '')}|{st.get('title', '')}" if st.get("title") else "",
                 "position": st.get("position") or 0, "duration": st.get("duration") or 0,
-                "state": st.get("state", "")}
+                "state": st.get("state", ""),
+                # set up and chosen by the user: before that the narrator stays quiet
+                # (a fresh install must not start talking through the house speakers)
+                "ready": self._narrator_ready()}
+
+    def _narrator_ready(self) -> bool:
+        if getattr(self, "demo", False):
+            return True
+        cfg = getattr(self, "cfg", {}) or {}
+        if not mode_chosen(cfg):
+            return False
+        if self.mode in ("sonos", "tidal"):
+            return bool(cfg.get("tidal_client_id") and cfg.get("tidal_client_secret"))
+        return True
 
     # ------------------------------------------------------------ the narrator
     def _song_for_narration(self, song: dict) -> dict:
