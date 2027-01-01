@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.4 · Minor adjustments
+
+- **Console: an endless ticker.** A line too long for the screen now scrolls calmly and without stopping, like a news ticker (no more jumping back to the start), until something new happens; new lines show up right away. Performance: one transform animation the GPU runs (nothing is redrawn).
+
 ## 0.14.3 · Minor adjustments
 
 - **Console: long lines slide like a marquee.** A line that doesn't fit no longer ends in "…": after a short pause it slides left until its end shows, and while nothing new happens it keeps going round. When many lines arrive together they still pass quickly. Performance: the slide is a transform the GPU moves (nothing is redrawn).

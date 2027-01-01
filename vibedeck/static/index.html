@@ -517,6 +517,7 @@ html.lite #narr.talk{box-shadow:none}
 #conline{display:inline-block;white-space:nowrap;will-change:transform}
 #console .w{color:#ffd23f;text-shadow:0 0 4px rgba(255,210,63,.5)}
 #conline::after{content:"█";margin-left:3px;animation:concur 1s steps(1) infinite}
+#conline.loop::after{content:none}
 @keyframes concur{50%{opacity:0}}
 @media (prefers-reduced-motion:reduce){#conline::after{animation:none}}
 html.night #console{color:#ddd;text-shadow:none} html.night #console b{color:#fff}
@@ -1711,7 +1712,7 @@ setTimeout(beat, 8000); setInterval(beat, 3600000);
 // ---- the console: one line that shows what the engine is doing. The lines ride on the
 // regular poll (?con=last number); they are shown one after another, quickly when many arrive.
 const CON = (() => { try { return localStorage.getItem("vdConsole") !== "off"; } catch(e){ return true; } })();
-let conSeq = -1, conQ = [], conT = null, conCur = null, conReplay = false;
+let conSeq = -1, conQ = [], conT = null, conAnim = null;
 if (CON) $("#console").hidden = false;
 function conFeed(c){
   if (!c) return;
@@ -1719,36 +1720,32 @@ function conFeed(c){
   conSeq = c.seq;
   conQ.push(...c.lines);
   if (conQ.length > 12) conQ = conQ.slice(-12);                       // never fall far behind
-  if (conReplay && conQ.length){ clearTimeout(conT); conT = null; }   // the same line was only replaying
-  if (!conT) conNext();
+  if (!conT) conNext();                                               // new news shows right away
 }
 function conNext(){
-  let l = conQ.shift();
-  conReplay = !l;
-  if (!l){
-    if (!conCur || !conCur.long){ conT = null; return; }
-    l = conCur;                                   // nothing new: a long line keeps going round
-  }
-  conCur = l;
+  const l = conQ.shift();
+  if (!l){ conT = null; return; }
   const d = new Date(l.t * 1000), hh = n => String(n).padStart(2, "0");
+  const txt = `${hh(d.getHours())}:${hh(d.getMinutes())}:${hh(d.getSeconds())}  ${window.VDLANG === "en" ? l.en : l.es}`;
   const el = $("#conline");
-  el.textContent = `${hh(d.getHours())}:${hh(d.getMinutes())}:${hh(d.getSeconds())}  ${window.VDLANG === "en" ? l.en : l.es}`;
+  if (conAnim){ conAnim.cancel(); conAnim = null; }
   el.className = l.k === "warn" ? "w" : "";
-  $("#console").title = el.textContent;
-  el.style.transition = "none"; el.style.transform = "translateX(0)";
-  // too long for the line: after a short pause it slides left until the end shows, then the next one
+  el.textContent = txt;
+  $("#console").title = txt;
+  // too long for the line: it scrolls calmly and endlessly, like a ticker (two copies
+  // one after the other, so the loop has no jump), until something new arrives
   const over = el.scrollWidth - $("#conwin").clientWidth;
-  l.long = over > 4;
-  if (over > 4 && conQ.length <= 4){
-    const secs = over / 70;                                    // ~70 px per second, easy to read
-    conT = setTimeout(() => {
-      el.style.transition = `transform ${secs}s linear`;
-      el.style.transform = `translateX(${-over}px)`;
-      conT = setTimeout(conNext, secs * 1000 + 1400);
-    }, 900);
-    return;
+  if (over > 4){
+    const gap = "     ◆     ";
+    el.textContent = txt + gap;
+    const one = el.scrollWidth;
+    el.textContent = txt + gap + txt + gap;
+    el.classList.add("loop");
+    if (el.animate) conAnim = el.animate([{transform: "translateX(0)"}, {transform: `translateX(${-one}px)`}],
+                                         {duration: one / 45 * 1000, iterations: Infinity, delay: 800});
   }
-  conT = setTimeout(conNext, conQ.length > 4 ? 350 : 1200);
+  // the next waiting line: fast when many came together, otherwise after a moment to read this one
+  conT = conQ.length ? setTimeout(conNext, conQ.length > 4 ? 350 : 1600) : null;
 }
 
 async function poll(){
