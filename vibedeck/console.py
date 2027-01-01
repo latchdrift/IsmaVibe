@@ -119,3 +119,21 @@ def dj_chose(pick: dict, where_es: str, where_en: str) -> None:
         say(es.format(s=name, m=m, w=where_es), en.format(s=name, m=m, x=where_en), "dj")
     except Exception:  # noqa: BLE001
         pass
+
+
+# ---- the deck's own address, announced in the console when nothing else is happening,
+# so anyone on the same Wi-Fi (an iPhone's Safari too) can open the full deck.
+_url = {"at": 0.0, "v": ""}
+
+
+def deck_url(port) -> str:
+    """http://<this device on the home network>:<port>/ (worked out once a minute)."""
+    try:
+        if time.time() - _url["at"] > 60:
+            from .party import lan_ip
+            ip = lan_ip()
+            _url["v"] = "" if ip.startswith("127.") or not port else f"http://{ip}:{int(port)}/"
+            _url["at"] = time.time()
+        return _url["v"]
+    except Exception:  # noqa: BLE001
+        return ""

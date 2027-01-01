@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.5
+
+- **📡 The console invites others to join.** When nothing new has happened for 25 seconds, the console shows, in light blue, the deck's address on the home network (for example *http://192.168.1.20:8787/*) and invites anyone on the same Wi‑Fi to open it in their browser — Safari on an iPhone too — and run the session from there. Anything new takes the line back at once. Performance: the address is worked out once a minute (no network traffic) and rides on the usual request.
+
 ## 0.14.4
 
 - **The Auto-DJ has feelings now.** The console tells how the Auto-DJ takes each song, in pink: it gets up and dances to the fast ones, relaxes with the slow ones, gets thoughtful with songs in a minor key and smiles with the bright ones, winks or smiles when it picks the next song, and with lyrics mode on it sings along when the lyrics are synced. Chosen from the song's tempo, key and vibe. Performance: none.

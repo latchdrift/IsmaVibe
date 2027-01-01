@@ -1477,6 +1477,7 @@ def make_handler(engine: Engine):
                               fav_rev=engine.favorites.rev if getattr(engine, "favorites", None) else 0,
                               mode=engine.mode,
                               console=console.since(int((q.get("con") or ["-1"])[0] or -1)) if "con" in q else None,
+                              deck_url=console.deck_url(engine.port) if "con" in q else None,
                               party=engine.party.status(),
                               tv_audio=({"listeners": engine.tv_audio.listeners(), "error": engine.tv_audio.error}
                                         if getattr(engine, "tv_audio", None) else None))
