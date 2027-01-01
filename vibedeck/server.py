@@ -157,6 +157,8 @@ class Engine:
         self._tone_more: dict[str, list] = {}   # second-hop songs found for a song, when its radio had too few
         self._tone_tried: set = set()
         self._tone_busy = 0
+        self._mood_gen = 0          # each change of a strict filter cancels the one before
+        self.mood: dict = {}        # what the last change did, for the deck ("next: …  ▶ now")
         self._seen: dict[str, dict] = {}        # songs with a known key from this session: Auto-DJ's reserve
         self._match_busy = 0
         self._match_pool = ThreadPoolExecutor(max_workers=2)
@@ -403,6 +405,7 @@ class Engine:
             return {"ok": False, "error": why}
         res = self.bridge.enqueue_tidal(tid, "end", title=t.get("title", ""), artist=t.get("artist", ""),
                                         album=t.get("album", ""), art=t.get("cover") or "")
+        self.autodj.mine.pop(tid, None) if self.autodj else None    # a person wants it: it's theirs now
         self.forget(tid)
         self.party.requested(guest, str(b.get("name") or ""), dict(t, id=tid))
         return {"ok": True, "title": t.get("title", ""), "artist": t.get("artist", ""),
@@ -900,6 +903,7 @@ class Engine:
         self.bridge.enqueue_tidal(pick["id"], "next" if a.mode == "always" else "end",
                                   title=pick.get("title", ""), artist=pick.get("artist", ""),
                                   album=pick.get("album", ""), art=pick.get("cover") or "")
+        a.claim(pick)
         self.forget(pick["id"])
         a._recent_artists = ([pick.get("artist", "").lower()] + a._recent_artists)[:3]
         a.last = {"id": pick["id"], "title": pick.get("title"), "artist": pick.get("artist"),
@@ -1099,6 +1103,7 @@ class Engine:
         self._est_tried = {}
         remember(self, "tone_filter", value)
         self._filter_changed()
+        self._change_mood()
         return value
 
     def set_epic(self, on: bool) -> bool:
@@ -1107,7 +1112,66 @@ class Engine:
         if self.epic_on and getattr(self, "epic", None):
             self.epic.start()
         self._filter_changed()
+        self._change_mood()
         return self.epic_on
+
+    MOOD_WAIT = 45              # seconds looking for a song that fits before giving up
+    MOOD_STEP = 2.0
+
+    def fits(self, t: dict) -> bool:
+        """Does this song obey the strict filters that are on?"""
+        if self.epic_on and song_key(t.get("artist", ""), t.get("title", "")) not in self.epic.keys():
+            return False
+        return not self.tone_filter or tone(t.get("camelot")) == self.tone_filter
+
+    def _change_mood(self):
+        """A strict filter was just picked: the change is heard from the very next song.
+        The Auto-DJ's own songs that don't fit leave the queue and one that fits goes
+        right after the song playing. What people asked for is never removed."""
+        self._mood_gen += 1
+        gen = self._mood_gen
+        if not (self.tone_filter or self.epic_on) or not self.autodj or not self.bridge:
+            return
+        threading.Thread(target=self._mood_job, args=(gen,), name="vibedeck-mood", daemon=True).start()
+
+    def _mood_job(self, gen: int):
+        dj, until = self.autodj, time.monotonic() + self.MOOD_WAIT
+        try:
+            while gen == self._mood_gen:
+                late = time.monotonic() >= until
+                with dj.lock:
+                    if gen != self._mood_gen:
+                        return
+                    st = self.bridge.state()
+                    if not st.get("title") or not st.get("from_queue"):
+                        return                              # nothing playing, or not from the queue
+                    try:
+                        coming = [str(i) for i in self.bridge.upcoming_ids()]
+                    except Exception:  # noqa: BLE001
+                        coming = []
+                    wrong = {i for i in coming if i in dj.mine and not self.fits(dj.mine[i])}
+                    first = dj.mine.get(coming[0]) if coming else None
+                    ready = first if first and self.fits(first) else None
+                    pick = None if ready or dj.mode == "off" or late else dj._pick(st)
+                    if ready or pick or late or dj.mode == "off":
+                        if gen != self._mood_gen:
+                            return
+                        gone = self.bridge.remove_upcoming(wrong) if wrong else 0
+                        for i in wrong:
+                            dj.mine.pop(i, None)
+                        if pick:
+                            dj.put(pick, "next")
+                            dj._done_for.add(dj._key(st))   # its turn for this song is used
+                        nxt = pick or ready
+                        if nxt:
+                            self._notice_pick = None
+                            self.mood = {"n": gen, "title": nxt.get("title", ""), "artist": nxt.get("artist", ""),
+                                         "song": self._key(st), "removed": gone}
+                        log.info("Mood change: %d of the DJ's songs out, next: %s", gone, (nxt or {}).get("title"))
+                        return
+                time.sleep(self.MOOD_STEP)
+        except Exception as e:  # noqa: BLE001
+            log.warning("mood change failed: %s", e)
 
     def in_tone(self, items: list) -> list:
         """Strict: a song with another tone, or whose key nobody knows, stays out."""
@@ -1395,7 +1459,7 @@ def make_handler(engine: Engine):
                               next=[dict(n, art=proxy_art(n.get("art", ""))) for n in st.get("next", [])],
                               autodj=engine.autodj.status() if engine.autodj else None,
                               match=engine.match_status(), filter=engine.filter, country=engine.country_filter,
-                              tone=engine.tone_filter, epic=engine.epic_on,
+                              tone=engine.tone_filter, epic=engine.epic_on, mood=engine.mood,
                               epic_job=engine.epic.status(EPIC) if engine.epic_on else {},
                               explore=engine.explorer.status(engine.country_filter) if getattr(engine, "explorer", None) else {},
                               fav_rev=engine.favorites.rev if getattr(engine, "favorites", None) else 0,
@@ -1515,6 +1579,8 @@ def make_handler(engine: Engine):
                         str(b.get("id", "")), b.get("mode", "next"),
                         title=b.get("title", ""), artist=b.get("artist", ""),
                         album=b.get("album", ""), art=b.get("cover") or "")
+                    if engine.autodj:
+                        engine.autodj.mine.pop(str(b.get("id", "")), None)     # a person's pick, not the DJ's
                     engine.forget(str(b.get("id", "")))
                     return self._json(res)
                 if u.path == "/api/party":           # the host: {"on": true|false}

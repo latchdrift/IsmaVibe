@@ -156,6 +156,12 @@ select{background:var(--panel);color:var(--txt);border:1px solid var(--line);bor
 .seg.tone button.on[data-t=dark]{background:#4b3fa8;color:#fff}
 #epic{flex:none;height:38px;padding:0 12px;border-radius:12px;background:rgba(255,255,255,.06);font-size:13px;font-weight:600;color:var(--mut)}
 #epic.on{background:linear-gradient(90deg,var(--acc),var(--acc2));color:#fff}
+/* the change of mood: what comes next, and a button to hear it right now */
+#mood{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:7;display:flex;align-items:center;gap:12px;width:max-content;max-width:min(94%,560px);
+  padding:8px 8px 8px 16px;border-radius:18px;background:rgba(12,12,18,.9);border:1px solid var(--line);font-size:14px}
+#mood[hidden]{display:none}
+#mood span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mood button{flex:none;height:38px;padding:0 14px;border-radius:12px;font-weight:700;color:#fff;background:linear-gradient(90deg,var(--acc),var(--acc2))}
 /* the room follows the tone (the app's own colors only: a picked palette or night mode wins) */
 html[data-tone=light]:not([data-theme]):not(.night){--tint1:rgba(255,176,46,.34);--tint2:rgba(255,120,60,.26);--litebg:#4a3212;--litebg2:#20150a}
 html[data-tone=dark]:not([data-theme]):not(.night){--tint1:rgba(58,40,150,.36);--tint2:rgba(16,30,92,.42);--litebg:#171238;--litebg2:#0a0818}
@@ -672,6 +678,7 @@ html.djon #djbtn,html.djon #djbtn::after{animation:none}
     </div>
     <div id="msg">Esperando la canción actual…</div>
     <div id="andro" role="status" aria-live="polite" hidden><span style="font-size:26px">📱</span><span class="atx"><b id="anT"></b><small id="anS"></small></span><button id="anB" type="button"></button></div>
+    <div id="mood" role="status" aria-live="polite" hidden><span id="moodT"></span><button id="moodB" type="button">▶ Ya</button></div>
     <div id="explore" role="status" aria-live="polite" hidden><span class="eglobe">🌍</span><span class="etx"><b id="exT"></b><small id="exS"></small></span><span class="ebar"><i id="exB"></i></span></div>
     <div id="lyrinfo"><div class="ladj" id="lyradj"></div><div class="chips" id="lyrchips"></div><div class="genre" id="lyrgenre"></div></div>
     <div id="lyrbox">
@@ -767,7 +774,7 @@ html.djon #djbtn,html.djon #djbtn::after{animation:none}
     <div class="gi"><div class="sym"><span class="chip">Subir ⇧</span></div>
       <p><b>Todo / Mantener / Subir / Bajar</b> resalta los discos con esa energía y apaga los demás, sin moverlos de su sitio. <b>Mantener</b> además se queda en el mismo tipo de música (o uno vecino: rock con metal, salsa con merengue…), y el Auto-DJ también lo respeta.</p></div>
     <div class="gi"><div class="sym"><span class="chip">☀️ ◐ 🌑</span></div>
-      <p><b>Luz / Sombra</b>: solo canciones en tono mayor (luminoso) o solo en tono menor (oscuro). Es estricto: si no se conoce la tonalidad, la canción no entra, y el Auto-DJ también lo cumple. El tono no siempre es el ánimo de la letra.</p></div>
+      <p><b>Luz / Sombra</b>: solo canciones en tono mayor (luminoso) o solo en tono menor (oscuro). Es estricto: si no se conoce la tonalidad, la canción no entra, y el Auto-DJ también lo cumple. El cambio se oye desde la siguiente canción, o al instante con ▶ Ya. El tono no siempre es el ánimo de la letra.</p></div>
     <div class="gi"><div class="sym"><span class="chip">🏟️</span></div>
       <p><b>Épica</b>: solo himnos, las canciones que se cantan entre todos. Salen de una lista base y de listas públicas de Deezer en las que coinciden varias personas. Se combina con Luz, Sombra y País.</p></div>
     <div class="gi"><div class="sym"><span class="chip" style="font:italic 700 14px Georgia,serif">i</span></div>
@@ -1626,7 +1633,7 @@ async function poll(){
       matchRev = S.match.rev;
     }
     if (S.filter && S.filter !== filter && Date.now() - filterAt > 4000) setFilter(S.filter, false);   // another deck changed it
-    syncStrict();
+    syncStrict(); renderMood();
     if ((S.country || "") !== country && Date.now() - countryAt > 4000){ setCountry(S.country, false); softReload(); }
     const key = S.tidal_id || (S.artist + "|" + S.title);
     if (key !== lastKey && S.title){ const first = lastKey === null; lastKey = key; loadSugg(false); loadGenre(); if (lyricsOn) loadLyrics(); narrNewSong(first); }
@@ -2192,6 +2199,17 @@ $("#tone").onclick = e => {
   setStrict("/api/tone", {tone}, {light: "☀️ Solo tonos luminosos", dark: "🌑 Solo tonos oscuros"}[tone] || "Todos los tonos");
 };
 $("#epic").onclick = () => { epic = !epic; setStrict("/api/epic", {on: epic}, epic ? "🏟️ Solo himnos para cantar entre todos" : "Modo épico apagado"); };
+let moodN = null, moodT = 0;
+function renderMood(){                                       // "next: …", with ▶ to cut to it
+  const m = S.mood || {}, key = S.tidal_id || (S.artist + "|" + S.title);
+  if (moodN !== null && m.n && m.n !== moodN && (tone || epic)){
+    $("#moodT").textContent = `${epic ? "🏟️" : tone === "light" ? "☀️" : "🌑"} ${window.VDLANG === "en" ? "Next" : "Sigue"}: ${m.title} – ${m.artist}`;
+    $("#mood").hidden = false; moodT = Date.now() + 12000;
+  }
+  moodN = m.n || 0;
+  if (Date.now() > moodT || (m.song && m.song !== key) || !(tone || epic)) $("#mood").hidden = true;
+}
+$("#moodB").onclick = () => { $("#mood").hidden = true; moodT = 0; control("next"); };
 function syncStrict(){                                       // another deck changed them
   if (S.tone == null || Date.now() - strictAt < 4000 || (S.tone === tone && !!S.epic === epic)) return;
   tone = S.tone; epic = !!S.epic; paintStrict(); softReload();

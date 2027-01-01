@@ -295,6 +295,28 @@ class PearBridge:
         items, cur = self._queue(fresh=True)
         return [i["id"] for i in items[cur:]]
 
+    def remove_upcoming(self, ids: set) -> int:
+        """Pear counts every row of its queue from 0, also the ones that aren't songs.
+        One at a time, reading the queue again each time: if a row didn't go, stop."""
+        gone, left = 0, None
+        for _ in range(20):
+            rows = [_renderer(it) or {} for it in (self._req("GET", "/queue") or {}).get("items") or []]
+            cur = next((k for k, r in enumerate(rows) if r.get("selected")), None)
+            if cur is None:
+                break
+            spots = [k for k, r in enumerate(rows) if k > cur and r.get("videoId") in ids]
+            if left is not None and len(spots) >= left:
+                log.info("Pear didn't remove the song, leaving its queue alone")
+                gone -= 1
+                break
+            if not spots:
+                break
+            left = len(spots)
+            self._req("DELETE", f"/queue/{spots[-1]}")
+            gone += 1
+        self._forget_queue()
+        return gone
+
     def queue_ids(self, max_items: int = 1000) -> set[str]:
         items, _ = self._queue()
         return {i["id"] for i in items[:max_items]}

@@ -282,6 +282,12 @@ class AndroidBridge:
         with self._lock:
             return [i["id"] for i in self.queue]
 
+    def remove_upcoming(self, ids: set) -> int:
+        with self._lock:
+            n = len(self.queue)
+            self.queue = [i for i in self.queue if i["id"] not in ids]
+            return n - len(self.queue)
+
     def queue_ids(self, max_items: int = 1000) -> set[str]:
         with self._lock:
             return set(self.played[-max_items:]) | {i["id"] for i in self.queue} | set(self.skipped)

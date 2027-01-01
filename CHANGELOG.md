@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.0 (beta 4)
+
+- **The mood changes right away.** Picking Light, Dark or Epic now changes the very next song: the Auto-DJ's own songs that don't fit leave the queue and one that fits goes right after the song playing. A note on the deck says what's next, with **▶ Now** to cut to it without waiting. Songs that people picked (on the deck or with the party QR) are never removed; the new one only goes ahead of them. If nothing fits yet it keeps looking for 45 s. With the Auto-DJ off it only takes its old songs out. Performance: a few queue reads at the moment of the change, nothing afterwards.
+
 ## 0.14.0 (beta 3)
 
 - **☀️ Light / 🌑 Dark: only bright or only dark keys.** A strict filter next to Raise and Lower: *Light* lets in only songs in a major key, *Dark* only songs in a minor key. A song whose key isn't known stays out, and the Auto-DJ obeys it: when a song's radio has nothing left in that tone it uses songs that came up earlier, and if there are none it queues nothing. It works on top of Keep / Raise / Lower and Country. The deck's background turns golden or violet, and in DJ mode there's a big sun or a moon. Performance: no extra CPU or GPU to filter; on the network, the radio asked for is longer (5 screens of songs instead of 3), plus two more radios per song when few fit. Songs without a key are estimated from their 30 s preview, 4 at a time and only until the screen is full, once per song (saved): that's the part a weak TV box can notice.

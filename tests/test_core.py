@@ -2545,3 +2545,97 @@ def test_fresh_install_narrator_stays_quiet(monkeypatch, tmp_path):
         assert eng._narrator_ready() is False               # full edition: "where does it play?" not answered
     finally:
         srv.server_close()
+
+
+# ------------------------------------------------------------ the mood changes from the next song
+def _mood_engine(queue, pool, mode="always"):
+    from vibedeck import server
+    from vibedeck.autodj import AutoDJ
+
+    class Bridge:
+        q = list(queue)
+        def state(self, queue_preview=5):
+            return {"title": "Now", "artist": "Dark", "tidal_id": "0", "from_queue": True, "state": "PLAYING",
+                    "duration": 200, "position": 50}
+        def queue_ids(self): return {"0", *self.q}
+        def upcoming_ids(self): return list(self.q)
+        def remove_upcoming(self, ids):
+            n = len(self.q); self.q = [i for i in self.q if i not in ids]; return n - len(self.q)
+        def enqueue_tidal(self, tid, mode="next", **_):
+            self.q.insert(0, tid) if mode == "next" else self.q.append(tid)
+    eng = server.Engine(Bridge(), None, None)
+    eng.cfg, eng.MOOD_STEP = {}, .01
+    eng.autodj = AutoDJ(eng, mode)
+    res = {"source": "tidal", "items": [], "_pool": pool, "current": {"title": "Now", "artist": "Dark"}}
+    eng.suggestions = lambda st, refresh=False: res
+    return eng, res
+
+
+def _settle(check):
+    import time
+    for _ in range(200):
+        if check():
+            return True
+        time.sleep(.01)
+    return False
+
+
+def test_mood_change_takes_back_only_the_djs_songs():
+    eng, _ = _mood_engine(["dj-dark", "guest-dark", "dj-light"], [_s("new", "8B")])
+    eng.autodj.mine = {"dj-dark": _s("dj-dark", "8A"), "dj-light": _s("dj-light", "9B")}
+    eng.set_tone("light")
+    assert _settle(lambda: eng.mood.get("title") == "Song new")
+    assert eng.bridge.q == ["new", "guest-dark", "dj-light"] and eng.mood["removed"] == 1
+    assert "0" in eng.autodj._done_for and "new" in eng.autodj.mine
+    eng.set_tone("")                                        # back to any key: the queue stays as it is
+    assert eng.bridge.q == ["new", "guest-dark", "dj-light"]
+
+
+def test_mood_change_waits_for_a_song_that_fits():
+    import time
+    eng, res = _mood_engine(["dj-dark"], [_s("other", "8A")])
+    eng.autodj.mine = {"dj-dark": _s("dj-dark", "8A")}
+    eng.set_tone("light")
+    time.sleep(.1)
+    assert eng.bridge.q == ["dj-dark"]                      # the music doesn't run out while it looks
+    res["_pool"] = [_s("found", "8B")]
+    assert _settle(lambda: eng.bridge.q == ["found"])
+
+
+def test_mood_change_last_tap_wins_and_dj_off_adds_nothing():
+    eng, _ = _mood_engine([], [_s("l", "8B"), _s("d", "8A")])
+    eng.set_tone("light"); eng.set_tone("dark")
+    assert _settle(lambda: eng.mood.get("title") == "Song d")
+    assert _settle(lambda: eng.bridge.q == ["d"])
+    eng, _ = _mood_engine(["x"], [_s("l", "8B")], mode="off")
+    eng.autodj.mine = {"x": _s("x", "8A")}
+    eng.set_tone("light")
+    assert _settle(lambda: eng.bridge.q == [])
+
+
+def test_sonos_removes_upcoming_from_the_end():
+    from vibedeck.sonos_bridge import SonosBridge
+    b = SonosBridge.__new__(SonosBridge)
+    ids = ["1", "2", "3", "1", "4"]
+    b.queue_list = lambda: {"from_queue": True, "current": 2, "items": [{"n": k + 1, "tidal_id": t} for k, t in enumerate(ids)]}
+    b.coordinator = lambda: None
+    cut = []
+    b._remove = lambda c, n, count: cut.append((n, count))
+    assert b.remove_upcoming({"1", "2", "4"}) == 2 and cut == [(5, 1), (4, 1)]    # never the past or the current one
+
+
+def test_pear_removes_by_raw_row_and_stops_if_it_does_not_work():
+    from vibedeck.pear_bridge import PearBridge
+    row = lambda v, sel=False: {"playlistPanelVideoRenderer": {"videoId": v, "selected": sel}}
+    for works in (True, False):
+        b = PearBridge.__new__(PearBridge)
+        rows, calls = [row("a", True), {"automixPreviewVideoRenderer": {}}, row("b"), row("c"), row("b")], []
+        def req(method, path, body=None):
+            if method == "GET":
+                return {"items": list(rows)}
+            calls.append(path)
+            if works:
+                rows.pop(int(path.rsplit("/", 1)[1]))
+        b._req, b._forget_queue = req, lambda: None
+        assert b.remove_upcoming({"b"}) == (2 if works else 0)
+        assert calls == (["/queue/4", "/queue/2"] if works else ["/queue/4"])

@@ -138,6 +138,12 @@ class DemoBridge:
         elif action == "volume":
             self.volume = max(0, min(100, int(value)))
 
+    def remove_upcoming(self, ids):
+        keep = [t for t in self.queue[self.pos:] if t not in ids]
+        n = len(self.queue) - self.pos - len(keep)
+        self.queue = self.queue[:self.pos] + keep
+        return n
+
     def enqueue_tidal(self, track_id, mode="next", **_):
         if mode == "end":
             self.queue.append(track_id); at = len(self.queue)

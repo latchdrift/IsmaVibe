@@ -358,6 +358,18 @@ class SonosBridge:
         log.info("New IsmaVibe queue: removed %d songs, kept %d coming up", out["removed"], out["kept"])
         return out
 
+    def remove_upcoming(self, ids: set) -> int:
+        """Take these songs out of what's coming up (never the one playing or the past)."""
+        q = self.queue_list()
+        cur = q["current"] or 0
+        if not q["from_queue"] or not cur:
+            return 0
+        spots = [i["n"] for i in q["items"] if i["n"] > cur and i["tidal_id"] in ids]
+        c = self.coordinator()
+        for n in reversed(spots):                # from the end, so the other positions don't move
+            self._remove(c, n, 1)
+        return len(spots)
+
     @staticmethod
     def _remove(c, start: int, count: int):
         c.avTransport.RemoveTrackRangeFromQueue([

@@ -37,6 +37,8 @@ class AutoDJ:
         self._snap_key = None              # song the queue snapshot belongs to
         self._snap: list[str] = []         # upcoming queue when that song started
         self.skipped_for_people = 0
+        self.mine: dict[str, dict] = {}    # songs the Auto-DJ itself queued: a change of mood may take them back
+        self.lock = threading.RLock()      # choosing + queueing is one step (the mood change does it too)
         self._stop = threading.Event()
         self._thread = None
 
@@ -110,6 +112,17 @@ class AutoDJ:
                 log.info("Auto-DJ: someone already queued during this song, skipping")
                 return
 
+        with self.lock:
+            if key not in self._done_for:      # a change of mood may have queued one meanwhile
+                self._queue_pick(st, key)
+
+    def claim(self, pick: dict):
+        """Remember that this one is the Auto-DJ's, not a person's."""
+        self.mine[str(pick["id"])] = dict(pick)
+        while len(self.mine) > 60:
+            self.mine.pop(next(iter(self.mine)))
+
+    def _queue_pick(self, st: dict, key: str):
         pick = self._pick(st)
         self._done_for.add(key)
         if len(self._done_for) > 500:
@@ -119,17 +132,20 @@ class AutoDJ:
                 self.last_error = "Auto-DJ: no suggestion available for this song"
             return
 
-        mode = "next" if self.mode == "always" else "end"
+        self.put(pick, "next" if self.mode == "always" else "end")
+        log.info("Auto-DJ (%s) queued: %s - %s", self.mode, pick.get("artist"), pick.get("title"))
+
+    def put(self, pick: dict, mode: str):
         self.engine.bridge.enqueue_tidal(
             pick["id"], mode, title=pick.get("title", ""), artist=pick.get("artist", ""),
             album=pick.get("album", ""), art=pick.get("cover") or "")
+        self.claim(pick)
         self.engine.forget(pick["id"])
         self._recent_artists = ([pick.get("artist", "").lower()] + self._recent_artists)[:3]
         self.last = {"id": pick["id"], "title": pick.get("title"), "artist": pick.get("artist"),
                      "cover": pick.get("cover"), "match": pick.get("match"),
                      "mode": self.mode, "at": int(time.time())}
         self.last_error = ""
-        log.info("Auto-DJ (%s) queued: %s - %s", self.mode, pick.get("artist"), pick.get("title"))
 
     def _pick(self, st: dict) -> dict | None:
         res = self.engine.suggestions(st)
