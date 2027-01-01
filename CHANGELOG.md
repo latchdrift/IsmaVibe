@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.1
+
+- **TVs: the whole deck fits on screen, no scrolling.** On most TVs (and other short landscape screens) the header wrapped into two rows and the player fell below the edge. Now the header is one row with slightly smaller buttons (the *Auto-DJ* and *Themes* labels become icons only), the player is more compact and the records take the rest of the height. *Auto-DJ picked…* stays on one line everywhere and is hidden on short screens, where the queue panel still shows it. Performance: none (layout only).
+- **Records no longer stack on top of each other.** On short screens with many suggestions, two records could land on the same spot. Now, when they really don't fit, the ones with the lowest vibe are left out (they come back when there's room). Performance: none.
+- The *Listen here* button no longer shows when there's nothing to listen to (it's only for *Pear on a PC*).
+
 ## 0.14.0
 
 - **☀️ Light / 🌑 Dark: only bright or only dark keys.** A strict filter next to Raise and Lower: *Light* lets in only songs in a major key, *Dark* only songs in a minor key. A song whose key isn't known stays out, and the Auto-DJ obeys it: when a song's radio has nothing left in that tone it uses songs that came up earlier, and if there are none it queues nothing. It works on top of Keep / Raise / Lower and Country. The deck's background turns golden or violet, and in DJ mode there's a big sun or a moon. Performance: no extra CPU or GPU to filter; on the network, the radio asked for is longer (5 screens of songs instead of 3), plus two more radios per song when few fit. Songs without a key are estimated from their 30 s preview, 4 at a time and only until the screen is full, once per song (saved): that's the part a weak TV box can notice.
