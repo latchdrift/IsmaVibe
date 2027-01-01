@@ -2652,3 +2652,14 @@ def test_console_keeps_lines_and_serves_only_new_ones():
     for i in range(300):
         console.say(str(i))
     assert len(console.since(-1)["lines"]) <= 40
+
+
+def test_autodj_moods_say_something_for_any_song():
+    from vibedeck import console
+    n = console.since(-1)["seq"]
+    console.dj_feels({"artist": "Bon Jovi", "title": "These Days", "bpm": 90, "camelot": "8A"}, 92)
+    console.dj_feels({"artist": "X", "title": "Y"})
+    console.dj_chose({"artist": "Europe", "title": "The Final Countdown", "match": 88}, "al final de la cola", "at the end of the queue")
+    got = console.since(n)["lines"]
+    assert len(got) == 3 and all(l["k"] == "dj" for l in got)
+    assert "Europe" in got[2]["es"] and "Final Countdown" in got[2]["en"]

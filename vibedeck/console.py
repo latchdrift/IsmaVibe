@@ -65,3 +65,57 @@ def install() -> None:
     _installed = True
     h = _Handler(level=logging.INFO)
     logging.getLogger("vibedeck").addHandler(h)
+
+
+# ---- the Auto-DJ's moods: a little personality in the console. Chosen from what is
+# known about the song (tempo, bright or dark key, how well the next ones fit).
+import random  # noqa: E402
+
+def _pick(options):
+    return random.choice(options)
+
+
+def dj_feels(cur: dict, best: int | None = None) -> None:
+    """One line about how the Auto-DJ feels about the song that just started."""
+    try:
+        name = song(cur)
+        bpm = cur.get("bpm") or 0
+        cam = str(cur.get("camelot") or "")
+        minor = cam.endswith("A")
+        opts = []
+        if bpm >= 124:
+            opts += [("🕺 El Auto-DJ se para a bailar con {s}", "🕺 The Auto-DJ gets up and dances to {s}"),
+                     ("⚡ Al Auto-DJ se le acelera el pulso con {s}", "⚡ {s} gets the Auto-DJ's pulse racing")]
+        elif bpm and bpm < 92:
+            opts += [("😌 El Auto-DJ cierra los ojos y se relaja con {s}", "😌 The Auto-DJ closes its eyes and relaxes with {s}"),
+                     ("🌙 El Auto-DJ baja las luces para {s}", "🌙 The Auto-DJ dims the lights for {s}")]
+        if minor:
+            opts += [("🤔 El Auto-DJ reflexiona con {s}", "🤔 The Auto-DJ gets thoughtful with {s}"),
+                     ("💭 Al Auto-DJ le llega la letra de {s}", "💭 The lyrics of {s} hit the Auto-DJ")]
+        elif cam:
+            opts += [("😊 El Auto-DJ sonríe: le encanta {s}", "😊 The Auto-DJ smiles: it loves {s}"),
+                     ("☀️ {s} le alegra el día al Auto-DJ", "☀️ {s} brightens the Auto-DJ's day")]
+        if best and best >= 90:
+            opts += [("🤩 El Auto-DJ ya tiene la siguiente en mente: hay discos con {b} de vibra",
+                      "🤩 The Auto-DJ already has the next one in mind: records with {b} vibe")]
+        opts += [("🎧 El Auto-DJ se acomoda los audífonos y tararea {s}", "🎧 The Auto-DJ adjusts its headphones and hums along to {s}"),
+                 ("❤️ Al Auto-DJ le gustó {s}", "❤️ The Auto-DJ liked {s}")]
+        es, en = _pick(opts)
+        say(es.format(s=name, b=best), en.format(s=name, b=best), "dj")
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def dj_chose(pick: dict, where_es: str, where_en: str) -> None:
+    """The Auto-DJ picking the next song, with a little attitude."""
+    try:
+        name, m = song(pick), pick.get("match", "?")
+        es, en = _pick([
+            ("😏 El Auto-DJ sonríe y elige {s} (vibra {m}), {w}", "😏 The Auto-DJ smiles and picks {s} (vibe {m}), {x}"),
+            ("🎯 El Auto-DJ lo tiene claro: {s} (vibra {m}), {w}", "🎯 The Auto-DJ knows exactly: {s} (vibe {m}), {x}"),
+            ("🧐 El Auto-DJ revisa sus discos y saca {s} (vibra {m}), {w}", "🧐 The Auto-DJ digs through its records and pulls out {s} (vibe {m}), {x}"),
+            ("😎 El Auto-DJ guiña un ojo: {s} (vibra {m}), {w}", "😎 The Auto-DJ winks: {s} (vibe {m}), {x}"),
+        ])
+        say(es.format(s=name, m=m, w=where_es), en.format(s=name, m=m, x=where_en), "dj")
+    except Exception:  # noqa: BLE001
+        pass

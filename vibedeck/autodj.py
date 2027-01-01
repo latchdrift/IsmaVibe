@@ -19,7 +19,7 @@ import threading
 import time
 
 log = logging.getLogger("vibedeck.autodj")
-from .console import say
+from .console import say, dj_chose  # noqa: F401
 
 MODES = ("off", "end", "always")
 
@@ -136,8 +136,7 @@ class AutoDJ:
         self.put(pick, "next" if self.mode == "always" else "end")
         log.debug("Auto-DJ (%s) queued: %s - %s", self.mode, pick.get("artist"), pick.get("title"))
         where = ("justo después de esta", "right after this one") if self.mode == "always" else ("al final de la cola", "at the end of the queue")
-        say(f"🤖 Auto-DJ eligió {pick.get('artist')} – {pick.get('title')} (vibra {pick.get('match', '?')}) y la puso {where[0]}",
-            f"🤖 Auto-DJ picked {pick.get('artist')} – {pick.get('title')} (vibe {pick.get('match', '?')}) and put it {where[1]}")
+        dj_chose(pick, where[0], where[1])
 
     def put(self, pick: dict, mode: str):
         self.engine.bridge.enqueue_tidal(

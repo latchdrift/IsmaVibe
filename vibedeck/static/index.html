@@ -516,6 +516,7 @@ html.lite #narr.talk{box-shadow:none}
 #conwin{flex:1;min-width:0;overflow:hidden}
 #conline{display:inline-block;white-space:nowrap;will-change:transform}
 #console .w{color:#ffd23f;text-shadow:0 0 4px rgba(255,210,63,.5)}
+#console .dj{color:#ff8be8;text-shadow:0 0 4px rgba(255,139,232,.5)}   /* the Auto-DJ's moods */
 #conline::after{content:"█";margin-left:3px;animation:concur 1s steps(1) infinite}
 #conline.loop::after{content:none}
 @keyframes concur{50%{opacity:0}}
@@ -1729,7 +1730,7 @@ function conNext(){
   const txt = `${hh(d.getHours())}:${hh(d.getMinutes())}:${hh(d.getSeconds())}  ${window.VDLANG === "en" ? l.en : l.es}`;
   const el = $("#conline");
   if (conAnim){ conAnim.cancel(); conAnim = null; }
-  el.className = l.k === "warn" ? "w" : "";
+  el.className = l.k === "warn" ? "w" : l.k === "dj" ? "dj" : "";
   el.textContent = txt;
   $("#console").title = txt;
   // too long for the line: it scrolls calmly and endlessly, like a ticker (two copies

@@ -186,6 +186,12 @@ def _said(out: dict, artist: str, title: str, saved: bool) -> None:
         return
     say(f"📝 Letra de {artist} – {title}: {es}, de LRCLIB.net{w_es}",
         f"📝 Lyrics of {artist} – {title}: {en}, from LRCLIB.net{w_en}")
+    if st == "synced":
+        import random
+        es2, en2 = random.choice([("🎤 Al Auto-DJ le gusta la letra y la canta bajito", "🎤 The Auto-DJ likes the lyrics and sings along under its breath"),
+                                  ("📖 El Auto-DJ lee la letra con atención", "📖 The Auto-DJ reads the lyrics closely"),
+                                  ("🎶 El Auto-DJ se sabe el coro de memoria", "🎶 The Auto-DJ knows the chorus by heart")])
+        say(es2, en2, "dj")
 
 
 class DemoLyrics:
