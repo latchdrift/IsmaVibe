@@ -23,6 +23,8 @@ import requests
 from . import __version__
 from .audio_features import AudioFeatures
 from .lyrics import DemoLyrics, Lyrics
+from .edition import edition, is_play, players
+from . import testers
 from .genres import DemoGenres, Genres
 from .autodj import AutoDJ
 from .heartbeat import Heartbeat
@@ -35,6 +37,7 @@ from .artist_info import ArtistInfo, DemoArtistInfo
 from . import tv_audio
 from .narrator import Facts, clean_title, script as narrator_script
 from .narrator_ai import DialogAI
+from .party import Party, qr_svg
 
 log = logging.getLogger("vibedeck")
 STATIC = Path(__file__).parent / "static"
@@ -46,6 +49,7 @@ CATALOGS = ("tidal", "ytmusic", "lastfm")
 #   ytmusic  the YouTube Music app on this phone/tablet (Android app only)
 #   pear     Pear Desktop (YouTube Music) on a PC
 PLAYERS = ("sonos", "tidal", "ytmusic", "pear")
+SESSION_GAP = 3 * 3600     # no deck open this long (or another room): IsmaVibe starts its own Sonos queue
 APP_PLAYERS = ("tidal", "ytmusic")          # only inside the Android app
 
 
@@ -72,12 +76,17 @@ def player_mode(cfg: dict) -> str:
         p = "tidal"
     if p in APP_PLAYERS and not on_android():
         p = "sonos" if p == "tidal" else "pear"
+    if is_play():                        # the Google Play edition: Sonos + TIDAL only
+        return "sonos"
     return p if p in PLAYERS else "sonos"
 
 
 def mode_chosen(cfg: dict) -> bool:
     """False on a fresh install: the deck asks "where does the music play?" first.
-    Older Sonos installs (TIDAL keys, no player) count as Sonos."""
+    Older Sonos installs (TIDAL keys, no player) count as Sonos.
+    The Play edition has one mode, so there is nothing to ask."""
+    if is_play():
+        return True
     return str(cfg.get("player") or "") in PLAYERS + ("android",) or bool(
         cfg.get("tidal_client_id") and cfg.get("tidal_client_secret"))
 
@@ -152,6 +161,10 @@ class Engine:
         self._match_busy = 0
         self._match_pool = ThreadPoolExecutor(max_workers=2)
         self._last_built = {}
+        self._sess: dict = {}       # vibedeck-queue.json: when a deck was last open, the TIDAL format, the party code
+        self._sess_path = None
+        self._sess_saved = 0.0
+        self.party = None
 
     def _best_pick(self, st: dict):
         """What the Auto-DJ would choose now (⏭ on the phone with an empty queue)."""
@@ -212,7 +225,9 @@ class Engine:
                     self.tv_audio = old_tv or tv_audio.AudioHub()
             else:
                 from .sonos_bridge import SonosBridge
-                self.bridge = SonosBridge(cfg.get("room", ""), cfg.get("speaker_ip", ""))
+                self._load_sess(base)
+                self.bridge = SonosBridge(cfg.get("room", ""), cfg.get("speaker_ip", ""),
+                                          tpl=self._sess.get("tpl"), on_tpl=self._keep_tpl)
             self.demo = False
         if old_tv is not None and self.tv_audio is not old_tv and hasattr(old_tv, "close"):
             try:
@@ -257,7 +272,8 @@ class Engine:
                                                           "gemini_api_key", "gemini_model")}
         if on_android() and self.dialog_cfg["narrator_dialog"] == "ollama":
             self.dialog_cfg["narrator_dialog"] = "templates"      # Ollama runs on a PC
-        self.heartbeat = None if self.demo else Heartbeat(base / "vibedeck-id.json", self.mode, __version__)
+        self.heartbeat = None if self.demo else Heartbeat(base / "vibedeck-id.json",
+                                                             ("play-" if is_play() else "") + self.mode, __version__)
         # favorite songs, kept on the PC and shared by every screen
         self.favorites = Favorites(None if self.demo else base / "vibedeck-favorites.json")
         # "explore a country": its music, ranked against what's playing (see explore.py)
@@ -279,6 +295,130 @@ class Engine:
         self.auto_match = bool(cfg.get("auto_match", True))
         with self._lock:
             self._cache.clear()
+        if self.party is None:      # party mode: guests ask for songs with a QR code
+            if not self.demo:
+                self._load_sess(base)
+            key = self._sess.get("party") or ""
+            self.party = Party(key, on=bool(key), on_change=self._keep_party)
+
+    # ---- the session file: IsmaVibe starts its own queue (Sonos), remembers the party code
+    def _load_sess(self, base: Path):
+        if self._sess_path:
+            return
+        self._sess_path = base / "vibedeck-queue.json"
+        try:
+            self._sess = json.loads(self._sess_path.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            self._sess = {}
+
+    def _save_sess(self):
+        if not self._sess_path:
+            return
+        try:
+            self._sess_path.write_text(json.dumps(self._sess), encoding="utf-8")
+            self._sess_saved = time.time()
+        except OSError as e:
+            log.debug("session file not saved: %s", e)
+
+    def _keep_tpl(self, tpl):
+        self._sess["tpl"] = list(tpl)
+        self._save_sess()
+
+    def _keep_party(self, key: str):
+        self._sess["party"] = key
+        self._save_sess()
+
+    def deck_seen(self, now: float | None = None) -> bool:
+        """A deck asked for the state. In Sonos mode, the first time after a
+        while (or in another room) IsmaVibe starts its own queue: the song on
+        now stays, the old queue goes, and the Auto-DJ plus what people pick
+        fill it. Returns True when a new queue was started."""
+        if self.mode != "sonos" or self.demo or not hasattr(self.bridge, "fresh_queue"):
+            return False
+        now = now or time.time()
+        room = getattr(self.bridge, "room", "") or ""
+        seen, was = float(self._sess.get("seen") or 0), self._sess.get("room")
+        new = now - seen > SESSION_GAP or (was is not None and was != room)
+        if new or now - self._sess_saved > 60:
+            self._sess["seen"], self._sess["room"] = now, room
+            self._save_sess()
+        if new:
+            self._pool.submit(self.fresh_queue)
+        return new
+
+    # ---- party mode: what the guests' page sees and asks for
+    @staticmethod
+    def _guest_track(t: dict) -> dict:
+        return {"id": str(t.get("id", "")), "title": t.get("title", ""), "artist": t.get("artist", ""),
+                "album": t.get("album", ""), "cover": proxy_art(t.get("cover") or t.get("art") or "")}
+
+    def party_state(self) -> dict:
+        st = self.bridge.state()
+        try:
+            res = self.view(self.suggestions(st))
+            picks = [self._guest_track(i) for i in (res.get("items") or [])[:6] if i.get("id")]
+        except Exception as e:  # noqa: BLE001
+            log.debug("party picks failed: %s", e)
+            picks = []
+        return {"on": True, "playing": st.get("state") == "PLAYING",
+                "now": {"title": st.get("title", ""), "artist": st.get("artist", ""),
+                        "art": proxy_art(st.get("art", ""))},
+                "next": [{"title": n.get("title", ""), "artist": n.get("artist", "")}
+                         for n in (st.get("next") or [])[:5]],
+                "picks": picks}
+
+    def party_search(self, text: str) -> list[dict]:
+        text = " ".join(str(text or "").split())[:60]
+        if len(text) < 2 or not getattr(self.tidal, "enabled", False):
+            return []
+        try:
+            queued = set(self.bridge.queue_ids())
+        except Exception:  # noqa: BLE001
+            queued = set()
+        out = []
+        for t in self.tidal.search_tracks(text, 12) or []:
+            if t and t.get("id"):
+                g = self._guest_track(t)
+                g["queued"] = g["id"] in queued
+                out.append(g)
+        return out
+
+    def party_request(self, guest: str, b: dict) -> dict:
+        tid = str((b.get("track") or {}).get("id") or b.get("id") or "")
+        if not tid or len(tid) > 40:
+            raise ValueError("no song")
+        t = None
+        try:   # the song's own name from the catalog, not what the page sent
+            t = self.tidal.get_track(tid)
+        except Exception as e:  # noqa: BLE001
+            log.debug("party track lookup failed: %s", e)
+        if not t:
+            return {"ok": False, "error": "unknown"}
+        try:
+            queued = set(self.bridge.queue_ids())
+        except Exception:  # noqa: BLE001
+            queued = set()
+        why = self.party.check(guest, tid, queued)
+        if why:
+            return {"ok": False, "error": why}
+        res = self.bridge.enqueue_tidal(tid, "end", title=t.get("title", ""), artist=t.get("artist", ""),
+                                        album=t.get("album", ""), art=t.get("cover") or "")
+        self.forget(tid)
+        self.party.requested(guest, str(b.get("name") or ""), dict(t, id=tid))
+        return {"ok": True, "title": t.get("title", ""), "artist": t.get("artist", ""),
+                "ahead": res.get("ahead"), "eta": res.get("eta")}
+
+    def fresh_queue(self, keep_if_playing: int = 3) -> dict:
+        if not hasattr(self.bridge, "fresh_queue"):
+            raise ValueError("only with Sonos")
+        try:
+            res = self.bridge.fresh_queue(keep_if_playing)
+        except Exception as e:  # noqa: BLE001
+            log.warning("could not start a new queue: %s", e)
+            raise
+        with self._lock:
+            self._cache.clear()
+        return res
 
     def note_played(self, tidal_id):
         if tidal_id and (not self.history or self.history[-1] != tidal_id):
@@ -530,7 +670,20 @@ class Engine:
                 # for the narrator in the Android service (it keeps time while the app is in the background)
                 "key": f"{st.get('artist', '')}|{st.get('title', '')}" if st.get("title") else "",
                 "position": st.get("position") or 0, "duration": st.get("duration") or 0,
-                "state": st.get("state", "")}
+                "state": st.get("state", ""),
+                # set up and chosen by the user: before that the narrator stays quiet
+                # (a fresh install must not start talking through the house speakers)
+                "ready": self._narrator_ready()}
+
+    def _narrator_ready(self) -> bool:
+        if getattr(self, "demo", False):
+            return True
+        cfg = getattr(self, "cfg", {}) or {}
+        if not mode_chosen(cfg):
+            return False
+        if self.mode in ("sonos", "tidal"):
+            return bool(cfg.get("tidal_client_id") and cfg.get("tidal_client_secret"))
+        return True
 
     # ------------------------------------------------------------ the narrator
     def _song_for_narration(self, song: dict) -> dict:
@@ -587,7 +740,11 @@ class Engine:
                 facts = {}
             text = narrator_script(info, facts, lang, prev_bpm, upcoming=upcoming, prev_artist=prev_artist)
             ai = self._ai_line(info, facts, lang, upcoming, text, prev_bpm, prev_artist)
-            hit = {"key": key, "text": ai or text, "lang": lang, "bpm": info["bpm"], "by": "ai" if ai else "template",
+            said = ai or text
+            fans = testers.fans(info["title"], info["artist"])      # a founding tester's favorite
+            if fans:
+                said = testers.with_dedication(said, fans, clean_title(info["title"])[0], lang)
+            hit = {"key": key, "text": said, "lang": lang, "bpm": info["bpm"], "by": "ai" if ai else "template",
                    "tried": time.monotonic()}
             self._narr[(key, lang, upcoming)] = hit
             if len(self._narr) > 60:
@@ -1116,6 +1273,8 @@ def make_handler(engine: Engine):
             if not p.is_file():
                 return self._json({"error": "not found"}, 404)
             data = p.read_bytes()
+            if p.suffix == ".html" and is_play():    # the pages hide what this edition doesn't have
+                data = data.replace(b"<html", b'<html data-edition="play"', 1)
             self.send_response(200)
             ctype = mimetypes.guess_type(str(p))[0] or "application/octet-stream"
             if p.suffix == ".webmanifest":
@@ -1206,7 +1365,30 @@ def make_handler(engine: Engine):
                     return self._json(n)
                 if u.path.startswith("/static/"):
                     return self._static(u.path[len("/static/"):])
+                if u.path == "/fiesta":
+                    return self._static("fiesta.html")
+                if u.path == "/api/party":
+                    return self._json(engine.party.status(engine.port))
+                if u.path == "/api/party/qr.svg":
+                    url = engine.party.url(engine.port)
+                    if not url:
+                        return self._json({"error": "party mode is off"}, 404)
+                    body = qr_svg(url).encode()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "image/svg+xml")
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return None
+                if u.path in ("/api/party/state", "/api/party/search"):
+                    if not engine.party.allowed((q.get("k") or [""])[0]):
+                        return self._json({"error": "closed"}, 403)
+                    if u.path.endswith("search"):
+                        return self._json({"items": engine.party_search((q.get("q") or [""])[0])})
+                    return self._json(engine.party_state())
                 if u.path == "/api/state":
+                    engine.deck_seen()
                     st = engine.bridge.state()
                     engine.note_played(st.get("tidal_id"))
                     st = dict(st, art=proxy_art(st.get("art", "")),
@@ -1218,6 +1400,7 @@ def make_handler(engine: Engine):
                               explore=engine.explorer.status(engine.country_filter) if getattr(engine, "explorer", None) else {},
                               fav_rev=engine.favorites.rev if getattr(engine, "favorites", None) else 0,
                               mode=engine.mode,
+                              party=engine.party.status(),
                               tv_audio=({"listeners": engine.tv_audio.listeners(), "error": engine.tv_audio.error}
                                         if getattr(engine, "tv_audio", None) else None))
                     return self._json(st)
@@ -1225,6 +1408,8 @@ def make_handler(engine: Engine):
                     st = engine.bridge.state()
                     res = engine.suggestions(st, refresh="refresh" in q)
                     return self._json(engine.view(res))
+                if u.path == "/api/lyrics" and is_play():
+                    return self._json({"status": "off"})
                 if u.path == "/api/lyrics":
                     st = engine.bridge.state()
                     res = engine.lyrics.get(st.get("title", ""), st.get("artist", ""),
@@ -1291,10 +1476,13 @@ def make_handler(engine: Engine):
                 if u.path == "/api/beat":       # active-user count, once a day (see heartbeat.py)
                     hb = getattr(engine, "heartbeat", None)
                     return self._json(hb.due() if hb else {"due": False})
+                if u.path == "/api/testers":    # founding testers, for About
+                    return self._json({"testers": testers.credits()})
                 if u.path == "/api/health":
                     hb = getattr(engine, "heartbeat", None)
                     return self._json({"ok": True, "version": __version__,
-                                       "install": hb.install_id if hb else "", "mode": engine.mode})
+                                       "install": hb.install_id if hb else "", "mode": engine.mode,
+                                       "edition": edition()})
                 return self._json({"error": "not found"}, 404)
             except Exception as e:  # noqa: BLE001
                 log.warning("GET %s failed: %s", u.path, e)
@@ -1329,6 +1517,16 @@ def make_handler(engine: Engine):
                         album=b.get("album", ""), art=b.get("cover") or "")
                     engine.forget(str(b.get("id", "")))
                     return self._json(res)
+                if u.path == "/api/party":           # the host: {"on": true|false}
+                    return self._json(engine.party.start() if b.get("on") else engine.party.stop())
+                if u.path == "/api/party/request":   # a guest asks for a song
+                    if not engine.party.allowed(str(b.get("k", ""))):
+                        return self._json({"ok": False, "error": "closed"}, 403)
+                    return self._json(engine.party_request(self.client_address[0], b))
+                if u.path == "/api/queue":           # {"action": "fresh"}: start a new queue
+                    if b.get("action") != "fresh":
+                        raise ValueError("action must be fresh")
+                    return self._json(engine.fresh_queue(keep_if_playing=0))
                 if u.path == "/api/autodj":
                     engine.autodj.set_mode(str(b.get("mode", "")))
                     return self._json(engine.autodj.status())
@@ -1432,7 +1630,8 @@ def public_config(engine) -> dict:
     out["player"] = mode
     out["mode_chosen"] = mode_chosen(cfg) or out["demo"]
     out["android"] = on_android()   # this server runs inside the Android app
-    out["modes"] = list(PLAYERS) if out["android"] else ["sonos", "pear"]
+    out["modes"] = list(players()) if out["android"] else ["sonos", "pear"]
+    out["edition"] = edition()
     out["tv_audio"] = bool(getattr(engine, "tv_audio", None))
     k = getattr(engine, "kokoro", None)
     out["narrator"] = {"voice": cfg.get("narrator_voice") or "kokoro", "kokoro": k.status()["state"] if k else "unavailable",
@@ -1454,7 +1653,7 @@ def save_config(engine, body: dict) -> dict:
             continue  # empty secret field = keep the current one
         if k == "bpm_range" and v not in BPM_RANGES:
             continue
-        if k == "player" and v not in PLAYERS:
+        if k == "player" and v not in players():
             continue
         if k == "narrator_voice" and v not in ("system", "kokoro"):
             continue

@@ -32,12 +32,30 @@ android {
         applicationId = "io.github.latchdrift.vibedeck"
         minSdk = 26
         targetSdk = 36
-        versionCode = 61
-        versionName = "0.13.1"
+        versionCode = 64
+        versionName = "0.14.0-beta.3"
         ndk {
             // 64-bit phones/tablets plus 32-bit ARM, which most Android TVs run
             // (Chaquopy ships 32-bit ARM only up to Python 3.11)
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
+    }
+
+    // Two editions from the same code:
+    //  full  GitHub Releases / Obtainium: the four modes (APK)
+    //  play  Google Play: Sonos speakers with TIDAL only, no lyrics, a welcome note (AAB)
+    // Same app id and signing key, so settings carry over between them.
+    buildFeatures { buildConfig = true }
+    flavorDimensions += "edition"
+    productFlavors {
+        create("full") {
+            dimension = "edition"
+            isDefault = true
+            buildConfigField("String", "EDITION", "\"full\"")
+        }
+        create("play") {
+            dimension = "edition"
+            buildConfigField("String", "EDITION", "\"play\"")
         }
     }
 

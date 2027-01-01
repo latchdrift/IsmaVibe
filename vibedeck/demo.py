@@ -111,6 +111,12 @@ class DemoBridge:
     def upcoming_ids(self):
         return list(self.queue[self.pos:])
 
+    def fresh_queue(self, keep_if_playing=3):
+        """Like Sonos: only the song on now stays."""
+        removed = len(self.queue) - 1
+        self.queue, self.pos = [self.queue[self.pos - 1]], 1
+        return {"ok": True, "removed": removed, "kept": 0}
+
     def control(self, action, value=None):
         if action in ("toggle", "play", "pause"):
             if self.playing and action != "play":
@@ -163,8 +169,13 @@ class DemoTidal:
     def search_tracks(self, query, limit=10):
         import time
         time.sleep(.3)
-        q = (query or "").lower()
-        return [dict(t) for t in TRACKS.values() if t["artist"].lower() == q][:limit]
+        q = (query or "").lower().strip()
+        exact = [dict(t) for t in TRACKS.values() if t["artist"].lower() == q]
+        if exact:
+            return exact[:limit]
+        # party mode's search box: part of a title or an artist
+        return [dict(t) for t in TRACKS.values()
+                if q and (q in t["title"].lower() or q in t["artist"].lower())][:limit]
 
 
 def demo_epic():

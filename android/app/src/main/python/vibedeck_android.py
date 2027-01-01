@@ -1,15 +1,15 @@
 """Android entry point: runs the IsmaVibe server inside the app.
 
 Called from VibeDeckService (Kotlin) on a background thread:
-    serve(files_dir)  -> blocks until stop() is called
+    serve(files_dir, edition)  -> blocks until stop() is called
+edition is the app's build flavor: "full" (GitHub) or "play" (Google Play).
 """
 
 import json
 import logging
+import os
 import threading
 from pathlib import Path
-
-from vibedeck.server import build, load_config
 
 PORT = 5000
 _srv = None
@@ -17,8 +17,10 @@ _engine = None
 _lock = threading.Lock()
 
 
-def serve(files_dir: str) -> None:
+def serve(files_dir: str, edition: str = "full") -> None:
     global _srv, _engine
+    os.environ["VIBEDECK_EDITION"] = edition or "full"
+    from vibedeck.server import build, load_config
     logging.basicConfig(level=logging.INFO,
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     cfg_path = Path(files_dir) / "config.json"

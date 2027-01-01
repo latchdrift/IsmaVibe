@@ -2330,9 +2330,11 @@ def test_epic_playlists_need_two_people_to_agree():
     class Http:
         def get(self, url, params=None, timeout=0):
             if "search" in url:
-                return R({"data": [{"id": 1, "nb_tracks": 50}, {"id": 2, "nb_tracks": 50}, {"id": 3, "nb_tracks": 2000}]})
+                return R({"data": [{"id": 1, "nb_tracks": 50}, {"id": 2, "nb_tracks": 60}, {"id": 3, "nb_tracks": 2000},
+                                   {"id": 4, "nb_tracks": 50}]})
             both = {"title": "Anthem", "artist": {"name": "A"}}
-            return R({"data": [both, {"title": "Only " + url.split("/")[-2], "artist": {"name": "B"}}]})
+            gym = {"title": "Anthem (Workout Remix)", "artist": {"name": "Gym"}}
+            return R({"data": [both, gym, {"title": "Only " + url.split("/")[-2], "artist": {"name": "B"}}]})
     assert EpicFinder(None, None, session=Http())._from_playlists() == [("A", "Anthem")]
 
 
@@ -2357,4 +2359,189 @@ def test_epic_mode_in_the_deck_and_autodj():
         assert p["epic"] and p["camelot"].endswith("A")
     finally:
         eng.set_epic(False); eng.set_tone("")
+
+
+def _fake_sonos(queue_size, pos, playing=True, from_queue=True, removed=None, cleared=None):
+    uri = "x-sonos-http:track%2f555.flac?sid=174&flags=8224&sn=7"
+    meta = ('<DIDL-Lite><item><desc id="cdudn" nameSpace="x">SA_RINCON44551_X_#Svc44551-0-Token'
+            '</desc></item></DIDL-Lite>')
+
+    class FakeAV:
+        def RemoveTrackRangeFromQueue(self, args):
+            removed.append((dict(args)["StartingIndex"], dict(args)["NumberOfTracks"]))
+            return {"NewUpdateID": 1}
+
+        def AddURIToQueue(self, args):
+            removed.append(("add", dict(args)["EnqueuedURI"]))
+            return {"FirstTrackNumberEnqueued": 1}
+
+    return SimpleNamespace(
+        avTransport=FakeAV(), player_name="Sala", ip_address="1.2.3.4", volume=20, group=None,
+        queue_size=queue_size, clear_queue=lambda: cleared.append(True),
+        get_current_track_info=lambda: {"uri": uri, "metadata": meta, "playlist_position": str(pos),
+                                        "title": "T", "artist": "A", "album": "", "album_art": "",
+                                        "position": "0:00:10", "duration": "0:03:00"},
+        get_current_transport_info=lambda: {"current_transport_state": "PLAYING" if playing else "PAUSED_PLAYBACK"},
+        get_current_media_info=lambda: {"uri": "x-rincon-queue:RINCON_X#0" if from_queue else "x-sonosapi-radio:x"},
+        get_queue=lambda **k: [], play_from_queue=lambda i: None)
+
+
+def test_new_ismavibe_queue_keeps_only_the_song_playing():
+    removed, cleared, kept = [], [], []
+    b = SonosBridge(on_tpl=kept.append)
+    b.coordinator = lambda: _fake_sonos(40, 12, removed=removed, cleared=cleared)
+    r = b.fresh_queue()
+    assert removed == [(13, 28), (1, 11)]           # the old songs after it, then the ones already played
+    assert r == {"ok": True, "removed": 39, "kept": 0} and not cleared
+    assert kept and "{ID}" in kept[0][0]              # the TIDAL format is kept for later
+
+    # a party already going (playing, only a few coming up): those stay
+    removed.clear()
+    b.coordinator = lambda: _fake_sonos(5, 3, removed=removed, cleared=cleared)
+    assert b.fresh_queue()["kept"] == 2 and removed == [(1, 2)]
+    # …but the queue panel's "Nueva" button clears them too
+    removed.clear()
+    assert b.fresh_queue(keep_if_playing=0)["removed"] == 4
+
+    # Sonos plays something else (radio): the whole old queue goes
+    b.coordinator = lambda: _fake_sonos(9, 0, from_queue=False, removed=removed, cleared=cleared)
+    assert b.fresh_queue()["removed"] == 9 and cleared == [True]
+
+
+def test_tidal_format_remembered_for_an_empty_queue():
+    removed = []
+    c = _fake_sonos(0, 0, from_queue=False, removed=removed, cleared=[])
+    c.get_current_track_info = lambda: {"uri": "x-sonosapi-radio:x", "metadata": "", "playlist_position": "0",
+                                        "title": "", "artist": "", "album": "", "album_art": "",
+                                        "position": "0:00:00", "duration": "0:00:00"}
+    b = SonosBridge(tpl=["x-sonos-http:track%2f{ID}.flac?sid=174&flags=8224&sn=7", "SA_RINCON44551_X_#Svc44551-0-Token"])
+    b.coordinator = lambda: c
+    b.enqueue_tidal("777", "end")
+    assert ("add", "x-sonos-http:track%2f777.flac?sid=174&flags=8224&sn=7") in removed
+
+
+def test_deck_after_a_while_starts_a_new_sonos_queue(tmp_path):
+    from vibedeck.server import Engine, SESSION_GAP
+    calls = []
+    e = Engine(SimpleNamespace(room="Sala", fresh_queue=lambda k: calls.append(k) or {"ok": True}), None, None)
+    e.mode, e.demo = "sonos", False
+    e._load_sess(tmp_path)
+    e._pool = SimpleNamespace(submit=lambda f: f())
+    assert e.deck_seen(now=1_000_000) and calls == [3]           # first deck: new queue
+    assert not e.deck_seen(now=1_000_000 + 600)                 # same party, a bit later: nothing
+    e2 = Engine(SimpleNamespace(room="Sala", fresh_queue=lambda k: calls.append(k)), None, None)
+    e2.mode, e2.demo, e2._pool = "sonos", False, e._pool
+    e2._load_sess(tmp_path)                                     # the app restarted: it remembers
+    assert not e2.deck_seen(now=1_000_000 + 1200)
+    assert e2.deck_seen(now=1_000_000 + 1200 + SESSION_GAP + 1)  # hours later: new queue
+    e2.bridge.room = "Terraza"
+    assert e2.deck_seen(now=1_000_000 + 1300 + SESSION_GAP)     # another room: new queue
+    e2.mode = "tidal"
+    assert not e2.deck_seen(now=9_999_999_999)                  # only with Sonos
+    assert len(calls) == 3
+
+
+def test_party_mode_guests_ask_for_songs():
+    from vibedeck import server
+    from vibedeck.party import Party, qr_svg, GAP_SECONDS
+    eng, srv = server.build(server.load_config(__import__("pathlib").Path("/nonexistent.json")) | {"port": 0, "host": "127.0.0.1"}, demo=True)
+    try:
+        assert not eng.party.on and eng.party.url(5000) == ""
+        eng.party.start()
+        k = eng.party.key
+        assert eng.party.allowed(k) and not eng.party.allowed("nope") and "/fiesta?k=" + k in eng.party.url(5000)
+        st = eng.party_state()
+        assert st["now"]["title"] and st["picks"] and all(p["id"] for p in st["picks"])
+        assert eng.party_search("x") == [] and eng.party_search("bogot")[0]["title"] == "Bailando en Bogotá"
+        pick = st["picks"][0]["id"]
+        r = eng.party_request("10.0.0.7", {"track": {"id": pick, "title": "fake <b>"}, "name": "Ana"})
+        assert r["ok"] and r["title"] != "fake <b>"                       # the catalog's name, not the page's
+        assert pick in eng.bridge.queue_ids()
+        assert eng.party.status()["last"]["name"] == "Ana" and eng.party.status()["n"] == 1
+        assert eng.party_request("10.0.0.7", {"track": {"id": pick}})["error"] == "already"
+        other = st["picks"][1]["id"]
+        assert eng.party_request("10.0.0.7", {"track": {"id": other}})["error"].startswith("wait:")
+        assert eng.party_request("10.0.0.8", {"track": {"id": other}})["ok"]   # another guest
+        assert eng.party_request("10.0.0.8", {"track": {"id": "nope"}})["error"] == "unknown"
+        eng.party.stop()
+        assert not eng.party.allowed(k)
+        eng.party.start()
+        assert eng.party.key != k                                           # a new code each party
+    finally:
+        srv.server_close()
+    p = Party()
+    p.start()
+    for i in range(3):
+        p.requested("g", "", {"id": str(i)})
+        p._guests["g"][0] -= GAP_SECONDS + 1
+    assert p.check("g", "9", {"0", "1", "2"}) == "full"                    # 3 waiting is the most
+    assert p.check("g", "9", {"2"}) == ""                                   # once they play, more
+    svg = qr_svg("http://192.168.1.20:5000/fiesta?k=abc")
+    assert svg.startswith("<svg") and "<path" in svg
+
+
+def test_play_edition_is_sonos_and_tidal_only(monkeypatch, tmp_path):
+    import threading
+    import urllib.request
+    from vibedeck import server
+    monkeypatch.delenv("VIBEDECK_EDITION", raising=False)
+    assert server.player_mode({"player": "pear"}) == "pear"
+    monkeypatch.setenv("VIBEDECK_EDITION", "play")
+    assert server.player_mode({"player": "pear"}) == "sonos" and server.player_mode({"player": "ytmusic"}) == "sonos"
+    assert server.mode_chosen({}) is True                     # one mode: nothing to ask
+    cfg = tmp_path / "config.json"
+    cfg.write_text("{}", encoding="utf-8")
+    eng, srv = server.build(server.load_config(cfg) | {"port": 0, "host": "127.0.0.1"}, cfg_path=cfg, demo=True)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+    try:
+        c = server.public_config(eng)
+        assert c["edition"] == "play" and c["player"] == "sonos"
+        server.save_config(eng, {"player": "ytmusic"})
+        assert server.public_config(eng)["player"] == "sonos"
+        page = urllib.request.urlopen(base + "/").read().decode()
+        assert '<html data-edition="play"' in page and "vd-play.js" in page
+        assert json.loads(urllib.request.urlopen(base + "/api/lyrics").read())["status"] == "off"
+        assert json.loads(urllib.request.urlopen(base + "/api/health").read())["edition"] == "play"
+        monkeypatch.setenv("VIBEDECK_EDITION", "full")
+        assert '<html data-edition' not in urllib.request.urlopen(base + "/").read().decode()
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_founding_testers_credits_and_dedication(tmp_path):
+    from vibedeck import testers
+    p = tmp_path / "testers.json"
+    p.write_text(json.dumps({"testers": [
+        {"name": "Ana", "link": "https://github.com/ana", "song": "Livin' on a Prayer", "artist": "Bon Jovi"},
+        {"name": "Luis", "link": "javascript:alert(1)", "song": "Livin on a prayer"},
+        {"name": " "}]}), encoding="utf-8")
+    cr = testers.credits(p)
+    assert [t["name"] for t in cr] == ["Ana", "Luis"] and cr[1]["link"] == ""        # only https links
+    assert testers.fans("Living On A Prayer (2003 Remaster)", "Bon Jovi, Someone", p) == ["Ana", "Luis"]
+    assert testers.fans("Living On A Prayer", "Cover Band", p) == ["Luis"]             # Ana chose Bon Jovi's
+    assert testers.fans("Always", "Bon Jovi", p) == []
+    line = testers.with_dedication("A continuación: Bon Jovi, «Livin' On A Prayer». ¡Disfrútala!", ["Ana"], "Livin' On A Prayer")
+    assert line.startswith("A continuación: Bon Jovi, «Livin' On A Prayer». ") and "Ana" in line and line.endswith("¡Disfrútala!")
+    assert "Ana" in testers.with_dedication("Coming up next. Enjoy!", ["Ana"], "Livin' on a Prayer", "en")
+    assert testers.credits(tmp_path / "none.json") == [] and testers.load() == []      # the shipped list starts empty
+
+
+def test_fresh_install_narrator_stays_quiet(monkeypatch, tmp_path):
+    from vibedeck import server
+    monkeypatch.setenv("VIBEDECK_EDITION", "play")
+    cfg = tmp_path / "config.json"
+    cfg.write_text("{}", encoding="utf-8")
+    eng, srv = server.build(server.load_config(cfg) | {"port": 0, "host": "127.0.0.1"}, cfg_path=cfg, demo=True)
+    try:
+        assert eng.notice()["ready"] is True                # demo: the user turned it on
+        eng.demo = False
+        assert eng._narrator_ready() is False               # Sonos found, but nothing set up yet
+        eng.cfg = dict(eng.cfg, tidal_client_id="a", tidal_client_secret="b")
+        assert eng._narrator_ready() is True
+        monkeypatch.setenv("VIBEDECK_EDITION", "full")
+        eng.cfg = {}
+        assert eng._narrator_ready() is False               # full edition: "where does it play?" not answered
+    finally:
         srv.server_close()

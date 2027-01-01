@@ -13,6 +13,7 @@ in vibedeck-epic.json. Nothing is downloaded until someone turns it on.
 
 from __future__ import annotations
 
+import itertools
 import logging
 import re
 import threading
@@ -28,6 +29,7 @@ MAX_SONGS = 90
 PER_ARTIST = 3
 AGREE = 2                 # playlists that must include a song
 PLAYLISTS_PER_SEARCH = 4
+NOT_THE_SONG = re.compile(r"workout|remix|karaoke|tribute|cover|made famous|\bbpm\b", re.I)
 SEARCHES = ("stadium anthems", "epic rock anthems", "sing along anthems", "himnos del rock", "rock en español himnos")
 
 STARTERS = [
@@ -99,34 +101,42 @@ class EpicFinder(CountryExplorer):
         return out[:MAX_SONGS]
 
     def _from_playlists(self) -> list[tuple[str, str]]:
-        """Songs that at least AGREE different people's playlists share, most agreed first."""
-        votes, names, seen = {}, {}, set()
+        """Songs that at least AGREE different playlists of the same search share, most
+        agreed first, one search after the other so no language or style takes over."""
+        ranked, seen = [], set()
         for q in SEARCHES:
-            res = deezer_rate.get(self.http, "https://api.deezer.com/search/playlist", {"q": q, "limit": 15})
-            took = 0
+            res = deezer_rate.get(self.http, "https://api.deezer.com/search/playlist", {"q": q, "limit": 25})
+            votes, names, sizes, people, took = {}, {}, set(), set(), 0
             for p in res.get("data") or []:
                 if took >= PLAYLISTS_PER_SEARCH:
                     break
-                n = p.get("nb_tracks") or 0
+                n, who = p.get("nb_tracks") or 0, (p.get("user") or {}).get("id")
                 if not p.get("id") or p["id"] in seen or not 15 <= n <= 300:   # no dumps of a thousand songs
                     continue
+                if n in sizes or (who and who in people):    # a copy of the same playlist isn't another opinion
+                    continue
                 seen.add(p["id"])
+                sizes.add(n)
+                people.add(who)
                 took += 1
                 body = deezer_rate.get(self.http, f"https://api.deezer.com/playlist/{p['id']}/tracks", {"limit": 100})
                 mine = {}
                 for t in body.get("data") or []:
                     a, ttl = (t.get("artist") or {}).get("name", ""), t.get("title", "")
                     k = song_key(a, ttl)
-                    if k[0] and k[1]:
+                    if k[0] and k[1] and not NOT_THE_SONG.search(f"{a} {ttl}"):
                         mine[k] = (a, ttl)
                 for k, v in mine.items():
                     votes[k] = votes.get(k, 0) + 1
                     names.setdefault(k, v)
-        per, out = {}, []
-        for k in sorted((k for k, n in votes.items() if n >= AGREE), key=lambda k: -votes[k]):
-            if per.get(k[1], 0) < PER_ARTIST:
-                per[k[1]] = per.get(k[1], 0) + 1
-                out.append(names[k])
+            ranked.append([(k, names[k]) for k in sorted(votes, key=lambda k: -votes[k]) if votes[k] >= AGREE])
+        per, done, out = {}, set(), []
+        for row in itertools.zip_longest(*ranked):
+            for k, name in filter(None, row):
+                if k not in done and per.get(k[1], 0) < PER_ARTIST:
+                    done.add(k)
+                    per[k[1]] = per.get(k[1], 0) + 1
+                    out.append(name)
         return out
 
     def _publish(self, found, n, final):

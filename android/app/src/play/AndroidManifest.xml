@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Google Play edition: Sonos speakers with TIDAL only. It doesn't drive other
+     music apps on the phone, so it neither looks for them nor asks for
+     notification access. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <queries tools:node="remove" />
+
+    <application>
+        <service android:name=".MediaListener" tools:node="remove" />
+    </application>
+</manifest>

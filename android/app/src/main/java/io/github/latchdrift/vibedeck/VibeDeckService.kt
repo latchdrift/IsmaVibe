@@ -91,7 +91,7 @@ class VibeDeckService : Service() {
     private fun savedBase(): String {
         val p = getSharedPreferences("vd", Context.MODE_PRIVATE)
         val pc = p.getString("server", null)
-        return if (p.getString("mode", "device") == "pc" && pc != null) pc else MainActivity.LOCAL
+        return if (BuildConfig.EDITION != "play" && p.getString("mode", "device") == "pc" && pc != null) pc else MainActivity.LOCAL
     }
 
     // ------------------------------------------------------------ notification
@@ -308,7 +308,7 @@ class VibeDeckService : Service() {
         val dir = filesDir.absolutePath
         serverThread = Thread({
             try {
-                Python.getInstance().getModule("vibedeck_android").callAttr("serve", dir)
+                Python.getInstance().getModule("vibedeck_android").callAttr("serve", dir, BuildConfig.EDITION)
             } catch (t: Throwable) {
                 Log.e(TAG, "IsmaVibe server stopped", t)
             }

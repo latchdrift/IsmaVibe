@@ -50,12 +50,16 @@ def tidal_id_from_uri(uri: str | None) -> str | None:
 
 
 class SonosBridge:
-    def __init__(self, room: str = "", speaker_ip: str = ""):
+    def __init__(self, room: str = "", speaker_ip: str = "", tpl: tuple | None = None, on_tpl=None):
         self.room = room or ""
         self.speaker_ip = speaker_ip or ""
         self._zone = None
         self._lock = threading.Lock()
         self._last_discover = 0.0
+        # how a TIDAL song looks in the queue (copied from one), kept so IsmaVibe
+        # can still add songs after it started a new, empty queue
+        self._tpl = tuple(tpl) if tpl and len(tpl) == 2 and "{ID}" in str(tpl[0]) else None
+        self._on_tpl = on_tpl
 
     # ------------------------------------------------------------ discovery
     def _all_zones(self):
@@ -297,11 +301,68 @@ class SonosBridge:
             except Exception as e:  # noqa: BLE001
                 log.debug("queue scan failed: %s", e)
         if not uri:
+            if self._tpl:
+                return self._tpl
             raise RuntimeError(
                 "No TIDAL track found in the Sonos queue to copy the format from. "
                 "Play any TIDAL song from the Sonos app first.")
         tpl = _TIDAL_ID_RE.sub(lambda m: m.group(0).replace(m.group(1), "{ID}"), uri, count=1)
-        return tpl, desc or TIDAL_DESC_FALLBACK
+        got = (tpl, desc or (self._tpl[1] if self._tpl else TIDAL_DESC_FALLBACK))
+        if got != self._tpl:
+            self._tpl = got
+            if self._on_tpl:
+                try:
+                    self._on_tpl(got)
+                except Exception as e:  # noqa: BLE001
+                    log.debug("could not keep the TIDAL format: %s", e)
+        return got
+
+    def fresh_queue(self, keep_if_playing: int = 3) -> dict:
+        """IsmaVibe starts its own queue instead of inheriting the old one:
+        only the song on now stays; the Auto-DJ and the people fill the rest.
+
+        If the speaker is playing and only a few songs are coming up (up to
+        keep_if_playing), they stay: that is a party already going (maybe
+        started from another IsmaVibe), not an old queue."""
+        c = self.coordinator()
+        try:   # remember the TIDAL format before the queue is emptied
+            self._tidal_template(c)
+        except Exception as e:  # noqa: BLE001
+            log.debug("no TIDAL format to keep: %s", e)
+        st = self.state(queue_preview=0)
+        try:
+            size = int(c.queue_size)
+        except Exception:  # noqa: BLE001
+            size = 0
+        out = {"ok": True, "removed": 0, "kept": 0}
+        if not size:
+            return out
+        pos = st.get("queue_pos") or 0
+        if not st.get("from_queue") or not pos or pos > size:
+            c.clear_queue()            # nothing of the queue is playing: start empty
+            out["removed"] = size
+            return out
+        after = size - pos
+        playing = st.get("state") == "PLAYING"
+        if after and not (playing and after <= keep_if_playing):
+            self._remove(c, pos + 1, after)
+            out["removed"] += after
+        else:
+            out["kept"] = after
+        if pos > 1:                    # songs already played: out of the new queue
+            try:
+                self._remove(c, 1, pos - 1)
+                out["removed"] += pos - 1
+            except Exception as e:  # noqa: BLE001
+                log.info("could not remove the songs already played: %s", e)
+        log.info("New IsmaVibe queue: removed %d songs, kept %d coming up", out["removed"], out["kept"])
+        return out
+
+    @staticmethod
+    def _remove(c, start: int, count: int):
+        c.avTransport.RemoveTrackRangeFromQueue([
+            ("InstanceID", 0), ("UpdateID", 0),
+            ("StartingIndex", int(start)), ("NumberOfTracks", int(count))])
 
     @staticmethod
     def _didl(track_id: str, title: str, artist: str, album: str, art: str, desc: str) -> str:

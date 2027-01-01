@@ -40,6 +40,8 @@ header{display:flex;align-items:center;gap:10px;min-height:44px;flex:none;flex-w
 .logo{display:flex;flex-direction:column;line-height:1}
 .logo small{font-size:9px;font-weight:600;letter-spacing:.6px;color:var(--mut);margin-top:2px;text-align:right}
 .logo small.ed{font-size:10px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:#e9e6f5;margin-top:3px;white-space:nowrap}
+/* the Google Play edition (Sonos + TIDAL only): hide what it doesn't have */
+html[data-edition=play] [data-full],html:not([data-edition=play]) [data-play],html[data-edition=play] #lyr{display:none!important}
 /* guide lines that only apply to some modes */
 html:not([data-mode]) [data-only],html[data-mode=sonos] [data-only]:not([data-only~=sonos]),html[data-mode=tidal] [data-only]:not([data-only~=tidal]),
 html[data-mode=ytmusic] [data-only]:not([data-only~=ytmusic]),html[data-mode=pear] [data-only]:not([data-only~=pear]){display:none}
@@ -783,9 +785,11 @@ html.djon #djbtn,html.djon #djbtn::after{animation:none}
       <p data-only="pear"><b>Punto verde</b>: conectado con Pear Desktop. Si se cae la red verás <b>Reconectando…</b> y se recupera solo.</p>
       <p data-only="sonos"><b>Punto verde</b>: conectado con tu Sonos. Si se cae la red verás <b>Reconectando…</b> y se recupera solo.</p>
       <p data-only="tidal ytmusic"><b>Punto verde</b>: IsmaVibe está viendo la app de música de este dispositivo. Si se pierde verás <b>Reconectando…</b> y se recupera solo.</p></div>
-    <div class="gi"><div class="sym"><span class="chip">📍</span></div>
+    <div class="gi" data-play><div class="sym"><span class="chip">📍</span></div>
+      <p><b>Modo</b>: el menú de arriba dice dónde suena la música (Sonos Mode). Ahí mismo eliges la zona de tus Sonos.</p></div>
+    <div class="gi" data-full><div class="sym"><span class="chip">📍</span></div>
       <p><b>Modo</b>: el menú de arriba dice dónde suena la música (Sonos Mode, TIDAL Mode, YT Mode o YT Pear Mode). Ábrelo para cambiar: en casa con los Sonos, en la calle con TIDAL o YouTube Music del celular, o con Pear en un PC. Con Sonos, ahí mismo eliges la zona.</p></div>
-    <div class="gi"><div class="sym"><span class="chip">♪ Letra</span></div>
+    <div class="gi" data-full><div class="sym"><span class="chip">♪ Letra</span></div>
       <p><b>Modo letra</b>: el disco a la izquierda y la letra a la derecha, siguiendo la canción con la línea actual resaltada. Atrás o el mismo botón lo cierran.</p></div>
     <div class="gi" data-only="pear"><div class="sym"><span class="chip">🔊</span></div>
       <p><b>Escuchar aquí</b>: el sonido de Pear sale también por este equipo (la TV, una tablet…), solo el de Pear, nada más del PC. Llega medio segundo después; baja el volumen del PC para no oírlo doble. Se recuerda en cada pantalla.</p></div>
@@ -793,6 +797,12 @@ html.djon #djbtn,html.djon #djbtn::after{animation:none}
       <p><b>Temas</b>: tres secciones en un solo botón. <b>Estilos</b>: Original (discos alrededor), Fila (disco grande y los demás en fila abajo) o Lista (los demás en columna a la derecha). <b>Colores</b>: Original, Océano, Fuego, Esmeralda o <b>Al ritmo de la música</b>, que da a cada canción el color de su tonalidad, late con su tempo y va cambiando mientras suena. <b>Idioma</b>: automático, español o inglés. Se recuerda en cada pantalla.</p></div>
     <div class="gi"><div class="sym"><span class="chip">♥</span></div>
       <p><b>Favoritas</b>: toca ♥ junto a la canción que suena (o en la ventana de un disco sugerido) para guardarla. El botón ♥ de arriba abre tu lista: ▶ la pone ya, ⏭ después de la actual, y ＋ Todas las manda a la cola. Se guardan en el PC, así que las ves desde cualquier pantalla.</p></div>
+    <div class="gi"><div class="sym"><span class="chip">QR</span></div>
+      <p><b>Modo fiesta</b>: el botón del código QR abre la fiesta. Tus invitados lo escanean con el celular (en el mismo Wi‑Fi) y piden canciones sin instalar nada; van al final de la cola y aquí ves quién pidió qué. Cada fiesta tiene un código nuevo.</p></div>
+    <div class="gi"><div class="sym"><span class="chip">▮▮</span></div>
+      <p><b>Visualizador</b>: las barras en bits alrededor del disco saltan al ritmo de la canción, como en Winamp. Se apaga solo en TVs; lo cambias en Configuración → Efectos visuales.</p></div>
+    <div class="gi"><div class="sym"><span class="chip">Nueva</span></div>
+      <p><b>Cola propia</b> (Sonos): IsmaVibe no hereda la cola vieja del Sonos. Al abrirlo después de un rato, deja solo la canción que suena y el Auto-DJ y lo que tú elijas arman la nueva. En la cola, <b>Nueva</b> lo hace cuando quieras.</p></div>
     <div class="gi"><div class="sym"><span class="chip">⚡</span></div>
       <p><b>Modo DJ</b>: un DJ en pixeles llena la pantalla y pone la música por ti. Pon una canción y él sigue con esa vibra (Auto-DJ <b>siempre</b> + <b>Mantener</b>); se mueve al ritmo de cada canción y se queda quieto cuando la música para. Abajo a la derecha: BPM, tonalidad, la hora y tu ciudad. Al salir, todo vuelve como estaba.</p></div>
     <div class="gi"><div class="sym"><span class="chip">📻</span></div>
@@ -819,9 +829,9 @@ html.djon #djbtn,html.djon #djbtn::after{animation:none}
   <p class="sub">Elige según dónde estés. Lo cambias cuando quieras desde el menú de arriba.</p>
   <div class="wg">
     <button class="wc" data-p="sonos"><span class="e">🏠</span><b>Sonos en casa</b><small>Los parlantes Sonos de este Wi-Fi, con TIDAL.</small></button>
-    <button class="wc" data-p="tidal"><span class="e">📱</span><b>TIDAL aquí</b><small>La app de TIDAL de este celular o tablet: parlante, audífonos o Bluetooth.</small></button>
-    <button class="wc" data-p="ytmusic"><span class="e">📱</span><b>YouTube Music aquí</b><small>La app de YouTube Music (Premium) de este celular o tablet.</small></button>
-    <button class="wc" data-p="pear"><span class="e">💻</span><b>Pear en un PC</b><small>YouTube Music en Pear Desktop, en un PC de tu casa.</small></button>
+    <button class="wc" data-p="tidal" data-full><span class="e">📱</span><b>TIDAL aquí</b><small>La app de TIDAL de este celular o tablet: parlante, audífonos o Bluetooth.</small></button>
+    <button class="wc" data-p="ytmusic" data-full><span class="e">📱</span><b>YouTube Music aquí</b><small>La app de YouTube Music (Premium) de este celular o tablet.</small></button>
+    <button class="wc" data-p="pear" data-full><span class="e">💻</span><b>Pear en un PC</b><small>YouTube Music en Pear Desktop, en un PC de tu casa.</small></button>
   </div>
   <div class="wx"><span id="wherenote"></span><button id="wherex">Cerrar</button></div>
 </div></div>
@@ -1609,6 +1619,7 @@ async function poll(){
     posBase = S.position; posAt = performance.now();
     $("#dot").className = "dot on"; setOnline(true);
     renderState(); renderAdj(S.autodj); renderExplore(); renderAndroid(); renderFavBtn();
+    if (window.VDFiesta) VDFiesta.state(S);
     if (S.fav_rev != null && S.fav_rev !== favRev) loadFavs();   // another screen saved or removed one
     if (S.match){
       if (matchRev !== null && S.match.rev !== matchRev) softReload(); else renderCur();
@@ -1779,6 +1790,7 @@ const DIRS = {ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1
 function layer(){
   if (window.VDDJ && VDDJ.isOpen()) return VDDJ.el;                 // Modo DJ covers everything
   if (window.VDMenu && VDMenu.isOpen()) return VDMenu.isOpen();     // an open Estilos / Colores menu
+  if (window.VDFiesta && VDFiesta.isOpen()) return VDFiesta.el;
   if ($("#artcard").classList.contains("on")) return $("#artcard");
   if ($("#guide").classList.contains("on")) return $("#guide");
   if ($("#sheet").classList.contains("on")) return $("#sheet");
@@ -2116,7 +2128,7 @@ async function loadRooms(){
       ? r.rooms.map(x => `<option value="${esc(x.name)}" ${x.name === r.current ? "selected" : ""}>${MODE_ICON.sonos} ${MODE_NAME.sonos} · ${esc(x.label)}</option>`).join("")
       : "";
     if (!html) html = `<option value="" selected>${MODE_ICON[MODE] || ""} ${MODE_NAME[MODE] || MODE}</option>`;
-    const modes = INAPP ? ["sonos", "tidal", "ytmusic", "pear"] : ((CFG && CFG.modes) || ["sonos", "pear"]);
+    const modes = PLAY ? ["sonos"] : INAPP ? ["sonos", "tidal", "ytmusic", "pear"] : ((CFG && CFG.modes) || ["sonos", "pear"]);
     const others = modes.filter(m => m !== MODE);
     if (others.length) html += `<optgroup label="${EN ? "Switch to…" : "Cambiar a…"}">` +
       others.map(m => `<option value="mode:${m}">${MODE_ICON[m]} ${MODE_NAME[m]}</option>`).join("") + `</optgroup>`;
@@ -2230,6 +2242,7 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 const MODE_NAME = {sonos: "Sonos Mode", tidal: "TIDAL Mode", ytmusic: "YT Mode", pear: "YT Pear Mode"};
 const MODE_ICON = {sonos: "🏠", tidal: "📱", ytmusic: "📱", pear: "💻"};
 const INAPP = !!(window.VD && VD.usePC);          // inside the Android app
+const PLAY = document.documentElement.dataset.edition === "play";   // Google Play edition: Sonos only
 let CFG = null;
 function setMode(m){
   MODE = m || "sonos";
@@ -2281,7 +2294,7 @@ fetch("/api/config").then(r => r.json()).then(c => {
   }
 }).catch(() => {});
 layout(); loadRooms(); poll(); wake(); setInterval(poll, 2000); requestAnimationFrame(tick); fxProbe(); maybeGuide();
-try { if (localStorage.getItem("vdLyrics") === "1") setLyrics(true); } catch(e){}
+try { if (!PLAY && localStorage.getItem("vdLyrics") === "1") setLyrics(true); } catch(e){}
 </script>
 <script src="/static/vd-menu.js"></script>
 <script src="/static/vd-estilos.js"></script>
@@ -2289,5 +2302,8 @@ try { if (localStorage.getItem("vdLyrics") === "1") setLyrics(true); } catch(e){
 <script src="/static/vd-world.js"></script>
 <script src="/static/vd-dj.js"></script>
 <script src="/static/vd-about.js"></script>
+<script src="/static/vd-viz.js"></script>
+<script src="/static/vd-fiesta.js"></script>
+<script src="/static/vd-play.js"></script>
 </body>
 </html>

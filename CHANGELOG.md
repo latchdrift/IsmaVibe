@@ -1,10 +1,23 @@
 # Changelog
 
-## Unreleased
+## 0.14.0 (beta 3)
 
 - **☀️ Light / 🌑 Dark: only bright or only dark keys.** A strict filter next to Raise and Lower: *Light* lets in only songs in a major key, *Dark* only songs in a minor key. A song whose key isn't known stays out, and the Auto-DJ obeys it: when a song's radio has nothing left in that tone it uses songs that came up earlier, and if there are none it queues nothing. It works on top of Keep / Raise / Lower and Country. The deck's background turns golden or violet, and in DJ mode there's a big sun or a moon. Performance: no extra CPU or GPU to filter; on the network, the radio asked for is longer (5 screens of songs instead of 3), plus two more radios per song when few fit. Songs without a key are estimated from their 30 s preview, 4 at a time and only until the screen is full, once per song (saved): that's the part a weak TV box can notice.
 - **🏟️ Epic: only anthems**, the songs everyone sings together. They come from a starter list and from public Deezer playlists (a song gets in when at least two of them have it), ranked by how well they follow what's playing. Combines with Light, Dark and Country, and in DJ mode the crowd raises its arms in front of the stage. Performance: the first time, about 90 searches in the background, a couple of minutes; then saved for two weeks. Nothing is asked until you turn it on.
 - When only the BPM of a song is known, its key can now come from listening to the preview (shown with ~).
+
+## 0.14.0 (beta 2)
+
+- **Google Play edition.** The same code now builds two editions: the full one (GitHub Releases / Obtainium, the four modes, APK) and the **Play** edition (Sonos + TIDAL only, no lyrics, no notification access, AAB). The Play edition shows a welcome note once (*"Welcome to IsmaVibe 🎧 This edition works with your Sonos speakers and TIDAL…"*) and leaves the other modes out of the menu, the guide, Settings and About. Same app id and signing key, so settings carry over. Performance: none.
+- **Founding testers.** About gets a 🏅 *Founding testers* section (vibedeck/testers.json), and when a tester's favorite song plays the narrator dedicates it to them: *"…«Livin' On A Prayer», from '86. Ana's favorite!…"*. Both editions. Performance: none (a small JSON read once).
+- **The narrator stays quiet on a fresh install.** It used to present whatever the Sonos had queued as soon as the app found the speakers, before anything was set up. Now it waits until IsmaVibe is set up (or in demo mode) and music is actually playing.
+- Privacy policy for every edition: docs/PRIVACY.md.
+
+## 0.14.0 (beta 1)
+
+- **🎉 Party mode.** The new QR button (next to ♥) opens the party: a big QR code that guests scan with their phone's camera. They land on a small IsmaVibe page (no app, nothing to install, same Wi‑Fi) that shows what's playing and what comes next, lets them search the catalog or tap one of the DJ's suggestions, and puts their song **at the end of the queue**. The deck shows who asked for what (*"🎉 Ana asked for: …"*). Each guest waits 20 s between requests and can have 3 songs waiting at most, a song already queued can't be asked for twice, and the names come from the catalog, not from the guest's page. Every party gets a new code, so an old photo of the QR stops working; *End the party* closes it. Works in all four modes. Nothing leaves the home network. Performance: none while it's off; on, each guest's phone asks for a small summary every 5 s (only while their page is open) and one catalog search per search typed.
+- **IsmaVibe builds its own queue (Sonos).** It no longer inherits the old Sonos queue: when a deck opens after 3 hours without one (or in another room), only the song playing stays and the old songs (before and after it) leave the queue; then the Auto-DJ and what people pick fill the new one. If the speaker is playing and only a few songs (3 or fewer) are coming up, those stay: that's a party already going. If Sonos plays something else (radio, line-in), the whole old queue goes. The queue panel has a **New** button to do it any time (tap twice). IsmaVibe remembers how a TIDAL song looks in the queue (vibedeck-queue.json), so it can add songs to an empty queue. Performance: one request to the speaker when a session starts.
+- **Pixel visualizer.** LED bars in pixel squares around the center record, like the old Winamp spectrum: kick on each beat, hi-hats in between and a little cap that falls slowly. IsmaVibe doesn't get the sound itself (it plays on the Sonos or in the music app), so the bars follow the song's BPM and position. It follows the theme's colors. On by default, off on TVs and in lite mode (Settings → Visual effects → Visualizer). Performance: one canvas at 30 frames per second at most, ~250 small squares per frame; it stops when nothing plays, when the screen is hidden and under DJ mode.
 
 ## 0.13.1
 
