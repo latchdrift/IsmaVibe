@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.6 · Minor adjustments
+
+- **The Auto-DJ's moods stay on screen long enough to read.** A mood line (and the invitation to join) now stays at least 3 seconds in the console, even when other lines arrive right behind it; before, some were replaced in under a second. Performance: none.
+
 ## 0.14.5
 
 - **📡 The console invites others to join.** When nothing new has happened for 25 seconds, the console shows, in light blue, the deck's address on the home network (for example *http://192.168.1.20:8787/*) and invites anyone on the same Wi‑Fi to open it in their browser — Safari on an iPhone too — and run the session from there. Anything new takes the line back at once. Performance: the address is worked out once a minute (no network traffic) and rides on the usual request.

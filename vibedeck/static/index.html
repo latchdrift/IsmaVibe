@@ -1715,6 +1715,7 @@ setTimeout(beat, 8000); setInterval(beat, 3600000);
 // regular poll (?con=last number); they are shown one after another, quickly when many arrive.
 const CON = (() => { try { return localStorage.getItem("vdConsole") !== "off"; } catch(e){ return true; } })();
 let conSeq = -1, conQ = [], conT = null, conAnim = null, conLast = Date.now(), conCast = false;
+let conHold = 0;               // the Auto-DJ's moods stay on screen at least this long (ms timestamp)
 if (CON) $("#console").hidden = false;
 function conFeed(c){
   if (!c) return;
@@ -1723,7 +1724,10 @@ function conFeed(c){
   if (c.lines.length){ conLast = Date.now(); conCast = false; }
   conQ.push(...c.lines);
   if (conQ.length > 12) conQ = conQ.slice(-12);                       // never fall far behind
-  if (!conT) conNext();                                               // new news shows right away
+  if (!conT){                                                         // new news shows right away…
+    const wait = conHold - Date.now();                                //   …unless a mood is still being read
+    if (wait > 0) conT = setTimeout(conNext, wait); else conNext();
+  }
 }
 // nothing new for a while: the console invites anyone on the Wi-Fi to open the deck
 // (Safari on an iPhone too). Anything new takes the line back at once.
@@ -1758,8 +1762,11 @@ function conNext(){
     if (el.animate) conAnim = el.animate([{transform: "translateX(0)"}, {transform: `translateX(${-one}px)`}],
                                          {duration: one / 45 * 1000, iterations: Infinity, delay: 800});
   }
+  // the Auto-DJ's moods (and the invitation) stay at least 3 s, so they can be read
+  const keep = l.k === "dj" || l.k === "cast" ? 3000 : 0;
+  conHold = Date.now() + keep;
   // the next waiting line: fast when many came together, otherwise after a moment to read this one
-  conT = conQ.length ? setTimeout(conNext, conQ.length > 4 ? 350 : 1600) : null;
+  conT = conQ.length ? setTimeout(conNext, Math.max(keep, conQ.length > 4 ? 350 : 1600)) : null;
 }
 
 async function poll(){
