@@ -509,13 +509,16 @@ html.lite #narr.talk{box-shadow:none}
    Fonts already on the device (Consolas, Lucida Console, Courier, Android's monospace): nothing to download. */
 #console{flex:none;margin-top:5px;padding:0 8px;height:18px;border-radius:6px;background:rgba(0,0,0,.45);
   font:600 12px/18px Consolas,"Lucida Console","Cascadia Mono","Courier New","Droid Sans Mono",monospace;letter-spacing:.2px;
-  color:#39ff14;text-shadow:0 0 4px rgba(57,255,20,.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  color:#39ff14;text-shadow:0 0 4px rgba(57,255,20,.55);white-space:nowrap;overflow:hidden;display:flex;gap:7px}
 #console[hidden]{display:none}
-#console b{color:#7dff6a;font-weight:700}
+#console b{color:#7dff6a;font-weight:700;flex:none}
+/* a long line slides like a marquee (a transform: the GPU moves it, nothing is redrawn) */
+#conwin{flex:1;min-width:0;overflow:hidden}
+#conline{display:inline-block;white-space:nowrap;will-change:transform}
 #console .w{color:#ffd23f;text-shadow:0 0 4px rgba(255,210,63,.5)}
-#console::after{content:"█";margin-left:3px;animation:concur 1s steps(1) infinite}
+#conline::after{content:"█";margin-left:3px;animation:concur 1s steps(1) infinite}
 @keyframes concur{50%{opacity:0}}
-@media (prefers-reduced-motion:reduce){#console::after{animation:none}}
+@media (prefers-reduced-motion:reduce){#conline::after{animation:none}}
 html.night #console{color:#ddd;text-shadow:none} html.night #console b{color:#fff}
 @media (min-width:1500px) and (min-height:760px){#console{font-size:14px;height:20px;line-height:20px}}
 /* what Auto-DJ picked: one line, never taller than the bar */
@@ -792,7 +795,7 @@ html.djon #djbtn,html.djon #djbtn::after{animation:none}
       <span id="volv" style="width:28px;text-align:right;font-size:13px">0</span>
       <button class="vb" id="vup" aria-label="Subir volumen">+</button></span><button id="ainfo" title="Quién es este artista: integrantes y una breve reseña" aria-label="Información del artista" hidden>i</button></div>
   </div>
-  <div id="console" hidden title="Consola: lo que IsmaVibe hace por dentro (se apaga en Configuración → Efectos visuales)"><b>console:~$</b> <span id="conline">listo</span></div>
+  <div id="console" hidden title="Consola: lo que IsmaVibe hace por dentro (se apaga en Configuración → Efectos visuales)"><b>console:~$</b><span id="conwin"><span id="conline">listo</span></span></div>
 </div>
 
 <div id="artcard" role="dialog" aria-label="Información del artista"><div class="ac" id="acbody"></div></div>
@@ -1708,7 +1711,7 @@ setTimeout(beat, 8000); setInterval(beat, 3600000);
 // ---- the console: one line that shows what the engine is doing. The lines ride on the
 // regular poll (?con=last number); they are shown one after another, quickly when many arrive.
 const CON = (() => { try { return localStorage.getItem("vdConsole") !== "off"; } catch(e){ return true; } })();
-let conSeq = -1, conQ = [], conT = null;
+let conSeq = -1, conQ = [], conT = null, conCur = null, conReplay = false;
 if (CON) $("#console").hidden = false;
 function conFeed(c){
   if (!c) return;
@@ -1716,16 +1719,35 @@ function conFeed(c){
   conSeq = c.seq;
   conQ.push(...c.lines);
   if (conQ.length > 12) conQ = conQ.slice(-12);                       // never fall far behind
+  if (conReplay && conQ.length){ clearTimeout(conT); conT = null; }   // the same line was only replaying
   if (!conT) conNext();
 }
 function conNext(){
-  const l = conQ.shift();
-  if (!l){ conT = null; return; }
+  let l = conQ.shift();
+  conReplay = !l;
+  if (!l){
+    if (!conCur || !conCur.long){ conT = null; return; }
+    l = conCur;                                   // nothing new: a long line keeps going round
+  }
+  conCur = l;
   const d = new Date(l.t * 1000), hh = n => String(n).padStart(2, "0");
   const el = $("#conline");
   el.textContent = `${hh(d.getHours())}:${hh(d.getMinutes())}:${hh(d.getSeconds())}  ${window.VDLANG === "en" ? l.en : l.es}`;
   el.className = l.k === "warn" ? "w" : "";
   $("#console").title = el.textContent;
+  el.style.transition = "none"; el.style.transform = "translateX(0)";
+  // too long for the line: after a short pause it slides left until the end shows, then the next one
+  const over = el.scrollWidth - $("#conwin").clientWidth;
+  l.long = over > 4;
+  if (over > 4 && conQ.length <= 4){
+    const secs = over / 70;                                    // ~70 px per second, easy to read
+    conT = setTimeout(() => {
+      el.style.transition = `transform ${secs}s linear`;
+      el.style.transform = `translateX(${-over}px)`;
+      conT = setTimeout(conNext, secs * 1000 + 1400);
+    }, 900);
+    return;
+  }
   conT = setTimeout(conNext, conQ.length > 4 ? 350 : 1200);
 }
 

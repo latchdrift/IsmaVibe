@@ -144,6 +144,7 @@ class Lyrics:
         with self._lock:
             hit = self._cache.get(k)
         if hit and (hit.get("status") != "none" or time.time() - hit.get("at", 0) < NOT_FOUND_RETRY):
+            _said(hit, artist, title, True)
             return hit
         say(f"📝 Buscando la letra de {artist} – {title} en LRCLIB…", f"📝 Looking up the lyrics of {artist} – {title} on LRCLIB…")
         try:
@@ -161,6 +162,7 @@ class Lyrics:
         else:
             out = {"status": "plain", "plain": rec.get("plainLyrics") or ""}
         out["at"] = int(time.time())
+        _said(out, artist, title, False)
         with self._lock:
             self._cache[k] = out
             if len(self._cache) > 2000:
@@ -168,6 +170,22 @@ class Lyrics:
                     self._cache.pop(old, None)
             self._save()
         return out
+
+
+def _said(out: dict, artist: str, title: str, saved: bool) -> None:
+    """The console line: what kind of lyrics, and where they come from."""
+    st = out.get("status")
+    es = {"synced": "sincronizada línea por línea", "plain": "sin tiempos (texto corrido)",
+          "instrumental": "instrumental, sin letra", "none": "no está"}.get(st, st)
+    en = {"synced": "synced line by line", "plain": "plain text (no timing)",
+          "instrumental": "instrumental, no lyrics", "none": "not found"}.get(st, st)
+    w_es = " (guardada en este equipo)" if saved else ""
+    w_en = " (saved on this device)" if saved else ""
+    if st == "none":
+        say(f"📝 Letra de {artist} – {title}: no está en LRCLIB.net", f"📝 Lyrics of {artist} – {title}: not on LRCLIB.net")
+        return
+    say(f"📝 Letra de {artist} – {title}: {es}, de LRCLIB.net{w_es}",
+        f"📝 Lyrics of {artist} – {title}: {en}, from LRCLIB.net{w_en}")
 
 
 class DemoLyrics:

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.3 · Minor adjustments
+
+- **Console: long lines slide like a marquee.** A line that doesn't fit no longer ends in "…": after a short pause it slides left until its end shows, and while nothing new happens it keeps going round. When many lines arrive together they still pass quickly. Performance: the slide is a transform the GPU moves (nothing is redrawn).
+- **Console: where the lyrics come from.** With lyrics mode on, the console says what kind of lyrics a song has (synced line by line, plain text, instrumental or not found), that they come from LRCLIB.net, and whether they were already saved on this device. Performance: none.
+
 ## 0.14.2
 
 - **🖥 The console, for the curious.** A line under everything, in green terminal letters, that shows what IsmaVibe is doing under the hood as it happens: the song that starts playing, where each BPM and key come from (Deezer by ISRC, GetSongBPM, or estimated by listening to the 30 s preview), the genre and its sources (Deezer, MusicBrainz), the search for records with the same vibe on TIDAL's radio and how many songs were scored (and the best one), what the Auto-DJ picked and where it put it, the narrator's and the artist card's lookups, the lyrics search, and the engine's own notices and warnings (in yellow). On by default; turn it off per screen in *Settings → Visual effects → Console*. Performance: on the server, each line is a few bytes in a list of the last 200 (tens of KB at most); on the network, the new lines ride on the deck's usual 2-second request (nothing extra when nothing happens); on screen, one line of text updated at most about 3 times a second and a blinking cursor (an opacity animation the GPU handles). Fonts already on the device, nothing to download.
