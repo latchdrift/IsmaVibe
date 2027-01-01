@@ -158,13 +158,19 @@ class DemoTidal:
         return [dict(t) for k, t in TRACKS.items() if k != str(tid)][:limit]
 
     def search_track(self, artist, title):
-        return None
+        return next((dict(t) for t in TRACKS.values() if t["title"] == title), None)
 
     def search_tracks(self, query, limit=10):
         import time
         time.sleep(.3)
         q = (query or "").lower()
         return [dict(t) for t in TRACKS.values() if t["artist"].lower() == q][:limit]
+
+
+def demo_epic():
+    """Demo mode: some of the demo songs play the part of anthems."""
+    time.sleep(1)
+    return [(TRACKS[i]["artist"], TRACKS[i]["title"]) for i in ("1002", "1005", "1006", "1008", "1009", "1012")]
 
 
 def demo_artists(cc):

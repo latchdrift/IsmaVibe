@@ -24,4 +24,7 @@
     <string name="where_ytmusic">YouTube Music here</string>
     <string name="where_pear">Pear on the PC</string>
     <string name="starting">Starting IsmaVibe…</string>
+    <string name="tone_light">bright keys</string>
+    <string name="tone_dark">dark keys</string>
+    <string name="epic_on">anthems only</string>
 </resources>

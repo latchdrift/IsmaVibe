@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ipaddress
+import itertools
 import json
 import re
 import logging
@@ -25,9 +26,10 @@ from .lyrics import DemoLyrics, Lyrics
 from .genres import DemoGenres, Genres
 from .autodj import AutoDJ
 from .heartbeat import Heartbeat
+from .epic import KEY as EPIC, EpicFinder, song_key
 from .explore import CountryExplorer
 from .favorites import Favorites
-from .vibe import annotate, camelot
+from .vibe import TONES, annotate, camelot, tone
 from .genres import family_label, genre_fit
 from .artist_info import ArtistInfo, DemoArtistInfo
 from . import tv_audio
@@ -141,6 +143,12 @@ class Engine:
         self._fam_busy = False
         self.filter = "all"         # Todo / Mantener / Subir / Bajar, shared by every deck
         self.country_filter = ""    # "" = every country; "CO", "PR"… = only artists from there
+        self.tone_filter = ""       # "" = any key; "light" = only major keys, "dark" = only minor
+        self.epic_on = False        # only anthems (see epic.py)
+        self._tone_more: dict[str, list] = {}   # second-hop songs found for a song, when its radio had too few
+        self._tone_tried: set = set()
+        self._tone_busy = 0
+        self._seen: dict[str, dict] = {}        # songs with a known key from this session: Auto-DJ's reserve
         self._match_busy = 0
         self._match_pool = ThreadPoolExecutor(max_workers=2)
         self._last_built = {}
@@ -159,6 +167,9 @@ class Engine:
         self.filter = cfg.get("filter") if cfg.get("filter") in FILTERS else "all"
         cc = str(cfg.get("country_filter") or "").upper()   # not "country": that one is TIDAL's market
         self.country_filter = cc if len(cc) == 2 and cc.isalpha() else ""
+        self.tone_filter = cfg.get("tone_filter") if cfg.get("tone_filter") in TONES else ""
+        self.epic_on = cfg.get("epic") is True
+        self._seen, self._tone_more, self._tone_tried = {}, {}, set()
         base = Path(self.cfg_path).parent if getattr(self, "cfg_path", None) else Path.home()
         self.mode = player_mode(cfg)
         old = self.bridge
@@ -258,6 +269,12 @@ class Engine:
                                         artist_source=demo_artists if self.demo else None)
         if self.country_filter:
             self.explorer.start(self.country_filter)
+        if self.demo:
+            from .demo import demo_epic
+        self.epic = EpicFinder(self.tidal, self._enrich, None if self.demo else base / "vibedeck-epic.json",
+                               on_progress=self._explored, song_source=demo_epic if self.demo else None)
+        if self.epic_on:
+            self.epic.start()
         self.n = int(cfg.get("suggestions", 8))
         self.auto_match = bool(cfg.get("auto_match", True))
         with self._lock:
@@ -323,6 +340,15 @@ class Engine:
         cur = built.get("current") or {}
         todo = [cur] if (self._unmatched(cur) and not f.has_estimate(cur) and fresh(cur)) else []
         todo += [i for i in built.get("items") or [] if self._unmatched(i) and not f.has_estimate(i) and fresh(i)]
+        if self.tone_filter and not self.epic_on and not self.country_filter:
+            # strict tone: a song without a key can't get in, so listen to a few of them,
+            # only while the screen isn't full (each rebuild comes back here for more)
+            pool = built.get("_pool") or []
+            if sum(tone(i.get("camelot")) == self.tone_filter for i in pool) < self.n:
+                have = {id(i) for i in todo}
+                more = (i for i in pool if not i.get("camelot") and id(i) not in have
+                        and not f.has_estimate(i) and fresh(i))
+                todo += list(itertools.islice(more, 4))
         if len(tried) > 2000:
             for k in sorted(tried, key=tried.get)[:1000]:
                 tried.pop(k, None)
@@ -387,6 +413,7 @@ class Engine:
         # after caching: a quick estimate job must be able to drop this entry
         self._after_build(key, res)
         self._schedule_families(res)
+        self._widen_tone(key, res)
         return res
 
     def _exclude(self, st, items):
@@ -424,7 +451,10 @@ class Engine:
             if tid and self.tidal.enabled:
                 info = self.tidal.get_track(tid) or {}
                 current.update({k: info.get(k) for k in ("bpm", "key", "key_scale", "tags", "cover", "isrc")})
-                items = self._exclude(st, self.tidal.similar(tid, limit=self.n * 3))
+                items = self._exclude(st, self.tidal.similar(tid, limit=self.n * (5 if self.tone_filter else 3)))
+                have = {i.get("id") for i in items}
+                items += [dict(t) for t in self._exclude(st, self._tone_more.get(self._key(st), [])
+                          if self.tone_filter else []) if t.get("id") not in have]
                 self._enrich([current] + items)
                 pool = annotate(current, items)
                 items = pool[: self.n]
@@ -454,6 +484,11 @@ class Engine:
         current["camelot"] = current.get("camelot") or camelot(current.get("key"), current.get("key_scale"))
         pool = locals().get("pool") or items
         self._mark_families(current, pool)
+        for i in pool:
+            if i.get("id") and tone(i.get("camelot")):
+                self._seen[i["id"]] = i
+        while len(self._seen) > 300:
+            self._seen.pop(next(iter(self._seen)))
         return {"source": src, "items": items, "current": current, "message": "", "_pool": pool}
 
     def notice(self) -> dict:
@@ -490,6 +525,7 @@ class Engine:
                 "title": st.get("title", ""), "artist": st.get("artist", ""),
                 "playing": st.get("state") in ("PLAYING", "TRANSITIONING"),
                 "autodj": adj, "filter": self.filter, "country": self.country_filter,
+                "tone": self.tone_filter, "epic": self.epic_on,
                 "next": nxt, "next_by": by, "art": st.get("art", "") if st.get("title") else "",
                 # for the narrator in the Android service (it keeps time while the app is in the background)
                 "key": f"{st.get('artist', '')}|{st.get('title', '')}" if st.get("title") else "",
@@ -889,6 +925,103 @@ class Engine:
             t["gfit"] = None
         return ranked
 
+    # ---------------------------------------------------- tone and epic filters
+    def _filter_changed(self):
+        """A strict filter changed: forget what was built or picked with the old one."""
+        with self._lock:
+            self._cache.clear()
+        self._notice_pick = None
+        self._ahead = None
+        self.match_rev += 1
+
+    def set_tone(self, value: str) -> str:
+        if value not in TONES:
+            raise ValueError("tone must be light, dark or empty")
+        self.tone_filter = value
+        self._tone_tried = set()
+        self._est_tried = {}
+        remember(self, "tone_filter", value)
+        self._filter_changed()
+        return value
+
+    def set_epic(self, on: bool) -> bool:
+        self.epic_on = bool(on)
+        remember(self, "epic", self.epic_on)
+        if self.epic_on and getattr(self, "epic", None):
+            self.epic.start()
+        self._filter_changed()
+        return self.epic_on
+
+    def in_tone(self, items: list) -> list:
+        """Strict: a song with another tone, or whose key nobody knows, stays out."""
+        if not self.tone_filter:
+            return list(items)
+        return [i for i in items if tone(i.get("camelot")) == self.tone_filter]
+
+    def _unplayed(self, tracks: list, cur: dict) -> list:
+        played = set(self.history)
+        try:
+            played |= set(self.bridge.queue_ids())
+        except Exception:  # noqa: BLE001
+            pass
+        sig = _sig(cur.get("title", ""), cur.get("artist", ""))
+        return [t for t in tracks if t.get("id") not in played
+                and _sig(t.get("title", ""), t.get("artist", "")) != sig]
+
+    def epic_items(self, res: dict) -> list[dict]:
+        """The anthems, closest to the playing song first; with a country picked, only from there."""
+        cur = res.get("current") or {}
+        tracks = self.epic.tracks(EPIC)
+        known, ids = self.epic.keys(), {t.get("id") for t in tracks}
+        tracks += [dict(i) for i in res.get("_pool") or [] if i.get("id") not in ids
+                   and song_key(i.get("artist", ""), i.get("title", "")) in known]
+        tracks = self._unplayed(tracks, cur)
+        g = getattr(self, "genres", None)
+        for t in tracks:
+            t["epic"], t["gfit"] = True, None
+            if g and hasattr(g, "country_cached") and not t.get("country"):
+                t["country"] = g.country_cached(t.get("artist", ""))
+        if self.country_filter:
+            tracks = [t for t in tracks if t.get("country") == self.country_filter]
+        return annotate(cur, tracks) if cur.get("title") else tracks
+
+    def tone_reserve(self, cur: dict) -> list[dict]:
+        """Songs in the chosen tone seen earlier this session, when this song's radio has none."""
+        return annotate(cur, [dict(i) for i in self._unplayed(self.in_tone(list(self._seen.values())), cur)])
+
+    def _widen_tone(self, key: str, res: dict):
+        """Too few songs in the chosen tone: ask for the radio of the closest ones
+        that do have it (once per song, in the background)."""
+        if not self.tone_filter or self.epic_on or self.country_filter or res.get("source") not in ("tidal", "ytmusic"):
+            return
+        mine = self.in_tone(res.get("_pool") or [])
+        mark = (key, self.tone_filter)
+        if len(mine) >= self.n or not mine or mark in self._tone_tried:
+            return
+        self._tone_tried.add(mark)
+        seeds = [i["id"] for i in mine[:2] if i.get("id")]
+        self._tone_busy += 1
+
+        def run():
+            try:
+                more, seen = [], set()
+                for s in seeds:
+                    for t in self.tidal.similar(s, limit=self.n * 3):
+                        if t.get("id") and t["id"] not in seen:
+                            seen.add(t["id"])
+                            more.append(t)
+                self._tone_more[key] = more
+                while len(self._tone_more) > 30:
+                    self._tone_more.pop(next(iter(self._tone_more)))
+            except Exception as e:  # noqa: BLE001
+                log.info("could not widen the search for this tone: %s", e)
+            finally:
+                self._tone_busy -= 1
+                with self._lock:
+                    self._cache.pop(key, None)
+                self.match_rev += 1
+        self._pool.submit(run)
+
     def view(self, res: dict) -> dict:
         """What the deck gets: the country filter applied over the whole radio
         pool (only 6-8 records fit on screen), the countries in it, no pool."""
@@ -900,12 +1033,27 @@ class Engine:
                 counts[i["country"]] = counts.get(i["country"], 0) + 1
         out["countries"] = sorted(([c, n] for c, n in counts.items()), key=lambda x: (-x[1], x[0]))
         out["country"] = self.country_filter
+        out["tone"], out["epic"] = self.tone_filter, self.epic_on
+        tones = [tone(i.get("camelot")) for i in pool]
+        out["tones"] = {"light": tones.count("light"), "dark": tones.count("dark"), "unknown": tones.count(None)}
+        ok = res.get("source") not in ("none", "error")
+        if ok and self.epic_on:
+            out["items"] = self.in_tone(self.epic_items(res))[: self.n]
+            if not out["items"]:
+                busy = self.epic.status(EPIC).get("phase") in ("artists", "songs")
+                out["message"] = ("Reuniendo himnos…" if busy else "No hay himnos que cumplan con estos filtros.")
+            return out
+        if ok and self.tone_filter and not self.country_filter:
+            out["items"] = self.in_tone(pool)[: self.n]
+            if not out["items"]:
+                out["message"] = ("Buscando canciones con ese tono…" if self._tone_busy or self._match_busy
+                                  else "Nada con ese tono en la radio de esta canción.")
         if self.country_filter and res.get("source") not in ("none", "error"):
-            explored = self.explore_items(res)
+            explored = self.in_tone(self.explore_items(res))
             if explored:
                 out["items"] = explored[: self.n]
             else:
-                out["items"] = [i for i in pool if i.get("country") == self.country_filter][: self.n]
+                out["items"] = self.in_tone([i for i in pool if i.get("country") == self.country_filter])[: self.n]
                 busy = (self.explorer.status(self.country_filter).get("phase") in ("artists", "songs", "bpm")
                         if getattr(self, "explorer", None) else False)
                 if not out["items"]:
@@ -1065,6 +1213,8 @@ def make_handler(engine: Engine):
                               next=[dict(n, art=proxy_art(n.get("art", ""))) for n in st.get("next", [])],
                               autodj=engine.autodj.status() if engine.autodj else None,
                               match=engine.match_status(), filter=engine.filter, country=engine.country_filter,
+                              tone=engine.tone_filter, epic=engine.epic_on,
+                              epic_job=engine.epic.status(EPIC) if engine.epic_on else {},
                               explore=engine.explorer.status(engine.country_filter) if getattr(engine, "explorer", None) else {},
                               fav_rev=engine.favorites.rev if getattr(engine, "favorites", None) else 0,
                               mode=engine.mode,
@@ -1186,6 +1336,10 @@ def make_handler(engine: Engine):
                     return self._json(engine.set_match(bool(b.get("on"))))
                 if u.path == "/api/country":
                     return self._json({"country": engine.set_country(str(b.get("country") or ""))})
+                if u.path == "/api/tone":
+                    return self._json({"tone": engine.set_tone(str(b.get("tone") or ""))})
+                if u.path == "/api/epic":
+                    return self._json({"epic": engine.set_epic(b.get("on") is True)})
                 if u.path == "/api/filter":
                     return self._json({"filter": engine.set_filter(str(b.get("filter", "")))})
                 if u.path == "/api/android":

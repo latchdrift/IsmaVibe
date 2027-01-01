@@ -147,6 +147,16 @@ select{background:var(--panel);color:var(--txt);border:1px solid var(--line);bor
 /* bottom */
 .qbar{flex:none;display:flex;align-items:center;gap:10px;margin-top:6px;min-height:46px;overflow:hidden}
 #ctry{flex:none;max-width:190px;height:38px;border-radius:12px;padding:0 8px;font-size:14px}
+/* strict filters: major keys / any / minor keys, and only anthems */
+.seg.tone{flex:none}
+.seg.tone button,#epic{display:flex;align-items:center;gap:6px;height:32px}
+.seg.tone button.on[data-t=light]{background:#ffc94a;color:#2a1a00}
+.seg.tone button.on[data-t=dark]{background:#4b3fa8;color:#fff}
+#epic{flex:none;height:38px;padding:0 12px;border-radius:12px;background:rgba(255,255,255,.06);font-size:13px;font-weight:600;color:var(--mut)}
+#epic.on{background:linear-gradient(90deg,var(--acc),var(--acc2));color:#fff}
+/* the room follows the tone (the app's own colors only: a picked palette or night mode wins) */
+html[data-tone=light]:not([data-theme]):not(.night){--tint1:rgba(255,176,46,.34);--tint2:rgba(255,120,60,.26);--litebg:#4a3212;--litebg2:#20150a}
+html[data-tone=dark]:not([data-theme]):not(.night){--tint1:rgba(58,40,150,.36);--tint2:rgba(16,30,92,.42);--litebg:#171238;--litebg2:#0a0818}
 /* explore a country: a glowing, blinking notice while IsmaVibe gathers that country's music */
 #explore{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:12px;
   max-width:min(92%,620px);padding:10px 18px 12px 14px;border-radius:18px;background:rgba(12,12,18,.86);
@@ -475,7 +485,12 @@ html.lite #narr.talk{box-shadow:none}
   .qbar::before{content:"";order:3;flex-basis:100%;height:0}
   .qbar .seg.vibe{order:1;flex:1 1 0;min-width:0;padding:2px}
   .qbar .seg.vibe button{flex:1 1 0;min-width:0;padding:5px 2px;font-size:12px;overflow:hidden;text-overflow:ellipsis}
-  #ctry{order:2;flex:0 0 112px;max-width:112px;width:112px;height:34px;font-size:13px}
+  #ctry{order:2;flex:0 0 84px;max-width:84px;width:84px;height:34px;font-size:13px}
+  .qbar .seg.tone{order:2;flex:none;padding:2px}
+  .qbar .seg.tone button{flex:none;padding:5px 6px;height:30px;font-size:14px}
+  .qbar .seg.tone button span,#epic span{display:none}
+  #epic{order:2;height:34px;padding:0 8px;font-size:15px}
+  .qbar{column-gap:6px}
   #qbtn,#adjlast,.qbar .qrow{order:4}
   /* compact player so the volume always fits */
   .transport{margin-top:6px;padding:8px 12px 10px;gap:4px}
@@ -493,6 +508,7 @@ html.lite #narr.talk{box-shadow:none}
   .seek{padding:6px 0}
   .vb{height:32px;width:32px;font-size:19px}
 }
+@media (max-width:380px){ #ctry{flex-basis:58px;width:58px;max-width:58px} .qbar .seg.vibe button{font-size:11px} }
 /* narrow phones or big system fonts: everything in the player still fits the card */
 @media (max-width:400px){
   .led{width:auto;min-width:44px}
@@ -670,6 +686,12 @@ html.djon #djbtn,html.djon #djbtn::after{animation:none}
       <button data-f="up">Subir ⇧</button>
       <button data-f="down">Bajar ⇩</button>
     </div>
+    <div class="seg tone vibe" id="tone" role="group" aria-label="Tono">
+      <button data-t="light" title="Solo tonos luminosos (mayores)">☀️<span>Luz</span></button>
+      <button data-t="" class="on" title="Cualquier tono" style="font-size:20px">◐</button>
+      <button data-t="dark" title="Solo tonos oscuros (menores)">🌑<span>Sombra</span></button>
+    </div>
+    <button id="epic" class="vibe" type="button" aria-pressed="false" title="Solo himnos: canciones épicas que se cantan entre todos">🏟️<span>Épica</span></button>
     <select id="ctry" class="vibe" title="Elige un país: IsmaVibe busca su música y pone primero la que más se parece a lo que suena" aria-label="País"><option value="">🌎 Todos</option></select>
     <div id="qbtn" role="button" tabindex="0" title="Ver la cola completa"><h3>En cola</h3><span id="qcount" hidden></span></div><span id="adjlast"></span>
     <div class="qrow" id="queue"></div>
@@ -742,6 +764,10 @@ html.djon #djbtn,html.djon #djbtn::after{animation:none}
   <div class="gg">
     <div class="gi"><div class="sym"><span class="chip">Subir ⇧</span></div>
       <p><b>Todo / Mantener / Subir / Bajar</b> resalta los discos con esa energía y apaga los demás, sin moverlos de su sitio. <b>Mantener</b> además se queda en el mismo tipo de música (o uno vecino: rock con metal, salsa con merengue…), y el Auto-DJ también lo respeta.</p></div>
+    <div class="gi"><div class="sym"><span class="chip">☀️ ◐ 🌑</span></div>
+      <p><b>Luz / Sombra</b>: solo canciones en tono mayor (luminoso) o solo en tono menor (oscuro). Es estricto: si no se conoce la tonalidad, la canción no entra, y el Auto-DJ también lo cumple. El tono no siempre es el ánimo de la letra.</p></div>
+    <div class="gi"><div class="sym"><span class="chip">🏟️</span></div>
+      <p><b>Épica</b>: solo himnos, las canciones que se cantan entre todos. Salen de una lista base y de listas públicas de Deezer en las que coinciden varias personas. Se combina con Luz, Sombra y País.</p></div>
     <div class="gi"><div class="sym"><span class="chip" style="font:italic 700 14px Georgia,serif">i</span></div>
       <p><b>Info del artista</b>: junto al nombre de quien suena. Muestra los integrantes de la banda (Wikidata) y una breve reseña de Wikipedia, con el enlace al artículo.</p></div>
     <div class="gi"><div class="sym"><span class="chip">🌎</span></div>
@@ -896,7 +922,8 @@ function chips(t, withEnergy){
   const out = [];
   const est = t.est ? " est" : "", tip = t.est ? ` title="Estimado escuchando la muestra de 30 s de Deezer (manual matching)"` : "";
   if (t.bpm) out.push(`<span class="chip${est}"${tip}>${t.est ? "~" : ""}${Math.round(showBpm(t.bpm))} BPM</span>`);
-  if (t.camelot) out.push(`<span class="chip k${est}"${tip}>${t.est ? "~" : ""}${esc(t.camelot)}</span>`);
+  const ke = t.est || t.est_key;
+  if (t.camelot) out.push(`<span class="chip k${ke ? " est" : ""}"${tip}>${ke ? "~" : ""}${esc(t.camelot)}</span>`);
   if (t.title && !t.bpm && !t.camelot)
     out.push(`<span class="chip nd" title="Sin BPM ni tonalidad en Deezer / GetSongBPM para esta canción">unmatched</span>`);
   if (withEnergy && t.energy) out.push(`<span class="chip ${t.energy}">${arrow(t.energy)}</span>`);
@@ -1588,6 +1615,7 @@ async function poll(){
       matchRev = S.match.rev;
     }
     if (S.filter && S.filter !== filter && Date.now() - filterAt > 4000) setFilter(S.filter, false);   // another deck changed it
+    syncStrict();
     if ((S.country || "") !== country && Date.now() - countryAt > 4000){ setCountry(S.country, false); softReload(); }
     const key = S.tidal_id || (S.artist + "|" + S.title);
     if (key !== lastKey && S.title){ const first = lastKey === null; lastKey = key; loadSugg(false); loadGenre(); if (lyricsOn) loadLyrics(); narrNewSong(first); }
@@ -2134,6 +2162,27 @@ let filterAt = 0;
 function setFilter(f, tell){
   filter = f; [...$("#seg").children].forEach(x => x.classList.toggle("on", x.dataset.f === f)); applyFilter();
   if (tell){ filterAt = Date.now(); api("/api/filter", {filter: f}).catch(() => {}); }   // Auto-DJ follows it too
+}
+// ---- strict filters: one tone only, anthems only. The server applies them, and the Auto-DJ obeys them too
+let tone = "", epic = false, strictAt = 0;
+function paintStrict(){
+  [...$("#tone").children].forEach(x => x.classList.toggle("on", x.dataset.t === tone));
+  $("#epic").classList.toggle("on", epic); $("#epic").setAttribute("aria-pressed", epic);
+  if (tone) document.documentElement.dataset.tone = tone; else delete document.documentElement.dataset.tone;
+}
+async function setStrict(path, body, msg){
+  strictAt = Date.now(); paintStrict(); toast(msg, 3000);
+  try { await api(path, body); await softReload(); } catch(e){ toast(e.message); }
+}
+$("#tone").onclick = e => {
+  const b = e.target.closest("button"); if (!b || b.dataset.t === tone) return;
+  tone = b.dataset.t;
+  setStrict("/api/tone", {tone}, {light: "☀️ Solo tonos luminosos", dark: "🌑 Solo tonos oscuros"}[tone] || "Todos los tonos");
+};
+$("#epic").onclick = () => { epic = !epic; setStrict("/api/epic", {on: epic}, epic ? "🏟️ Solo himnos para cantar entre todos" : "Modo épico apagado"); };
+function syncStrict(){                                       // another deck changed them
+  if (S.tone == null || Date.now() - strictAt < 4000 || (S.tone === tone && !!S.epic === epic)) return;
+  tone = S.tone; epic = !!S.epic; paintStrict(); softReload();
 }
 $("#seg").onclick = e => { const b = e.target.closest("button"); if (b) setFilter(b.dataset.f, true); };
 $("#stage").onclick = e => {

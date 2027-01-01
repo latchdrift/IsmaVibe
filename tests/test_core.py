@@ -1,3 +1,4 @@
+import pytest
 import json
 import time
 """Offline tests: no speakers or network needed (python -m pytest tests)."""
@@ -2237,3 +2238,123 @@ def test_install_number_kept_from_the_start_for_about(tmp_path):
     assert p.exists() and len(hb.install_id) == 16
     assert Heartbeat(p, "sonos", "0.13.1").install_id == hb.install_id      # same number after a restart
     assert hb.install_id in hb.due()["url"]                                 # and it's the one that's counted
+
+
+# ------------------------------------------------------------ strict filters: tone and epic
+def _tone_engine(pool, **kw):
+    from vibedeck import server
+
+    class Bridge:
+        def queue_ids(self): return set()
+    eng = server.Engine(Bridge(), None, None, n_suggestions=kw.get("n", 8))
+    eng.cfg = {}
+    return eng, {"source": "tidal", "items": pool[:2], "_pool": pool, "current": {"title": "x", "artist": "y"}, "message": ""}
+
+
+def _s(i, cam, **kw):
+    return dict({"id": i, "title": f"Song {i}", "artist": f"Band {i}", "camelot": cam, "match": 80, "energy": "same"}, **kw)
+
+
+def test_tone_is_strict_and_unknown_keys_stay_out():
+    from vibedeck.vibe import tone
+    assert [tone(c) for c in ("8B", "12A", None, "")] == ["light", "dark", None, None]
+    eng, res = _tone_engine([_s("1", "8A"), _s("2", None), _s("3", "8B"), _s("4", "9B")])
+    eng.set_tone("light")
+    v = eng.view(res)
+    assert [i["id"] for i in v["items"]] == ["3", "4"] and v["tones"] == {"light": 2, "dark": 1, "unknown": 1}
+    eng.set_tone("dark")
+    assert [i["id"] for i in eng.view(res)["items"]] == ["1"]
+    eng.set_tone("")
+    assert [i["id"] for i in eng.view(res)["items"]] == ["1", "2"]
+    with pytest.raises(ValueError):
+        eng.set_tone("blue")
+
+
+def test_autodj_never_breaks_the_tone_and_uses_the_reserve():
+    from vibedeck.autodj import AutoDJ
+    eng, res = _tone_engine([_s("1", "8A", match=99), _s("3", "8B", match=40)])
+    eng.suggestions = lambda st: res
+    dj = AutoDJ(eng)
+    eng.set_tone("light")
+    assert dj._pick({"artist": "y"})["id"] == "3"           # lower match, right tone
+    res["_pool"] = res["items"] = [_s("1", "8A", match=99), _s("2", None)]
+    assert dj._pick({"artist": "y"}) is None and "tone" in dj.last_error
+    eng._seen = {"9": _s("9", "5B"), "8": _s("8", "5A")}
+    assert dj._pick({"artist": "y"})["id"] == "9"           # seen earlier this session
+    eng.history = ["9"]
+    assert dj._pick({"artist": "y"}) is None                # already played
+    eng.history, eng.country_filter = [], "CO"
+    eng.explore_items = lambda r: [_s("c1", "8A"), _s("c2", "8B")]
+    assert dj._pick({"artist": "y"})["id"] == "c2"
+
+
+def test_tone_widens_the_search_once():
+    import time
+    calls = []
+
+    class Cat:
+        def similar(self, tid, limit=20):
+            calls.append(tid)
+            return [_s("n1", "8B")]
+    eng, res = _tone_engine([_s("1", "8A"), _s("3", "8B")])
+    eng.tidal = Cat()
+    eng.set_tone("light")
+    eng._widen_tone("k", res)
+    for _ in range(100):
+        if not eng._tone_busy:
+            break
+        time.sleep(.01)
+    eng._widen_tone("k", res)
+    assert calls == ["3"] and [t["id"] for t in eng._tone_more["k"]] == ["n1"]
+
+
+def test_key_from_listening_when_only_the_bpm_is_known(tmp_path):
+    from vibedeck.audio_features import AudioFeatures
+    f = AudioFeatures("", tmp_path / "f.json")
+    t = {"isrc": "AA", "bpm": None}
+    f._cache = {"isrc:AA": {"bpm": 120.0, "camelot": None, "t": 9e12, "v": 4},
+                "est:isrc:AA": {"bpm": 119.0, "camelot": "8B", "t": 9e12, "v": 4}}
+    f.enrich([t])
+    assert t["bpm"] == 120.0 and t["camelot"] == "8B" and t["est_key"] and not t.get("est")
+
+
+def test_epic_playlists_need_two_people_to_agree():
+    from vibedeck.epic import EpicFinder, song_key
+    assert song_key("Queen, Someone", "We Are the Champions - Remastered 2011") == song_key("Queen", "We Are The Champions")
+
+    class R:
+        def __init__(self, d): self.d = d
+        def raise_for_status(self): pass
+        def json(self): return self.d
+
+    class Http:
+        def get(self, url, params=None, timeout=0):
+            if "search" in url:
+                return R({"data": [{"id": 1, "nb_tracks": 50}, {"id": 2, "nb_tracks": 50}, {"id": 3, "nb_tracks": 2000}]})
+            both = {"title": "Anthem", "artist": {"name": "A"}}
+            return R({"data": [both, {"title": "Only " + url.split("/")[-2], "artist": {"name": "B"}}]})
+    assert EpicFinder(None, None, session=Http())._from_playlists() == [("A", "Anthem")]
+
+
+def test_epic_mode_in_the_deck_and_autodj():
+    import time
+    from pathlib import Path
+    from vibedeck import server
+    eng, srv = server.build(server.load_config(Path("/nonexistent.json")) | {"port": 0, "host": "127.0.0.1"}, demo=True)
+    try:
+        eng.set_epic(True)
+        for _ in range(200):
+            if eng.epic.status("EPIC")["phase"] == "done":
+                break
+            time.sleep(.05)
+        st = eng.bridge.state()
+        v = eng.view(eng.suggestions(st, refresh=True))
+        assert v["items"] and all(i["epic"] for i in v["items"])
+        eng.set_tone("dark")
+        v = eng.view(eng.suggestions(st, refresh=True))
+        assert v["items"] and all(i["camelot"].endswith("A") for i in v["items"])
+        p = eng.autodj._pick(st)
+        assert p["epic"] and p["camelot"].endswith("A")
+    finally:
+        eng.set_epic(False); eng.set_tone("")
+        srv.server_close()

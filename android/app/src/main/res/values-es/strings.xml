@@ -22,4 +22,7 @@
     <string name="where_ytmusic">YouTube Music aquí</string>
     <string name="where_pear">Pear en el PC</string>
     <string name="starting">Iniciando IsmaVibe…</string>
+    <string name="tone_light">tonos luminosos</string>
+    <string name="tone_dark">tonos oscuros</string>
+    <string name="epic_on">solo himnos</string>
 </resources>

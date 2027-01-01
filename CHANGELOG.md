@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **☀️ Light / 🌑 Dark: only bright or only dark keys.** A strict filter next to Raise and Lower: *Light* lets in only songs in a major key, *Dark* only songs in a minor key. A song whose key isn't known stays out, and the Auto-DJ obeys it: when a song's radio has nothing left in that tone it uses songs that came up earlier, and if there are none it queues nothing. It works on top of Keep / Raise / Lower and Country. The deck's background turns golden or violet, and in DJ mode there's a big sun or a moon. Performance: no extra CPU or GPU to filter; on the network, the radio asked for is longer (5 screens of songs instead of 3), plus two more radios per song when few fit. Songs without a key are estimated from their 30 s preview, 4 at a time and only until the screen is full, once per song (saved): that's the part a weak TV box can notice.
+- **🏟️ Epic: only anthems**, the songs everyone sings together. They come from a starter list and from public Deezer playlists (a song gets in when at least two of them have it), ranked by how well they follow what's playing. Combines with Light, Dark and Country, and in DJ mode the crowd raises its arms in front of the stage. Performance: the first time, about 90 searches in the background, a couple of minutes; then saved for two weeks. Nothing is asked until you turn it on.
+- When only the BPM of a song is known, its key can now come from listening to the preview (shown with ~).
+
 ## 0.13.1
 
 - **About shows this install's anonymous number** (the random number the active-user count uses), with the mode and version, e.g. `7a4cd88dd42a7605 · tidal 0.13.1`. It lets you recognise your own devices on the counter; it says nothing about you. The number is now saved from the first start, so the one shown is the one that's counted. Performance: none (one small request when About is drawn).

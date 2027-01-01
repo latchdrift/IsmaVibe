@@ -59,6 +59,14 @@ def camelot(key: str | None, scale: str | None) -> str | None:
     return _CAMELOT.get((note, sc))
 
 
+TONES = ("", "light", "dark")
+
+
+def tone(code: str | None) -> str | None:
+    """'light' (major key) or 'dark' (minor key) from a Camelot code; None if unknown."""
+    return {"B": "light", "A": "dark"}.get((code or "")[-1:])
+
+
 def _split(code: str):
     return int(code[:-1]), code[-1]
 

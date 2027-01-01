@@ -273,8 +273,36 @@ html.djon .app,html.djon #bg,html.djon #tint{visibility:hidden}
       VDWorld.draw(trip, {P, line, hash, W, H, ctx: cx2}, {floorY, beat, live, onBeat,
         under: Math.ceil((Math.max(innerHeight * .03, 14) + SC * 18) / SC) + 2});
     else room(cx, floorY, top, live, beat, onBeat);
+    light(cx, floorY);
     dj(f, cx, floorY, top, live, beat, onBeat);
     if (typeof front === "function") front();
+    if (typeof epic !== "undefined" && epic) crowd(live, beat);
+  }
+
+  // the chosen tone is the hour of the day: a golden sun behind the DJ, or a moonlit night
+  function light(cx, floorY){
+    const t = typeof tone !== "undefined" ? tone : "";
+    if (!t || egg) return;
+    P(0, 0, W, floorY - 4, t === "light" ? "rgba(255,170,60,.22)" : "rgba(10,6,46,.5)");
+    const r = t === "light" ? 24 : 8, x = t === "light" ? cx : Math.round(W * .2), y = t === "light" ? floorY - 46 : Math.round(floorY * .34);
+    for (let yy = -r; yy <= r; yy++){
+      const w = Math.round(Math.sqrt(r * r - yy * yy));
+      if (t === "light" && yy > 4 && yy % 5 === 0) continue;          // the sun's stripes
+      P(x - w, y + yy, 2 * w + 1, 1, t === "light" ? "#ffcf5a" : "#e8e6ff");
+    }
+  }
+
+  // epic mode: the crowd in front of the stage, arms up, all on the same beat
+  function crowd(live, beat){
+    for (let row = 0; row < 2; row++){
+      const base = H - (row ? 7 : 15), c = row ? "#1c1530" : "#3d2f66", gap = row ? 15 : 13;
+      for (let i = 0, x = row * 6 - 4; x < W + 8; i++, x += gap){
+        const up = live && ((beat + row) & 1) ? 2 : 0, y = base - (hash(i, row + 40) * 4 | 0) - up, a = hash(i, row + 50);
+        P(x + 1, y, 4, 4, c); P(x - 1, y + 5, 8, H - y, c);
+        if (a < .8){ P(x - 3, y - 4, 1, 10, c); P(x - 2, y + 5, 1, 1, c); }
+        if (a > .2){ P(x + 8, y - 4, 1, 10, c); P(x + 7, y + 5, 1, 1, c); }
+      }
+    }
   }
 
   function room(cx, floorY, top, live, beat, onBeat){

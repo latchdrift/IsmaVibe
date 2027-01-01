@@ -318,10 +318,12 @@ class AudioFeatures:
                 t["bpm"] = hit["bpm"]
             if not t.get("camelot") and hit.get("camelot"):
                 t["camelot"] = hit["camelot"]
+            est = self._cache.get("est:" + key) or {}
             if t.get("bpm") or t.get("camelot"):
+                if not t.get("camelot") and est.get("camelot"):   # BPM known, key only by listening
+                    t["camelot"], t["est_key"] = est["camelot"], True
                 filled += 1
                 continue
-            est = self._cache.get("est:" + key) or {}
             if est.get("bpm") or est.get("camelot"):  # estimated by listening
                 t["bpm"], t["camelot"], t["est"] = est.get("bpm"), est.get("camelot"), True
         return filled

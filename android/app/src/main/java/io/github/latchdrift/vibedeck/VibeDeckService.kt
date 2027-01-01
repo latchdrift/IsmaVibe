@@ -174,6 +174,11 @@ class VibeDeckService : Service() {
             "up" -> parts += getString(R.string.vibe_up)
             "down" -> parts += getString(R.string.vibe_down)
         }
+        when (n.optString("tone")) {
+            "light" -> parts += getString(R.string.tone_light)
+            "dark" -> parts += getString(R.string.tone_dark)
+        }
+        if (n.optBoolean("epic")) parts += getString(R.string.epic_on)
         val cc = n.optString("country")
         if (cc.length == 2) parts += Locale("", cc).getDisplayCountry(Locale.getDefault()).ifEmpty { cc }
         val where = when (n.optString("mode")) {

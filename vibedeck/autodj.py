@@ -115,7 +115,7 @@ class AutoDJ:
         if len(self._done_for) > 500:
             self._done_for = set(list(self._done_for)[-200:])
         if not pick:
-            if "same kind of music" not in self.last_error:
+            if not self.last_error:
                 self.last_error = "Auto-DJ: no suggestion available for this song"
             return
 
@@ -143,8 +143,22 @@ class AutoDJ:
                 seen.add(i["id"])
                 items.append(i)
         self.last_error = ""
-        if not items:
-            return None
+        # strict filters (a tone, only anthems): what doesn't fit is never queued,
+        # not even as a last resort; the deck shows why if nothing is left
+        tone = getattr(self.engine, "tone_filter", "")
+        if getattr(self.engine, "epic_on", False):
+            items = [i for i in self.engine.in_tone(self.engine.epic_items(res))
+                     if i.get("id") and i["id"] not in in_queue]
+            pick = self._choose(st, res, items)
+            if not pick:
+                self.last_error = "Auto-DJ: no anthem fits these filters yet"
+            return pick
+        if tone:
+            items = self.engine.in_tone(items)
+            if not items:
+                items = [i for i in self.engine.tone_reserve(res.get("current") or {}) if i["id"] not in in_queue]
+            if not items:
+                self.last_error = "Auto-DJ: no song with that tone for this one"
         cc = getattr(self.engine, "country_filter", "")
         if cc:
             # a country is picked: its artists first. If none of them fits (or
@@ -153,11 +167,16 @@ class AutoDJ:
             explore = getattr(self.engine, "explore_items", None)
             if explore:   # the country's own music, found by "explore a country"
                 have = {i.get("id") for i in mine}
-                mine += [i for i in explore(res) if i.get("id") and i["id"] not in in_queue and i["id"] not in have]
+                found = explore(res)
+                if tone:
+                    found = self.engine.in_tone(found)
+                mine += [i for i in found if i.get("id") and i["id"] not in in_queue and i["id"] not in have]
             pick = self._choose(st, res, mine)
             if pick:
                 return pick
-            self.last_error = ""
+            self.last_error = "" if items else self.last_error
+        if not items:
+            return None
         return self._choose(st, res, items)
 
     def _choose(self, st: dict, res: dict, items: list) -> dict | None:
