@@ -41,6 +41,8 @@ IsmaVibe was born from that: wanting the music at home to sound like someone was
 
 I built it on nights and weekends, with my family as its first audience. My kids pitched in: one wanted the DJ to travel the world, and another laughed at a zombie hand that looked like a Pac-Man ghost, until we got it right. My friends tested it song by song. That's why IsmaVibe carries a little of each of them.
 
+**The whole song, start to finish.** I love letting a song play all the way through. IsmaVibe never trims a song or blends it into the next one: the intro and the ending are part of it too. The one that does talk over the end is the radio host, because that's what keeps the music moving. So it has an ON / OFF switch (📻 RADIO, in the player): if you'd rather hear every last note, turn it off and that's it.
+
 It's free and it will stay free. It isn't a product: it's my way of thanking music for everything it has given me. If a song it suggested ever made you close your eyes or pull someone up to dance, it was worth it.
 
 Thanks for letting it play in your home.
@@ -111,7 +113,7 @@ Like a radio DJ: near the end of each song it announces the next one, finishing 
 - The music goes down while it talks and comes back up after.
 - Data: MusicBrainz band memberships and first-release dates, plus the deck's own BPM and genre. No AI, no account.
 
-Performance: off by default. On, one MusicBrainz lookup per new song and per new artist, cached. Kokoro costs the PC about a second of CPU per intro (prepared ahead for the next song) and ~300 MB of RAM once loaded; phones and TVs only play a small WAV. Michael on a phone or tablet: a few seconds of CPU per song (about as long as the line itself on a recent phone), started ~110 s before the song ends so it's ready in time (if not, the system voice says it), and ~300 MB of RAM while the narrator is on (freed when it's turned off).
+Performance: turned OFF, none. ON, one MusicBrainz lookup per new song and per new artist, cached. Kokoro costs the PC about a second of CPU per intro (prepared ahead for the next song) and ~300 MB of RAM once loaded; phones and TVs only play a small WAV. Michael on a phone or tablet: a few seconds of CPU per song (about as long as the line itself on a recent phone), started ~110 s before the song ends so it's ready in time (if not, the system voice says it), and ~300 MB of RAM while the narrator is on (freed when it's turned off).
 
 ## How it works
 
@@ -339,6 +341,8 @@ Siempre fui un DJ en silencio. De esos que en una reunión están pendientes de 
 IsmaVibe nació de eso: de querer que la música de mi casa sonara como si alguien la estuviera cuidando. Que una canción llevara a la otra sin cortar la vibra, y que cualquiera, desde una tablet o un celular, pudiera sumarse.
 
 Lo construí en mis noches y fines de semana, con mi familia como primer público. Mis hijos le pusieron ideas. Uno quiso que el DJ viajara por el mundo y otro se rió de una mano de zombi que parecía un fantasma de Pac-Man, hasta que quedó bien. Mis amigos lo probaron canción por canción. Por eso IsmaVibe tiene un poco de cada uno de ellos.
+
+**La canción completa, de principio a fin.** Me encanta respetar la canción entera. IsmaVibe no la recorta ni la funde con la siguiente: la introducción y el final también son parte de ella. El único que habla sobre el final es el locutor, porque así la música no pierde su dinámica. Por eso tiene un interruptor ON / OFF (📻 RADIO, en el reproductor): si prefieres oír hasta la última nota, lo apagas y listo.
 
 Es gratis y lo seguirá siendo. No es un producto: es mi forma de agradecerle a la música todo lo que me ha dado. Si alguna vez una canción que te sugirió te hizo cerrar los ojos o sacar a bailar a alguien, ya valió la pena.
 
