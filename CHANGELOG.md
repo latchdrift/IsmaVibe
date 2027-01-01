@@ -4,6 +4,7 @@
 
 - **TVs: the whole deck fits on screen, no scrolling.** On most TVs (and other short landscape screens) the header wrapped into two rows and the player fell below the edge. Now the header is one row with slightly smaller buttons (the *Auto-DJ* and *Themes* labels become icons only), the player is more compact and the records take the rest of the height. *Auto-DJ picked…* stays on one line everywhere and is hidden on short screens, where the queue panel still shows it. Performance: none (layout only).
 - **Records no longer stack on top of each other.** On short screens with many suggestions, two records could land on the same spot. Now, when they really don't fit, the ones with the lowest vibe are left out (they come back when there's room). Performance: none.
+- **"Looking for records with the same vibe…" stands out.** The deck's messages now sit on a dark pill, and while it looks for records the pill fades in and out, so you can still see the deck behind it. Performance: a small opacity animation only while it searches (the GPU handles it with no redraw), none with reduced motion.
 - The *Listen here* button no longer shows when there's nothing to listen to (it's only for *Pear on a PC*).
 
 ## 0.14.0
