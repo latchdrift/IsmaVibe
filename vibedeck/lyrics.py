@@ -22,6 +22,7 @@ import requests
 from . import __version__
 
 log = logging.getLogger("vibedeck.lyrics")
+from .console import say, song as _song_name
 
 API = "https://lrclib.net/api"
 UA = f"IsmaVibe/{__version__} (https://github.com/latchdrift/IsmaVibe)"
@@ -144,6 +145,7 @@ class Lyrics:
             hit = self._cache.get(k)
         if hit and (hit.get("status") != "none" or time.time() - hit.get("at", 0) < NOT_FOUND_RETRY):
             return hit
+        say(f"📝 Buscando la letra de {artist} – {title} en LRCLIB…", f"📝 Looking up the lyrics of {artist} – {title} on LRCLIB…")
         try:
             rec = self._lookup(title, artist, album, duration)
         except (requests.RequestException, RuntimeError, ValueError) as e:

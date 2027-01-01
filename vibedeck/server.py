@@ -40,6 +40,8 @@ from .narrator_ai import DialogAI
 from .party import Party, qr_svg
 
 log = logging.getLogger("vibedeck")
+from . import console
+from .console import say
 STATIC = Path(__file__).parent / "static"
 CATALOGS = ("tidal", "ytmusic", "lastfm")
 
@@ -423,8 +425,10 @@ class Engine:
             self._cache.clear()
         return res
 
-    def note_played(self, tidal_id):
+    def note_played(self, tidal_id, st=None):
         if tidal_id and (not self.history or self.history[-1] != tidal_id):
+            if st and st.get("title"):
+                say(f"▶ Sonando: {st.get('artist')} – {st.get('title')}", f"▶ Now playing: {st.get('artist')} – {st.get('title')}")
             self.history.append(tidal_id)
             self.history = self.history[-200:]
 
@@ -592,6 +596,8 @@ class Engine:
         current = {"title": st.get("title"), "artist": st.get("artist")}
         try:
             if tid and self.tidal.enabled:
+                say(f"🔎 Buscando vibra parecida a {current['artist']} – {current['title']}: radio de TIDAL",
+                    f"🔎 Looking for the same vibe as {current['artist']} – {current['title']}: TIDAL's radio")
                 info = self.tidal.get_track(tid) or {}
                 current.update({k: info.get(k) for k in ("bpm", "key", "key_scale", "tags", "cover", "isrc")})
                 items = self._exclude(st, self.tidal.similar(tid, limit=self.n * (5 if self.tone_filter else 3)))
@@ -626,6 +632,10 @@ class Engine:
             return {"source": "error", "items": [], "current": current, "message": str(e)}
         current["camelot"] = current.get("camelot") or camelot(current.get("key"), current.get("key_scale"))
         pool = locals().get("pool") or items
+        if items:
+            b = items[0]
+            say(f"🧮 {len(pool)} canciones puntuadas por BPM, tono Camelot, popularidad y similitud · mejor: {b.get('artist')} – {b.get('title')} ({b.get('match')})",
+                f"🧮 {len(pool)} songs scored by BPM, Camelot key, popularity and similarity · best: {b.get('artist')} – {b.get('title')} ({b.get('match')})")
         self._mark_families(current, pool)
         for i in pool:
             if i.get("id") and tone(i.get("camelot")):
@@ -1454,7 +1464,7 @@ def make_handler(engine: Engine):
                 if u.path == "/api/state":
                     engine.deck_seen()
                     st = engine.bridge.state()
-                    engine.note_played(st.get("tidal_id"))
+                    engine.note_played(st.get("tidal_id"), st)
                     st = dict(st, art=proxy_art(st.get("art", "")),
                               next=[dict(n, art=proxy_art(n.get("art", ""))) for n in st.get("next", [])],
                               autodj=engine.autodj.status() if engine.autodj else None,
@@ -1464,6 +1474,7 @@ def make_handler(engine: Engine):
                               explore=engine.explorer.status(engine.country_filter) if getattr(engine, "explorer", None) else {},
                               fav_rev=engine.favorites.rev if getattr(engine, "favorites", None) else 0,
                               mode=engine.mode,
+                              console=console.since(int((q.get("con") or ["-1"])[0] or -1)) if "con" in q else None,
                               party=engine.party.status(),
                               tv_audio=({"listeners": engine.tv_audio.listeners(), "error": engine.tv_audio.error}
                                         if getattr(engine, "tv_audio", None) else None))
@@ -1785,6 +1796,7 @@ def load_config(path: Path) -> dict:
 
 def build(cfg: dict, demo: bool = False, cfg_path: Path | None = None):
     """Create the engine, Auto-DJ and HTTP server (not started)."""
+    console.install()
     engine = Engine(None, None, LastFm(""), int(cfg.get("suggestions", 8)))
     engine.cfg_path = str(cfg_path) if cfg_path else None
     engine.apply_config(cfg, force_demo=demo)

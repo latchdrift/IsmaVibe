@@ -25,6 +25,7 @@ from urllib.parse import quote
 import requests
 
 log = logging.getLogger("vibedeck.artist")
+from .console import say, song as _song_name
 
 MISS_RETRY = 24 * 3600
 WD_API = "https://www.wikidata.org/w/api.php"
@@ -98,6 +99,7 @@ class ArtistInfo:
             hit = self._cache.get(key)
         if hit and hit.get("v") == 2 and (hit.get("found") or time.time() - hit.get("at", 0) < MISS_RETRY):
             return hit
+        say(f"ⓘ Buscando a {name} en Wikidata y Wikipedia…", f"ⓘ Looking up {name} on Wikidata and Wikipedia…")
         try:
             info = self._lookup(name, artist, langs)
         except (requests.RequestException, RuntimeError, ValueError, KeyError) as e:

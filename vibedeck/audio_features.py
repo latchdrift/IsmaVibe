@@ -27,6 +27,7 @@ from .audio_analysis import Analyzer
 from .vibe import camelot
 
 log = logging.getLogger("vibedeck.features")
+from .console import say, song as _song_name
 
 DEEZER_ISRC = "https://api.deezer.com/track/isrc:{}"
 GSB_SEARCH = "https://api.getsong.co/search/"
@@ -224,6 +225,11 @@ class AudioFeatures:
                     out["bpm"] = d or s
         except Exception as e:  # noqa: BLE001
             log.debug("getsongbpm failed for %s - %s: %s", t.get("artist"), t.get("title"), e)
+        src = "Deezer (ISRC)" if t.get("isrc") else "Deezer"
+        b = f"{out['bpm']} BPM" if out["bpm"] else "sin BPM"
+        k = out["camelot"] or "?"
+        say(f"🎚 {_song_name(t)}: {b} ({src}), tono {k} (GetSongBPM)",
+            f"🎚 {_song_name(t)}: {out['bpm'] or 'no'} BPM ({src}), key {k} (GetSongBPM)")
         return out
 
     def _fetch(self, key: str, t: dict):
@@ -272,6 +278,8 @@ class AudioFeatures:
             if not self._est_stale(hit):
                 return hit
         res = {"bpm": None, "camelot": None, "t": time.time(), "v": 4}
+        say(f"👂 Escuchando el preview de 30 s de {_song_name(t)} para estimar BPM y tono…",
+            f"👂 Listening to the 30 s preview of {_song_name(t)} to estimate BPM and key…")
         try:
             url = self.deezer_preview(t)
             if url:
@@ -287,6 +295,8 @@ class AudioFeatures:
             self._cache["est:" + key] = res
             self._dirty = True
         self._save()
+        say(f"👂 {_song_name(t)}: ~{res['bpm'] or '?'} BPM, tono ~{res['camelot'] or '?'} (estimado del audio)",
+            f"👂 {_song_name(t)}: ~{res['bpm'] or '?'} BPM, key ~{res['camelot'] or '?'} (estimated from the audio)")
         return res
 
     # -------------------------------------------------------------- api

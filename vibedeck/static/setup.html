@@ -87,7 +87,12 @@ html[data-edition=play] [data-full]{display:none!important}
       <label><input type="radio" name="viz" value="on"><span>Encendido</span></label>
       <label><input type="radio" name="viz" value="off"><span>Apagado</span></label>
     </div>
-  </div>
+    <h2 style="margin-top:18px">Consola</h2>
+    <p>Una línea debajo de todo que va mostrando lo que IsmaVibe hace por dentro: de dónde saca el BPM, el tono y el género, cuándo busca discos con la misma vibra, qué decide el Auto-DJ… Para los curiosos.</p>
+    <div class="fx" id="con">
+      <label><input type="radio" name="con" value="on"><span>Encendida</span></label>
+      <label><input type="radio" name="con" value="off"><span>Apagada</span></label>
+    </div>
 
   <div id="real">
     <div class="card" id="playercard" data-full>
@@ -297,6 +302,8 @@ $("#fxagain").onclick = () => { lsSet("vdProbe", null); $("#fxagain").textConten
 fxNow();
 document.querySelectorAll("#viz input").forEach(i => i.checked = i.value === (lsGet("vdViz") || "auto"));
 $("#viz").onchange = e => lsSet("vdViz", e.target.value === "auto" ? null : e.target.value);
+document.querySelectorAll("#con input").forEach(i => i.checked = i.value === (lsGet("vdConsole") || "on"));
+$("#con").onchange = e => lsSet("vdConsole", e.target.value === "on" ? null : e.target.value);
 // TV remote: arrows jump to the nearest field or button in that direction
 addEventListener("keydown", e => {
   const el = document.activeElement;

@@ -63,6 +63,8 @@
     lp.style.left = (g.lx ?? (g.W - g.D) / 2) + "px";
     lp.style.top = (g.ly ?? (g.H - g.D) / 2) + "px";
     sats.forEach((el, i) => {
+      el.style.display = i < g.pts.length ? "" : "none";   // no room for it on this screen
+      if (i >= g.pts.length) return;
       const [cx, cy] = g.pts[i];
       if (g.list){
         const bs = Math.max(30, Math.min(48, g.sat * 0.55));

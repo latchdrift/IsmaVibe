@@ -23,6 +23,7 @@ import requests
 from . import __version__, deezer_rate
 
 log = logging.getLogger("vibedeck.genres")
+from .console import say, song as _song_name
 
 DEEZER = "https://api.deezer.com"
 MB = "https://musicbrainz.org/ws/2"
@@ -415,6 +416,10 @@ class Genres:
             if len(subs) >= MAX_SUBS:
                 break
         out = {"main": main, "subs": subs, "from": src if (subs or src == "gsb") else "", "at": int(time.time()), "v": 2}
+        fromx = {"recording": "MusicBrainz (canción)", "artist": "MusicBrainz (artista)", "gsb": "GetSongBPM"}.get(src, "")
+        g = " · ".join([main or "?"] + subs)
+        say(f"🏷 Género de {artist} – {title}: {g} (Deezer{' + ' + fromx if fromx else ''})",
+            f"🏷 Genre of {artist} – {title}: {g} (Deezer{' + ' + fromx.replace('canción', 'song').replace('artista', 'artist') if fromx else ''})")
         if deezer_failed and not main:
             return dict(out, partial=True)     # Deezer busy: show what we have, don't remember it
         with self._lock:

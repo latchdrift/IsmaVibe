@@ -2639,3 +2639,16 @@ def test_pear_removes_by_raw_row_and_stops_if_it_does_not_work():
         b._req, b._forget_queue = req, lambda: None
         assert b.remove_upcoming({"b"}) == (2 if works else 0)
         assert calls == (["/queue/4", "/queue/2"] if works else ["/queue/4"])
+
+
+def test_console_keeps_lines_and_serves_only_new_ones():
+    from vibedeck import console
+    console.say("uno", "one")
+    n = console.since(-1)["seq"]
+    console.say("dos", "two", "warn")
+    got = console.since(n)
+    assert [l["en"] for l in got["lines"]] == ["two"] and got["lines"][0]["k"] == "warn"
+    assert console.since(got["seq"])["lines"] == []
+    for i in range(300):
+        console.say(str(i))
+    assert len(console.since(-1)["lines"]) <= 40

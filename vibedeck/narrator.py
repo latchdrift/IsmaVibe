@@ -31,6 +31,7 @@ from pathlib import Path
 import requests
 
 log = logging.getLogger("vibedeck.narrator")
+from .console import say, song as _song_name
 
 MISS_RETRY = 7 * 24 * 3600
 
@@ -354,6 +355,7 @@ class Facts:
         if not mb or not title or not artist:
             return {}
         name = artist.split(",")[0].strip()
+        say(f"🎙 Narrador: año y músicos de {name} – {title} (MusicBrainz)", f"🎙 Narrator: year and lineup of {name} – {title} (MusicBrainz)")
         song = self._song(clean_title(title)[0], name)
         out = {"year": song.get("year") or 0}
         a = self._artist(name, song.get("artist_id", ""))

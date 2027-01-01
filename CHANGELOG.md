@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.2
+
+- **🖥 The console, for the curious.** A line under everything, in green terminal letters, that shows what IsmaVibe is doing under the hood as it happens: the song that starts playing, where each BPM and key come from (Deezer by ISRC, GetSongBPM, or estimated by listening to the 30 s preview), the genre and its sources (Deezer, MusicBrainz), the search for records with the same vibe on TIDAL's radio and how many songs were scored (and the best one), what the Auto-DJ picked and where it put it, the narrator's and the artist card's lookups, the lyrics search, and the engine's own notices and warnings (in yellow). On by default; turn it off per screen in *Settings → Visual effects → Console*. Performance: on the server, each line is a few bytes in a list of the last 200 (tens of KB at most); on the network, the new lines ride on the deck's usual 2-second request (nothing extra when nothing happens); on screen, one line of text updated at most about 3 times a second and a blinking cursor (an opacity animation the GPU handles). Fonts already on the device, nothing to download.
+- The empty-queue note is shorter so it fits: *"Queue empty: Auto-DJ picks the next one"*.
+- Fix: in 0.14.1, when there was no room for every record, the *Themes* layouts could stop drawing them. Records also shrink a little before any is left out.
+
 ## 0.14.1
 
 - **TVs: the whole deck fits on screen, no scrolling.** On most TVs (and other short landscape screens) the header wrapped into two rows and the player fell below the edge. Now the header is one row with slightly smaller buttons (the *Auto-DJ* and *Themes* labels become icons only), the player is more compact and the records take the rest of the height. *Auto-DJ picked…* stays on one line everywhere and is hidden on short screens, where the queue panel still shows it. Performance: none (layout only).
