@@ -1224,12 +1224,18 @@ def test_explore_items_ranked_for_the_playing_song_and_autodj_uses_them():
             time.sleep(.05)
         st = eng.bridge.state()
         res = eng.suggestions(st, refresh=True)
-        view = eng.view(res)
-        assert view["items"] and all(i["country"] == "SA" and i.get("explored") for i in view["items"])
-        assert all(i["title"] != st["title"] for i in view["items"])           # never the song that's playing
-        scores = [i["match"] for i in view["items"]]
-        assert scores == sorted(scores, reverse=True)                          # closest fit first
         assert eng.explorer.status("SA")["songs"] > 0
+        # with the playing song's style known, the country's songs of that style are ranked for it
+        res["current"]["family"] = "Pop"
+        eng.genres.family_cached = lambda a: "Pop"
+        got = eng.explore_items(res)
+        assert got and all(i["country"] == "SA" and i.get("explored") for i in got)
+        assert all(i["title"] != st["title"] for i in got)                     # never the song that's playing
+        scores = [i["match"] for i in got]
+        assert scores == sorted(scores, reverse=True)                          # closest fit first
+        # style unknown: the famous names (any style) aren't used, the song's own radio is
+        res["current"]["family"] = None
+        assert eng.explore_items(res) == []
     finally:
         eng.set_country("")
         srv.server_close()
@@ -2721,3 +2727,23 @@ def test_autodj_country_song_of_unknown_style_loses_to_the_same_style():
     dj = AutoDJ.__new__(AutoDJ)
     dj.engine, dj._recent_artists, dj.last_error = eng, [], ""
     assert dj._pick({"title": "Duality", "artist": "Slipknot"})["artist"] == "Korn"
+
+
+def test_styles_learned_later_apply_to_cached_suggestions():
+    from vibedeck import server
+    eng, srv = server.build(server.load_config(__import__("pathlib").Path("/nonexistent.json")) | {"port": 0, "host": "127.0.0.1"}, demo=True)
+    try:
+        karol = {"id": "k", "title": "Si Antes Te Hubiera Conocido", "artist": "KAROL G", "match": 93, "family": None, "gfit": None}
+        kraken = {"id": "r", "title": "Vestido de cristal", "artist": "Kraken", "match": 80, "family": None, "gfit": None}
+        res = {"source": "tidal", "items": [karol, kraken], "_pool": [karol, kraken],
+               "current": {"title": "Éxodo", "artist": "Masacre", "family": None}}
+        eng.genres.cached = lambda *a: None
+        fams = {"Masacre": "Metal", "KAROL G": "Reggaetón", "Kraken": "Rock"}
+        eng.genres.family_cached = lambda a: fams.get(a)
+        eng._restyle(res)
+        assert res["current"]["family"] == "Metal"                       # from the artist, the song's genre was unknown
+        assert karol["gfit"] == 0.0 and karol["match"] < 60              # another style: honest score
+        view = eng.view(res)
+        assert [i["artist"] for i in view["items"]] == ["Kraken"]        # never shown next to Masacre
+    finally:
+        srv.server_close()

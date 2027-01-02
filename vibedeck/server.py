@@ -122,6 +122,17 @@ class LastFm:
 GENRE_TIER = {1.0: 0, 0.7: 1, None: 2, 0.0: 3}
 
 
+def _first(artist) -> str:
+    return (str(artist or "").split(",")[0].split("&")[0].split(" feat")[0]).strip().lower()
+
+
+def style_only(items: list, cur: dict) -> list:
+    """With the playing song's style known: only the same style or a neighbour."""
+    if not (cur or {}).get("family"):
+        return list(items)
+    return [i for i in items if (i.get("gfit") or 0) >= 0.7]
+
+
 def style_honest(t: dict) -> None:
     """The vibe score also counts the style: a song of another style (Marilyn Manson →
     a bachata) can't show 88 just because BPM and key fit. Applied once per song."""
@@ -569,8 +580,10 @@ class Engine:
     def suggestions(self, st: dict, refresh=False) -> dict:
         key = self._key(st)
         with self._lock:
-            if not refresh and key in self._cache:
-                return self._cache[key]
+            hit = self._cache.get(key) if not refresh else None
+        if hit is not None:
+            self._restyle(hit)          # styles learned since it was built count right away
+            return hit
         res = self._build(st)
         if res.get("source") == "error":
             return res  # don't cache failures, the next request retries
@@ -1023,13 +1036,47 @@ class Engine:
         if not g or not hasattr(g, "artist_family"):
             return
         hit = g.cached(current.get("isrc") or "", current.get("title", ""), current.get("artist", ""))
-        current["family"] = family_label(hit.get("main")) if hit else None
+        current["family"] = (family_label(hit.get("main")) if hit else None) or g.family_cached(current.get("artist", "")) or None
         current["country"] = g.country_cached(current.get("artist", ""))
         for it in pool:
             it["family"] = g.family_cached(it.get("artist", ""))
             it["country"] = g.country_cached(it.get("artist", ""))
+            if it.get("family") is None and current.get("family") and _first(it.get("artist")) == _first(current.get("artist")):
+                it["family"] = current["family"]          # the same artist: the same style, no lookup
             it["gfit"] = genre_fit(current.get("family"), it.get("family"))
             style_honest(it)
+
+    def _restyle(self, res: dict):
+        """Styles looked up after these suggestions were built (the song's genre, each
+        artist's family) are applied now: no waiting for the next song to respect them."""
+        g = getattr(self, "genres", None)
+        cur = res.get("current") or {}
+        if not g or not hasattr(g, "family_cached") or not cur.get("title") or res.get("source") in ("none", "error"):
+            return
+        pool = res.get("_pool") or res.get("items") or []
+        changed = False
+        if not cur.get("family"):
+            hit = g.cached(cur.get("isrc") or "", cur.get("title", ""), cur.get("artist", "")) \
+                or g.cached("", cur.get("title", ""), cur.get("artist", ""))
+            fam = family_label(hit.get("main")) if hit else ""
+            if not fam:
+                fam = g.family_cached(cur.get("artist", "")) or ""    # the artist's style (MusicBrainz)
+            if fam:
+                cur["family"], changed = fam, True
+        if not cur.get("family"):
+            return
+        for it in pool:
+            if it.get("family") is None:
+                f = g.family_cached(it.get("artist", ""))
+                if f is None and _first(it.get("artist")) == _first(cur.get("artist")):
+                    f = cur["family"]
+                if f is not None:
+                    it["family"], changed = f, True
+            if changed or it.get("gfit") is None:
+                it["gfit"] = genre_fit(cur["family"], it.get("family"))
+                style_honest(it)
+        if changed:
+            self.match_rev += 1
 
     def _schedule_families(self, res: dict):
         g = getattr(self, "genres", None)
@@ -1059,8 +1106,12 @@ class Engine:
 
         def run():
             try:
-                if cur.get("family") is None and cur.get("title"):
-                    g.get(cur.get("isrc") or "", cur.get("title", ""), cur.get("artist", ""))
+                if not cur.get("family") and cur.get("title"):
+                    got = g.get(cur.get("isrc") or "", cur.get("title", ""), cur.get("artist", ""))
+                    if not family_label((got or {}).get("main")):
+                        # no usable song genre (Deezer says "Alternative", "Films/Games"…): the artist's
+                        g.artist_family(cur.get("artist", ""), cur.get("isrc") or "", cur.get("title", ""))
+                    refresh()
                 seen = set()
                 # the records on screen first, then the reserve Auto-DJ can use
                 for batch in ([i for i in todo if id(i) in shown or i is cur], [i for i in todo if id(i) not in shown and i is not cur]):
@@ -1102,6 +1153,10 @@ class Engine:
         if not ex or not self.country_filter:
             return []
         cur = res.get("current") or {}
+        if not cur.get("family"):
+            # the playing song's style isn't known yet: the country's famous names (any
+            # style) would be a guess; this song's own radio fills the screen meanwhile
+            return []
         # keep the style: a metal song brings that country's rock and metal, not its pop stars
         style = cur.get("family") if cur.get("family") in STYLE_WORDS else ""
         styled = []
@@ -1135,7 +1190,7 @@ class Engine:
             style_honest(t)
             if fam is None:
                 unknown.append(t)
-        if style:
+        if cur.get("family"):
             # only the same style or a neighbour; a jump (metal → reggaetón) and
             # artists whose style isn't known yet (looked up now) are left out
             ranked = [t for t in ranked if (t["gfit"] or 0) >= 0.7]
@@ -1322,24 +1377,28 @@ class Engine:
 
     def view(self, res: dict) -> dict:
         """What the deck gets: the country filter applied over the whole radio
-        pool (only 6-8 records fit on screen), the countries in it, no pool."""
+        pool (only 6-8 records fit on screen), the countries in it, no pool.
+
+        The playing song's style comes before every filter. When it's known, only
+        songs of the same style or a neighbour are shown: a song whose style isn't
+        known yet waits (it's being looked up) and another style never shows."""
         out = {k: v for k, v in res.items() if k != "_pool"}
         cur = res.get("current") or {}
-        # the playing song's style comes before every filter: same style, then
-        # neighbours, then unknown, and another style only when nothing else is left
-        pool = genre_first(res.get("_pool") or res.get("items") or [], cur)
-        if res.get("source") not in ("none", "error") and cur.get("family"):
+        known = bool(cur.get("family"))
+        pool_all = genre_first(res.get("_pool") or res.get("items") or [], cur)
+        pool = style_only(pool_all, cur)
+        ok = res.get("source") not in ("none", "error")
+        if ok and known:
             out["items"] = pool[: self.n]
         counts: dict[str, int] = {}
-        for i in pool:
+        for i in pool_all:
             if i.get("country"):
                 counts[i["country"]] = counts.get(i["country"], 0) + 1
         out["countries"] = sorted(([c, n] for c, n in counts.items()), key=lambda x: (-x[1], x[0]))
         out["country"] = self.country_filter
         out["tone"], out["epic"] = self.tone_filter, self.epic_on
-        tones = [tone(i.get("camelot")) for i in pool]
+        tones = [tone(i.get("camelot")) for i in pool_all]
         out["tones"] = {"light": tones.count("light"), "dark": tones.count("dark"), "unknown": tones.count(None)}
-        ok = res.get("source") not in ("none", "error")
         if ok and self.epic_on:
             out["items"] = genre_first(self.in_tone(self.epic_items(res)), cur)[: self.n]
             if not out["items"]:
@@ -1351,27 +1410,26 @@ class Engine:
             if not out["items"]:
                 out["message"] = ("Buscando canciones con ese tono…" if self._tone_busy or self._match_busy
                                   else "Nada con ese tono en la radio de esta canción.")
-        if self.country_filter and res.get("source") not in ("none", "error"):
+        if self.country_filter and ok:
             explored = genre_first(self.in_tone(self.explore_items(res)), cur)
-            if cur.get("family") and len(explored) < self.n:
-                # few of that style from that country: first its songs from this song's own
-                # radio, then the same style from anywhere (the style comes before the country)
+            have = {i.get("id") for i in explored}
+            mine = [i for i in self.in_tone(pool) if i.get("country") == self.country_filter and i.get("id") not in have]
+            explored += mine
+            if known and len(explored) < self.n:
+                # few of that style from that country: the same style from anywhere
+                # (the style comes before the country)
                 have = {i.get("id") for i in explored}
-                more = [i for i in self.in_tone(pool) if i.get("id") not in have and (i.get("gfit") or 0) >= 0.7]
-                explored += [i for i in more if i.get("country") == self.country_filter]
-                explored += [i for i in more if i.get("country") != self.country_filter]
-            if explored:
-                out["items"] = genre_first(explored, cur)[: self.n]
-            else:
-                out["items"] = self.in_tone([i for i in pool if i.get("country") == self.country_filter])[: self.n]
-                cur = res.get("current") or {}
+                explored += [i for i in self.in_tone(pool) if i.get("id") not in have]
+            out["items"] = genre_first(explored, cur)[: self.n]
+            if not out["items"]:
                 st_key = job_key(self.country_filter, cur.get("family") or "")
                 busy = (any(self.explorer.status(k).get("phase") in ("artists", "songs", "bpm")
                             for k in {self.country_filter, st_key})
                         if getattr(self, "explorer", None) else False)
-                if not out["items"]:
-                    out["message"] = ("Buscando música de ese país con este estilo…" if busy
-                                      else "Nada de ese país con este estilo (todavía).")
+                out["message"] = ("Buscando música de ese país con este estilo…" if busy
+                                  else "Nada de ese país con este estilo (todavía).")
+        if ok and known and not out.get("items") and not out.get("message"):
+            out["message"] = "Buscando discos con la misma vibra…"   # styles still being looked up
         return out
 
     def set_filter(self, value: str) -> str:
