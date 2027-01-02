@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.2 — Minor adjustments
+
+- **Search box in the country and style menus.** Both now open a list with a search box on top: type a few letters ("jap", "bossa") and only the matches stay, accents and capitals don't matter; a country's code works too ("jp", "co"). With a TV remote the list opens on the current choice (the on-screen keyboard only if you move up to the search box); with a mouse or a phone, straight to typing. Back or Escape closes it.
+- Performance: none.
+
 ## 0.15.1 — Minor adjustments
 
 - New styles: **bossa nova, MPB, samba (pagode, choro), axé, forró, sertanejo, funk carioca, flamenco and fado**, in the 🎸 menu and in the artists' styles. Bossa nova was filed under jazz and samba wasn't known at all. Bossa nova sits next to MPB, samba and jazz; forró next to sertanejo; funk carioca next to trap and reggaeton.

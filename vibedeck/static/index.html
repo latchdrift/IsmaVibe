@@ -351,6 +351,23 @@ html.lite .genre .gload{animation:none}
 #narr{flex:none;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 11px 0 9px;border-radius:999px;cursor:pointer;
   border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--mut);font-family:inherit;font-size:11px;font-weight:800;line-height:1;letter-spacing:1px}
 #narr svg{width:18px;height:18px;flex:none}
+/* searchable menu for long lists (countries, styles): opens instead of the native list */
+#picker{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55)}
+#picker.on{display:flex}
+#picker .pk{width:min(460px,92vw);max-height:min(560px,86vh);display:flex;flex-direction:column;background:#17151f;
+  border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:14px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+#picker header{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+#picker h2{flex:1;margin:0;font-size:17px}
+#pkx{background:none;border:0;color:inherit;font-size:18px;cursor:pointer;padding:4px 8px;border-radius:8px}
+#pkq{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.2);
+  background:rgba(255,255,255,.06);color:inherit;font-size:15px;margin-bottom:8px}
+#pkl{overflow:auto;flex:1;min-height:0}
+#pkl .pg{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--mut);margin:10px 4px 4px}
+#pkl button{display:block;width:100%;text-align:left;background:none;border:0;color:inherit;font-size:15px;
+  padding:9px 10px;border-radius:10px;cursor:pointer}
+#pkl button:hover,#pkl button:focus{background:rgba(255,255,255,.1);outline:none}
+#pkl button.cur{color:rgb(var(--a1));font-weight:700}
+#pkl .none{padding:16px 8px;color:var(--mut);font-size:14px}
 .radcol{display:grid;grid-template-columns:max-content;gap:4px;flex:none}
 .radcol #narr{height:26px;justify-content:center}
 /* the menu is as wide as the RADIO button above it, never wider (width 0 + min-width 100%) */
@@ -916,6 +933,12 @@ html.djon #djbtn,html.djon #djbtn::after{animation:none}
     <button class="wc" data-p="pear" data-full><span class="e">💻</span><b>Pear en un PC</b><small>YouTube Music en Pear Desktop, en un PC de tu casa.</small></button>
   </div>
   <div class="wx"><span id="wherenote"></span><button id="wherex">Cerrar</button></div>
+</div></div>
+
+<div id="picker" role="dialog" aria-modal="true" aria-labelledby="pkt"><div class="pk">
+  <header><h2 id="pkt"></h2><button id="pkx" aria-label="Cerrar">✕</button></header>
+  <input id="pkq" type="search" autocomplete="off" spellcheck="false" placeholder="Buscar…" aria-label="Buscar">
+  <div id="pkl" role="listbox"></div>
 </div></div>
 
 <div id="qpanel"><div class="qp">
@@ -1677,6 +1700,67 @@ function renderAndroid(){
 }
 $("#anB").onclick = () => { if (anAct) api("/api/android", {action: anAct}).catch(e => toast(e.message)); };
 
+// ---- a searchable list for a long <select> (countries, styles): type a few letters to filter
+const fold = t => (t || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+let pkSel = null;
+function openPicker(sel, title){
+  pkSel = sel;
+  const EN = window.VDLANG === "en";
+  $("#pkt").textContent = title; $("#pkq").value = ""; $("#pkq").placeholder = EN ? "Search…" : "Buscar…";
+  $("#pkx").setAttribute("aria-label", EN ? "Close" : "Cerrar");
+  renderPicker("");
+  $("#picker").classList.add("on");
+  // a remote control: start on the current choice (the on-screen keyboard only when asked);
+  // a mouse or touch: straight to the search box
+  const cur = $("#pkl button.cur") || $("#pkl button");
+  if (kbMode && cur) cur.focus(); else $("#pkq").focus();
+  if (cur) cur.scrollIntoView({block: "center"});
+}
+function renderPicker(q){
+  const f = fold(q.trim()), EN = window.VDLANG === "en";
+  let html = "", any = false;
+  const add = (o, group) => {
+    if (f && !fold(o.textContent).includes(f) && !fold(group).includes(f) && fold(o.value) !== f) return false;   // "jp", "co" too
+    html += `<button role="option" data-v="${esc(o.value)}"${o.value === pkSel.value ? ' class="cur"' : ""}>${esc(o.textContent)}</button>`;
+    return true;
+  };
+  [...pkSel.children].forEach(ch => {
+    if (ch.tagName === "OPTGROUP"){
+      const start = html.length; let n = 0;
+      html += `<div class="pg">${esc(ch.label)}</div>`;
+      [...ch.children].forEach(o => { if (add(o, ch.label)) n++; });
+      if (!n) html = html.slice(0, start); else any = true;
+    } else if (add(ch, "")) any = true;
+  });
+  $("#pkl").innerHTML = any ? html : `<div class="none">${EN ? "Nothing with that name" : "Nada con ese nombre"}</div>`;
+}
+function closePicker(){ $("#picker").classList.remove("on"); if (pkSel) pkSel.focus(); pkSel = null; }
+function pickValue(v){
+  const sel = pkSel; closePicker();
+  if (sel && sel.value !== v){ sel.value = v; sel.dispatchEvent(new Event("change")); }
+}
+$("#pkq").oninput = e => renderPicker(e.target.value);
+$("#pkx").onclick = closePicker;
+$("#picker").onclick = e => { if (e.target.id === "picker") closePicker(); };
+$("#pkl").onclick = e => { const b = e.target.closest("button[data-v]"); if (b) pickValue(b.dataset.v); };
+$("#picker").addEventListener("keydown", e => {
+  const items = [...$("#pkl").querySelectorAll("button")], i = items.indexOf(document.activeElement);
+  if (e.key === "Escape" || e.key === "Backspace" && document.activeElement !== $("#pkq")){ e.preventDefault(); e.stopPropagation(); closePicker(); return; }
+  if (e.key === "ArrowDown"){ e.preventDefault(); e.stopPropagation(); (items[i + 1] || items[0] || {focus(){}}).focus(); return; }
+  if (e.key === "ArrowUp"){ e.preventDefault(); e.stopPropagation(); if (i <= 0) $("#pkq").focus(); else items[i - 1].focus(); return; }
+  if (e.key === "Enter" && document.activeElement === $("#pkq")){ e.preventDefault(); e.stopPropagation(); if (items.length === 1) pickValue(items[0].dataset.v); else if (items[0]) items[0].focus(); return; }
+  if (["ArrowLeft", "ArrowRight"].includes(e.key) && document.activeElement !== $("#pkq")){ e.preventDefault(); e.stopPropagation(); }
+});
+// the two long menus open the searchable list instead of the native one
+function searchable(sel, title){
+  const open = e => { e.preventDefault(); sel.focus(); openPicker(sel, title()); };
+  sel.addEventListener("mousedown", open);
+  sel.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " "){ open(e); } });
+  sel.addEventListener("touchend", e => { if (e.cancelable) open(e); });
+}
+searchable($("#ctry"), () => window.VDLANG === "en" ? "🌎 Country" : "🌎 País");
+searchable($("#stylef"), () => window.VDLANG === "en" ? "🎸 Style" : "🎸 Estilo");
+
 // ---- style menu (under RADIO): the suggestions in a style of your choice; with a country, that style from there
 async function loadStyles(){
   try {
@@ -2303,6 +2387,7 @@ function maybeGuide(){
 }
 
 window.vdBack = () => {
+  if ($("#picker").classList.contains("on")){ closePicker(); return true; }
   if ($("#tools").classList.contains("open")){ toolsOpen(false); $("#toolsbtn").focus(); return true; }
   if ($("#where").classList.contains("on") && !$("#wherex").hidden){ closeWhere(); $("#room").focus(); return true; }
   if (window.VDDJ && VDDJ.close()) return true;
