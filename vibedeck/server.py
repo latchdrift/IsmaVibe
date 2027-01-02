@@ -1510,11 +1510,9 @@ class Engine:
             have = {i.get("id") for i in explored}
             mine = [i for i in self.in_tone(pool) if i.get("country") == self.country_filter and i.get("id") not in have]
             explored += mine
-            if known and len(explored) < self.n:
-                # few of that style from that country: the same style from anywhere
-                # (the style comes before the country)
-                have = {i.get("id") for i in explored}
-                explored += [i for i in self.in_tone(pool) if i.get("id") not in have]
+            # strict: only that country, never filled with other countries' songs (fewer
+            # records, or the "looking" message, is better than the wrong country)
+            explored = [i for i in explored if i.get("country") == self.country_filter]
             out["items"] = genre_first(explored, cur)[: self.n]
             if not out["items"]:
                 st_key = job_key(self.country_filter, cur.get("family") or "")
