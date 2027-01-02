@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.15 — Minor adjustments
+
+- **Gemini has its own section in the settings.** The key was inside the narrator's options, so it looked like it was only for the narrator (and on some screens it couldn't be set). Now "🤖 Gemini (optional)" is a section of its own, with a note: the key settles an artist's style when the sources disagree (with the song's title as a clue) and, if chosen, writes the narrator's lines.
+- Performance: none.
+
 ## 0.14.14 — Minor adjustments
 
 - **Only the exact name counts.** MusicBrainz also brought artists whose name is *part* of the one playing: Zhou Xun (Chinese actress and singer) took the styles of a band called "Xun" (technical death metal). Names must now match exactly.

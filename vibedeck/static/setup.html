@@ -214,11 +214,21 @@ html[data-edition=play] [data-full]{display:none!important}
         <button class="sec" id="dlgpull" type="button" hidden style="width:100%;padding:11px;font-size:14px;margin-top:8px">Descargar el modelo</button>
       </div>
       <div id="dlgg" hidden style="margin-top:10px">
-        <p style="margin:0 0 8px;font-size:12px">Gratis con tu propia llave de <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> (el plan gratis alcanza para muchas horas de música al día). Solo se envía el nombre de la canción y sus datos; en el plan gratis Google puede usarlos para mejorar sus productos.</p>
-        <label for="gemini_api_key">Llave de Gemini</label><input type="password" id="gemini_api_key" autocomplete="off" spellcheck="false">
+        <p style="margin:0;font-size:12px">Usa la llave de la sección <b>🤖 Gemini</b>, más abajo.</p>
       </div>
       <button class="sec" id="dlgtest" type="button" style="width:100%;padding:11px;font-size:14px;margin-top:12px">Probar una presentación</button>
       <p id="dlgsample" style="margin:8px 0 0;font-size:13px"></p>
+    </div>
+
+    <div class="card" id="geminicard">
+      <h2>🤖 Gemini (opcional)</h2>
+      <p>Una llave gratis de <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> sirve para dos cosas:</p>
+      <ul style="margin:0 0 10px;padding-left:20px;font-size:13px;line-height:1.5">
+        <li><b>Desempatar el estilo de un artista</b> cuando Wikipedia, Wikidata y MusicBrainz no coinciden o no lo conocen, con el título de la canción como pista (separa a dos artistas con el mismo nombre). Funciona con la llave puesta, sin elegir nada más.</li>
+        <li><b>El narrador con IA</b>, si en «Lo que dice el locutor» eliges «IA en la nube (Gemini)».</li>
+      </ul>
+      <p style="font-size:12px">El plan gratis alcanza de sobra. Solo se envía el nombre del artista, la canción y sus datos; en el plan gratis Google puede usarlos para mejorar sus productos.</p>
+      <label for="gemini_api_key">Llave de Gemini</label><input type="password" id="gemini_api_key" autocomplete="off" spellcheck="false">
     </div>
 
     <div class="card">
