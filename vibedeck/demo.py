@@ -117,6 +117,10 @@ class DemoBridge:
         self.queue, self.pos = [self.queue[self.pos - 1]], 1
         return {"ok": True, "removed": removed, "kept": 0}
 
+    def only_from(self, pos):
+        self.fresh_queue()
+        return pos - 1
+
     def control(self, action, value=None):
         if action in ("toggle", "play", "pause"):
             if self.playing and action != "play":
@@ -150,7 +154,7 @@ class DemoBridge:
         else:
             self.queue.insert(self.pos, track_id); at = self.pos + 1
             if mode == "now":
-                self._advance()
+                self._advance(); self.playing = True
         cur = self.pos if mode != "now" else at
         eta = None
         if mode != "now":

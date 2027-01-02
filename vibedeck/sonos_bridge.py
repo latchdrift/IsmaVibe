@@ -358,6 +358,13 @@ class SonosBridge:
         log.info("New IsmaVibe queue: removed %d songs, kept %d coming up", out["removed"], out["kept"])
         return out
 
+    def only_from(self, pos: int) -> int:
+        """Songs before this place leave the queue (a new radio just started there): with
+        repeat or shuffle on, Sonos would bring the old ones back."""
+        if pos > 1:
+            self._remove(self.coordinator(), 1, pos - 1)
+        return max(0, pos - 1)
+
     def remove_upcoming(self, ids: set) -> int:
         """Take these songs out of what's coming up (never the one playing or the past)."""
         q = self.queue_list()

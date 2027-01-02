@@ -134,7 +134,7 @@ def text_scores(low: str) -> dict[str, float]:
     return {f: v / tot for f, v in score.items()} if tot else {}
 
 
-SOURCE_WEIGHT = {"Wikipedia": 3.5, "Wikidata": 2.5, "MusicBrainz": 1.5, "Gemini": 2.5}   # the article's first line says what the artist IS; infobox lists are long
+SOURCE_WEIGHT = {"IsmaVibe": 5.0, "Wikipedia": 3.5, "Wikidata": 2.5, "MusicBrainz": 1.5, "Gemini": 2.5}   # the article's first line says what the artist IS; infobox lists are long
 
 
 def best(shares: dict[str, float]) -> str:
@@ -153,6 +153,20 @@ def vote(votes: dict[str, dict[str, float]]) -> tuple[list[str], list[str]]:
         return [], []
     win = styles[0]
     return styles, [s for s, sh in votes.items() if sh and ST.sim(best(sh), win) >= 0.85] or list(votes)
+
+
+def known_for(votes: dict, name: str, sure: bool = True) -> None:
+    """IsmaVibe's own list of well-known artists votes too: Queen is classic rock, whatever
+    long genre list puts heavy metal first. With sure=False (the song's artist may be a
+    namesake) only when another source already points to that family."""
+    from .seeds import known_styles
+    ks = known_styles(name)
+    if ks and not sure:
+        fams = {ST.FAMILY[k] for v in votes.values() for k in v}
+        ks = [k for k in ks if ST.FAMILY[k] in fams]
+    if ks:
+        tot = sum(1 / (n + 1) for n in range(len(ks)))
+        votes["IsmaVibe"] = {k: 1 / (n + 1) / tot for n, k in enumerate(ks)}
 
 
 def _disagree(votes: dict[str, dict[str, float]]) -> bool:
@@ -387,7 +401,7 @@ class Genres:
 
     @staticmethod
     def _valid(hit) -> bool:
-        return bool(hit) and hit.get("v") == 9 and not (not hit.get("fam") and time.time() - hit.get("at", 0) >= MISS_RETRY)
+        return bool(hit) and hit.get("v") == 10 and not (not hit.get("fam") and time.time() - hit.get("at", 0) >= MISS_RETRY)
 
     @staticmethod
     def _rec_key(artist: str, title: str) -> str:
@@ -525,6 +539,7 @@ class Genres:
         except (requests.RequestException, RuntimeError, ValueError) as e:
             failed += 1
             log.info("musicbrainz artist %s: %s", mb, e)
+        known_for(votes, name, sure=False)
         styles, srcs = vote(votes)
         if self.gemini_key and (not styles or _disagree(votes)):
             try:
@@ -547,7 +562,7 @@ class Genres:
         fam = ST.FAMILY[styles[0]] if styles else ""
         with self._lock:
             self._cache[key] = {"fam": fam, "styles": styles, "cc": cc, "src": srcs, "mb": mb,
-                                "at": int(time.time()), "v": 9}
+                                "at": int(time.time()), "v": 10}
             self._save()
         return fam
 
@@ -595,6 +610,7 @@ class Genres:
         cc = cc or self._wd_cc.pop(name.lower(), "")
         wd_mb = self._wd_mb.pop(name.lower(), "")
         mb_id = wd_mb or mb_id
+        known_for(votes, name)
         styles, srcs = vote(votes)
         if self.gemini_key and (not styles or _disagree(votes)):
             try:                                  # they disagree, or nobody knows: ask Gemini (+ Google)
@@ -617,7 +633,7 @@ class Genres:
         fam = ST.FAMILY[styles[0]] if styles else ""
         with self._lock:
             self._cache[self._fam_key(artist)] = {"fam": fam, "styles": styles, "cc": cc, "src": srcs, "mb": mb_id,
-                                                  "at": int(time.time()), "v": 9}
+                                                  "at": int(time.time()), "v": 10}
             self._save()
         return fam
 

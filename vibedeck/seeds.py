@@ -137,3 +137,21 @@ def seeds(style_key: str, cc: str = "") -> list[tuple[str, str]]:
             seen.add(a)
             uniq.append((a, c))
     return uniq
+
+
+_KNOWN: dict[str, list[str]] = {}
+
+
+def known_styles(artist: str) -> list[str]:
+    """The styles an artist is listed under here, most telling first: the one where it
+    comes highest; the broad ones ("rock", "metal") only if there's nothing finer."""
+    from . import styles as ST
+    from .explore import norm
+    if not _KNOWN:
+        place: dict[str, list] = {}
+        for k, rows in SEEDS.items():
+            for n, (a, _) in enumerate(rows):
+                place.setdefault(norm(a), []).append((not ST.BY_KEY[k][2], n, k))
+        _KNOWN.update({a: [k for broad, _, k in sorted(v) if not broad] or [k for _, _, k in sorted(v)]
+                       for a, v in place.items() if a})
+    return list(_KNOWN.get(norm(artist), ()))

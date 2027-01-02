@@ -2609,7 +2609,8 @@ async function control(action, value){
   if (skip) $("#" + (action === "next" ? "next" : "prev")).classList.add("tapped");
   try {
     const r = await api("/api/control", {action, value});
-    if (skip){   // say what the tap did (the app on this device can take a few seconds)
+    if (r.radio) toast(EN ? `📻 The radio starts with «${r.title}» – ${r.artist}` : `📻 La radio arranca con «${r.title}» – ${r.artist}`, 3200);
+    else if (skip){   // say what the tap did (the app on this device can take a few seconds)
       const song = r.title ? `«${r.title}»${r.artist ? " – " + r.artist : ""}` : "";
       if (r.busy) toast(EN ? `Hold on, still starting ${song}…` : `Espera, todavía estoy poniendo ${song}…`, 2600);
       else if (r.starting){ const AP = (S && S.android && S.android.app_name) || "TIDAL";

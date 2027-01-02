@@ -278,6 +278,7 @@
     [/^✓ Agregada en el puesto (\d+)(.*)$/, "✓ Added at position $1$2"],
     [/^⚡ Auto-DJ agregó: (.*)$/, "⚡ Auto-DJ added: $1"],
     [/^No se pudo agregar: (.*)$/, "Couldn't add: $1"], [/^No se pudo cambiar Auto-DJ: (.*)$/, "Couldn't change Auto-DJ: $1"],
+    [/^No se pudo: la radio todavía no tiene canciones.*$/, "The radio has no songs yet: wait a moment or pick another one"],
     [/^No se pudo: (.*)$/, "Couldn't: $1"], [/^No se pudo leer la cola \((.*)\)$/, "Couldn't read the queue ($1)"],
     [/^No se pudo guardar: (.*)$/, "Couldn't save: $1"], [/^No se pudo leer la configuración: (.*)$/, "Couldn't read the settings: $1"],
     [/^Ahora: (liviano|completo), la prueba midió (\d+) cuadros por segundo\.$/, (m, a, b) => `Now: ${a === "liviano" ? "lite" : "full"}, the test measured ${b} frames per second.`],

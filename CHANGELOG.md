@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.15.9
+
+- **A new radio starts with a clean queue.** Songs queued before it (another radio's, the anthems, an old queue) could still play in the middle of it. Now they leave the queue when the radio starts.
+- **The first song always starts the radio.** Whatever you choose for the first record (even "after this one"), it plays right away. Pressing ▶ while the radio waits plays its first record, not the old song left on pause.
+- The console says when a song playing during a radio wasn't picked by IsmaVibe (it was already in the Sonos queue, or came from another app).
+- Well-known artists keep their own style: Queen is classic rock, not heavy metal. Each artist's style is looked up again once after this update.
+- Performance: nothing on screen; one clean-up of the queue per new radio.
+
 ## 0.15.8
 
 - **📻 Radio takes the lead.** The button is now first on the left of the bar, bigger and always full of the theme's colour, with the style in large and where it's from under it ("Black metal / 🇳🇴 Norway"). While a radio is playing, a red "on the air" light beats on it. On phones it has a row of its own.

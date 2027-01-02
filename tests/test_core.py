@@ -2865,7 +2865,7 @@ def test_two_artists_with_one_name_are_told_apart_by_the_song():
     g = G.Genres()
     # what the name alone gives: the thrash guitarist
     g._cache[g._fam_key("ANTONIO ROMANO")] = {"fam": "Metal", "styles": ["thrash metal"], "cc": "AR", "src": ["Wikidata"],
-                                              "mb": "thrash-id", "at": int(__import__("time").time()), "v": 9}
+                                              "mb": "thrash-id", "at": int(__import__("time").time()), "v": 10}
     assert g.styles_cached("ANTONIO ROMANO") == ["thrash metal"]
     # the song "Private Jet" was recorded by another Antonio Romano
     g._mb = lambda path, params: {"recordings": [{"score": 100, "artist-credit": [{"artist": {"id": "dj-id", "name": "Antonio Romano"}}]}]} \
@@ -3119,3 +3119,41 @@ def test_the_dj_greets_everyone_before_repeating():
         console.dj_loves(1)
     said = [x["es"] for x in console.since(n)["lines"] if x["k"] == "dj"]
     assert sorted(said) == sorted(f"💛 El DJ ama a {w}" for w in console.LOVES)
+
+
+def test_a_new_radio_leaves_nothing_old_in_the_queue():
+    from vibedeck import server
+    eng, srv = server.build(server.load_config(__import__("pathlib").Path("/nonexistent.json")) | {"port": 0, "host": "127.0.0.1"}, demo=True)
+    try:
+        eng.autodj.stop()
+        eng.autodj.claim({"id": "1003", "title": "We Are the Champions", "artist": "Queen"})
+        assert eng.bridge.upcoming_ids()
+        eng.new_radio("", "hip hop")
+        assert eng.bridge.upcoming_ids() == [] and eng.autodj.mine == {} and not eng.bridge.playing
+        eng.enqueue({"id": "1009", "title": "T", "artist": "A", "mode": "next"})   # even "after this one": it starts the radio
+        assert eng.bridge.queue == ["1009"] and not eng.fresh and eng.bridge.playing
+        # play while it waits: the radio's first record, never the old song on pause
+        eng.new_radio("", "hip hop")
+        eng.suggestions = lambda st, refresh=False: {"source": "fresh", "items": [{"id": "1010", "title": "B", "artist": "C"}]}
+        eng.control("toggle")
+        assert eng.bridge.queue == ["1010"]
+        del eng.suggestions                                 # "from zero" with nothing picked: play just resumes
+        eng.reset_filters()
+        assert not eng.bridge.playing
+        eng.control("toggle")
+        assert eng.bridge.playing
+    finally:
+        srv.server_close()
+
+
+def test_well_known_artists_keep_their_own_style():
+    from vibedeck import genres as G, styles as ST
+    from vibedeck.seeds import known_styles
+    assert known_styles("Queen") and ST.FAMILY[known_styles("Queen")[0]] == ST.FAMILY["classic rock"]
+    assert known_styles("Nobody At All") == []
+    votes = {"Wikidata": ST.from_names([("heavy metal", 1), ("hard rock", 1), ("progressive rock", 1)])}
+    G.known_for(votes, "Queen")
+    assert G.vote(votes)[0][0] == known_styles("Queen")[0]
+    other = {"MusicBrainz": ST.from_names([("techno", 3)])}
+    G.known_for(other, "Queen", sure=False)                  # a namesake of another kind: left alone
+    assert G.vote(other)[0] == ["techno"]

@@ -13,6 +13,7 @@ import queue
 import threading
 import zlib
 import time
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -260,6 +261,7 @@ class Engine:
         self._fam_explored = set()  # explored artists whose family was already looked up
         self.tone_filter = ""       # "" = any key; "light" = only major keys, "dark" = only minor
         self.style_filter = ""      # "" = the playing song's style; "folk metal"… = that style instead
+        self.asked: deque = deque(maxlen=200)     # songs people picked here (to tell who chose the one playing)
         self.fresh, self._fresh_at = False, 0.0   # after "From zero": nothing playing until a song is chosen
         self.epic_on = False        # only anthems (see epic.py)
         self._tone_more: dict[str, list] = {}   # second-hop songs found for a song, when its radio had too few
@@ -516,6 +518,7 @@ class Engine:
             return {"ok": False, "error": why}
         res = self.bridge.enqueue_tidal(tid, "end", title=t.get("title", ""), artist=t.get("artist", ""),
                                         album=t.get("album", ""), art=t.get("cover") or "")
+        self.asked.append(tid)
         self.autodj.mine.pop(tid, None) if self.autodj else None    # a person wants it: it's theirs now
         self.forget(tid)
         self.party.requested(guest, str(b.get("name") or ""), dict(t, id=tid))
@@ -538,6 +541,11 @@ class Engine:
         if tidal_id and (not self.history or self.history[-1] != tidal_id):
             if st and st.get("title"):
                 say(f"▶ Sonando: {st.get('artist')} – {st.get('title')}", f"▶ Now playing: {st.get('artist')} – {st.get('title')}")
+                radio = self.style_filter or self.country_filter
+                if radio and self.mode == "sonos" and not getattr(self, "fresh", False) and self.autodj \
+                        and str(tidal_id) not in self.autodj.mine and str(tidal_id) not in self.asked:
+                    say("👀 Esta no la eligió IsmaVibe ahora: ya estaba en la cola de Sonos o llegó desde otra app",
+                        "👀 IsmaVibe didn't pick this one now: it was already in the Sonos queue or came from another app", "warn")
             self.history.append(tidal_id)
             self.history = self.history[-200:]
 
@@ -1756,9 +1764,73 @@ class Engine:
         """📻 New radio: every filter off, the music paused, then this country (or the whole
         world) and this style; the deck waits for a song to start from."""
         self.reset_filters()
+        self._empty_queue()
         cc = self.set_country(country, search=not style) if country else ""
         st = self.set_style(style) if style else ""
         return {"country": cc, "style": st, "fresh": True}
+
+    def _empty_queue(self):
+        """A new radio starts clean: nothing queued before it (another radio's songs, the
+        anthems, an old queue) may play in it."""
+        dj = self.autodj
+        try:
+            with (dj.lock if dj else threading.RLock()):
+                if hasattr(self.bridge, "fresh_queue"):
+                    gone = self.bridge.fresh_queue(0).get("removed", 0)
+                else:
+                    gone = 0
+                    for _ in range(4):
+                        ids = {str(i) for i in self.bridge.upcoming_ids()}
+                        n = self.bridge.remove_upcoming(ids) if ids else 0
+                        gone += n
+                        if n <= 0:
+                            break
+                if dj:
+                    dj.mine.clear()
+                    dj._done_for.clear()
+            if gone:
+                say(f"🧹 Cola limpia para la radio nueva: salieron {gone} canciones de antes",
+                    f"🧹 Clean queue for the new radio: {gone} earlier songs out")
+        except Exception as e:  # noqa: BLE001
+            log.warning("could not empty the queue for the new radio: %s", e)
+
+    def enqueue(self, b: dict) -> dict:
+        """A person's pick. The first one of a new radio always plays right away (the old
+        song waiting on pause isn't part of it) and leaves the old songs out of the queue."""
+        tid, first = str(b.get("id", "")), getattr(self, "fresh", False)
+        res = self.bridge.enqueue_tidal(tid, "now" if first else b.get("mode", "next"), title=b.get("title", ""),
+                                        artist=b.get("artist", ""), album=b.get("album", ""), art=b.get("cover") or "")
+        if first:
+            self.fresh = False
+            if self.mode == "pear":              # Pear was paused for the new radio: make sure it plays
+                try:
+                    self.bridge.control("play")
+                except Exception as e:  # noqa: BLE001
+                    log.info("play after the first song failed: %s", e)
+            if hasattr(self.bridge, "only_from"):
+                try:
+                    self.bridge.only_from(int(res.get("position") or 0))
+                except Exception as e:  # noqa: BLE001
+                    log.info("could not take the old songs out of the queue: %s", e)
+        self.asked.append(tid)
+        if self.autodj:
+            self.autodj.mine.pop(tid, None)          # a person's pick, not the DJ's
+        self.forget(tid)
+        return res
+
+    def control(self, action: str, value=None) -> dict | None:
+        """▶ or ⏭ while a new radio waits for its first song: the first record on the deck
+        starts it, never the old song left on pause."""
+        if action in ("play", "toggle", "next") and getattr(self, "fresh", False) and (self.style_filter or self.country_filter):
+            st = self.bridge.state()
+            res = self.suggestions(st)
+            if res.get("source") == "fresh" and st.get("state") != "PLAYING":
+                items = self.view(res).get("items") or []     # the same first record the deck shows
+                if not items:
+                    raise ValueError("la radio todavía no tiene canciones: espera un momento o elige otra")
+                self.enqueue(items[0])
+                return {"radio": True, "title": items[0].get("title", ""), "artist": items[0].get("artist", "")}
+        return self.bridge.control(action, value)
 
     def reset_filters(self, fresh: bool = True) -> dict:
         """Start from zero: every filter off (vibe, tone, anthems, country, style) at once, the
@@ -2094,7 +2166,7 @@ def make_handler(engine: Engine):
                     return self._json(engine.play_clip(self.rfile.read(n)))
                 b = self._body()
                 if u.path == "/api/control":
-                    res = engine.bridge.control(b.get("action", ""), b.get("value"))
+                    res = engine.control(b.get("action", ""), b.get("value"))
                     return self._json(dict(res or {}, ok=True))
                 if u.path == "/api/favorites":
                     act = b.get("action")
@@ -2118,14 +2190,7 @@ def make_handler(engine: Engine):
                         raise ValueError("action must be add or remove")
                     return self._json({"ids": engine.favorites.ids(), "rev": engine.favorites.rev})
                 if u.path == "/api/enqueue":
-                    res = engine.bridge.enqueue_tidal(
-                        str(b.get("id", "")), b.get("mode", "next"),
-                        title=b.get("title", ""), artist=b.get("artist", ""),
-                        album=b.get("album", ""), art=b.get("cover") or "")
-                    if engine.autodj:
-                        engine.autodj.mine.pop(str(b.get("id", "")), None)     # a person's pick, not the DJ's
-                    engine.forget(str(b.get("id", "")))
-                    return self._json(res)
+                    return self._json(engine.enqueue(b))
                 if u.path == "/api/party":           # the host: {"on": true|false}
                     return self._json(engine.party.start() if b.get("on") else engine.party.stop())
                 if u.path == "/api/party/request":   # a guest asks for a song
