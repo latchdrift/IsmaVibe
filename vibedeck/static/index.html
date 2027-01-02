@@ -351,6 +351,13 @@ html.lite .genre .gload{animation:none}
 #narr{flex:none;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 11px 0 9px;border-radius:999px;cursor:pointer;
   border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--mut);font-family:inherit;font-size:11px;font-weight:800;line-height:1;letter-spacing:1px}
 #narr svg{width:18px;height:18px;flex:none}
+.radcol{display:grid;grid-template-columns:max-content;gap:4px;flex:none}
+.radcol #narr{height:26px;justify-content:center}
+/* the menu is as wide as the RADIO button above it, never wider (width 0 + min-width 100%) */
+#stylef{height:24px;width:0;min-width:100%;border-radius:999px;padding:0 6px;font-size:11px;background:rgba(255,255,255,.08);
+  color:inherit;border:1px solid rgba(255,255,255,.18);cursor:pointer}
+#stylef.on{border-color:rgb(var(--a1));color:rgb(var(--a1));font-weight:700}
+#stylef option,#stylef optgroup{color:#111;background:#fff}
 #narr .rs{min-width:2.2em;text-align:left}
 #narr.on{background:rgb(var(--a1) / .16);border-color:rgb(var(--a1) / .55);color:var(--txt)}
 #narr.on .rs{color:var(--acc)}
@@ -595,6 +602,7 @@ html.night #console{color:#ddd;text-shadow:none} html.night #console b{color:#ff
   .vol .vc > svg{display:none}               /* the speaker icon: the − + already say "volume" */
   #narr{padding:0 8px 0 7px;gap:4px;letter-spacing:.5px}
   #narr .rl{display:none}                    /* 📻 ON / OFF */
+  #stylef{min-width:max(100%,84px)}          /* room for "🎸 Estilo" on a phone */
   .vb{width:30px;height:30px}
   .vol #volv{width:24px!important}
 }
@@ -792,7 +800,7 @@ html.djon #djbtn,html.djon #djbtn::after{animation:none}
       </div>
       <div class="prog"><span id="tpos">0:00</span><div class="seek" id="seek" tabindex="0" title="Arrastra o toca para mover la canción"><div class="bar"><i id="barfill"></i></div><b class="knob" id="knob"></b><span class="tip" id="seektip">0:00</span></div><span id="tdur">0:00</span></div>
     </div>
-    <div class="vol"><button id="narr" title="Radio: el narrador, como un DJ de radio, anuncia la siguiente canción en este dispositivo. Tócalo para encenderlo o apagarlo" aria-label="Narrador de radio" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9 17 4"/><rect x="3" y="9" width="18" height="12" rx="2.5"/><circle cx="8.5" cy="15" r="2.6"/><path d="M14 13.5h4M14 16.5h4"/></svg><span class="rl">RADIO</span><span class="rs">ON</span></button><button id="fav" title="Guardar en favoritas" aria-label="Guardar en favoritas" aria-pressed="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-9.3-9.1C1.4 8 3.5 4.5 7.1 4.5c2 0 3.6 1.1 4.9 2.9 1.3-1.8 2.9-2.9 4.9-2.9 3.6 0 5.7 3.5 4.4 6.9-1.8 4.5-9.3 9.1-9.3 9.1z"/></svg></button><span class="vc"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9v6h4l5 4V5L8 9z"/></svg>
+    <div class="vol"><div class="radcol"><button id="narr" title="Radio: el narrador, como un DJ de radio, anuncia la siguiente canción en este dispositivo. Tócalo para encenderlo o apagarlo" aria-label="Narrador de radio" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9 17 4"/><rect x="3" y="9" width="18" height="12" rx="2.5"/><circle cx="8.5" cy="15" r="2.6"/><path d="M14 13.5h4M14 16.5h4"/></svg><span class="rl">RADIO</span><span class="rs">ON</span></button><select id="stylef" aria-label="Estilo" title="Estilo de las sugerencias: el de la canción que suena, u otro que elijas (con un país, ese estilo de ese país)"><option value="">🎸 Estilo</option></select></div><button id="fav" title="Guardar en favoritas" aria-label="Guardar en favoritas" aria-pressed="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-9.3-9.1C1.4 8 3.5 4.5 7.1 4.5c2 0 3.6 1.1 4.9 2.9 1.3-1.8 2.9-2.9 4.9-2.9 3.6 0 5.7 3.5 4.4 6.9-1.8 4.5-9.3 9.1-9.3 9.1z"/></svg></button><span class="vc"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9v6h4l5 4V5L8 9z"/></svg>
       <button class="vb" id="vdn" aria-label="Bajar volumen">−</button>
       <input type="range" id="vol" min="0" max="100" value="0" aria-label="Volumen">
       <span id="volv" style="width:28px;text-align:right;font-size:13px">0</span>
@@ -1669,6 +1677,25 @@ function renderAndroid(){
 }
 $("#anB").onclick = () => { if (anAct) api("/api/android", {action: anAct}).catch(e => toast(e.message)); };
 
+// ---- style menu (under RADIO): the suggestions in a style of your choice; with a country, that style from there
+async function loadStyles(){
+  try {
+    const r = await api("/api/styles"), EN = window.VDLANG === "en", sel = $("#stylef");
+    const by = {}; r.styles.forEach(([k, es, en, fam]) => (by[fam] = by[fam] || []).push([k, EN ? en : es]));
+    sel.innerHTML = `<option value="">🎸 ${EN ? "Style" : "Estilo"}</option>` +
+      r.families.map(f => `<optgroup label="${esc(f)}">` + by[f].map(([k, l]) => `<option value="${esc(k)}">${esc(l)}</option>`).join("") + `</optgroup>`).join("");
+    sel.value = r.current || ""; sel.classList.toggle("on", !!r.current);
+  } catch(e){ setTimeout(loadStyles, 5000); }
+}
+$("#stylef").onchange = async e => {
+  const v = e.target.value;
+  e.target.classList.toggle("on", !!v);
+  try { await api("/api/style", {style: v}); } catch(err){ toast(err.message); }
+  toast(v ? `🎸 ${e.target.selectedOptions[0].textContent}` : (window.VDLANG === "en" ? "🎸 The song's own style" : "🎸 El estilo de la canción"), 2200);
+  loadSugg(true);
+};
+setTimeout(loadStyles, 0);
+
 async function softReload(){
   try { const r = await api("/api/suggest"); if (r && r.source !== "error"){ r._key = lastKey; sugg = r; renderSugg(); } } catch(e){}
 }
@@ -1690,6 +1717,9 @@ function applyFilter(){
 }
 function renderSugg(){
   renderCur(); fillCountries();
+  if (typeof sugg.style === "string" && $("#stylef").options.length > 1 && $("#stylef").value !== sugg.style){
+    $("#stylef").value = sugg.style; $("#stylef").classList.toggle("on", !!sugg.style);   // changed on another screen
+  }
   if (window.VDColores) VDColores.onSong();
   // best vibe first: the layout puts the first ones closest to the center record
   let items = (sugg.items || []).slice().sort((a, b) => (b.match ?? 0) - (a.match ?? 0));

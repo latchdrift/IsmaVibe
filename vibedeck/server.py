@@ -251,6 +251,7 @@ class Engine:
         self.country_filter = ""    # "" = every country; "CO", "PR"… = only artists from there
         self._fam_explored = set()  # explored artists whose family was already looked up
         self.tone_filter = ""       # "" = any key; "light" = only major keys, "dark" = only minor
+        self.style_filter = ""      # "" = the playing song's style; "folk metal"… = that style instead
         self.epic_on = False        # only anthems (see epic.py)
         self._tone_more: dict[str, list] = {}   # second-hop songs found for a song, when its radio had too few
         self._tone_tried: set = set()
@@ -281,6 +282,7 @@ class Engine:
         cc = str(cfg.get("country_filter") or "").upper()   # not "country": that one is TIDAL's market
         self.country_filter = cc if len(cc) == 2 and cc.isalpha() else ""
         self.tone_filter = cfg.get("tone_filter") if cfg.get("tone_filter") in TONES else ""
+        self.style_filter = cfg.get("style_filter") if cfg.get("style_filter") in ST.BY_KEY else ""
         self.epic_on = cfg.get("epic") is True
         self._seen, self._tone_more, self._tone_tried = {}, {}, set()
         base = Path(self.cfg_path).parent if getattr(self, "cfg_path", None) else Path.home()
@@ -643,6 +645,43 @@ class Engine:
         return st.get("tidal_id") or f"{st.get('artist','')}|{st.get('title','')}"
 
     def suggestions(self, st: dict, refresh=False) -> dict:
+        """The suggestions for this song; with a style picked in the style menu, scored
+        for that style instead of the playing song's (country and Auto-DJ follow it)."""
+        res = self._suggestions(st, refresh)
+        k = getattr(self, "style_filter", "")
+        if not k or k not in ST.BY_KEY or res.get("source") in ("none", "error"):
+            return res
+        cur = res.get("current") or {}
+        target = dict(cur, family=ST.FAMILY[k], styles=[k], picked_style=k)
+
+        def again(i):
+            c = dict(i)
+            c.pop("_styled", None)
+            if c.get("_match0") is not None:
+                c["match"] = c["_match0"]
+            c["gfit"] = style_fit(target, c)
+            style_honest(c)
+            return c
+        out = dict(res, current=target)
+        pool = res.get("_pool")
+        if pool is not None:
+            by_id = {id(i): again(i) for i in pool}
+            out["_pool"] = list(by_id.values())
+            out["items"] = [by_id.get(id(i)) or again(i) for i in res.get("items") or []]
+        else:
+            out["items"] = [again(i) for i in res.get("items") or []]
+        return out
+
+    def set_style(self, value: str) -> str:
+        value = (value or "").strip().lower()
+        if value and value not in ST.BY_KEY:
+            raise ValueError("unknown style")
+        self.style_filter = value
+        remember(self, "style_filter", value)
+        self._filter_changed()
+        return value
+
+    def _suggestions(self, st: dict, refresh=False) -> dict:
         key = self._key(st)
         with self._lock:
             hit = self._cache.get(key) if not refresh else None
@@ -1503,6 +1542,7 @@ class Engine:
                 counts[i["country"]] = counts.get(i["country"], 0) + 1
         out["countries"] = sorted(([c, n] for c, n in counts.items()), key=lambda x: (-x[1], x[0]))
         out["country"] = self.country_filter
+        out["style"] = getattr(self, "style_filter", "")
         out["tone"], out["epic"] = self.tone_filter, self.epic_on
         tones = [tone(i.get("camelot")) for i in pool_all]
         out["tones"] = {"light": tones.count("light"), "dark": tones.count("dark"), "unknown": tones.count(None)}
@@ -1535,6 +1575,8 @@ class Engine:
                 out["message"] = ("Buscando música de este país con este estilo…" if busy
                                   else "Revisando el estilo de las canciones de este país…" if getattr(self, "_learning", 0)
                                   else "Ya busqué en este país: nada de este estilo. Prueba otro país o quita el filtro.")
+        if ok and getattr(self, "style_filter", "") and not out.get("items") and not out.get("message"):
+            out["message"] = "Nada de ese estilo en la radio de esta canción. Elige también un país para buscarlo allí."
         if ok and known and not out.get("items") and not out.get("message"):
             out["message"] = "Buscando discos con la misma vibra…"   # styles still being looked up
         return out
@@ -1691,6 +1733,11 @@ def make_handler(engine: Engine):
                     return self._static("fiesta.html")
                 if u.path == "/api/party":
                     return self._json(engine.party.status(engine.port))
+                if u.path == "/api/styles":
+                    fams = list(dict.fromkeys(d[1] for d in ST.DEFS))
+                    return self._json({"current": getattr(engine, "style_filter", ""),
+                                       "families": fams,
+                                       "styles": [[d[0], d[3], d[4], d[1]] for d in ST.DEFS]})
                 if u.path == "/api/setup/qr.svg":
                     # a phone on the same Wi-Fi opens this device's settings at one section,
                     # to paste a long key there instead of typing it with a TV remote
@@ -1898,6 +1945,8 @@ def make_handler(engine: Engine):
                     return self._json(engine.set_match(bool(b.get("on"))))
                 if u.path == "/api/country":
                     return self._json({"country": engine.set_country(str(b.get("country") or ""))})
+                if u.path == "/api/style":
+                    return self._json({"style": engine.set_style(str(b.get("style") or ""))})
                 if u.path == "/api/tone":
                     return self._json({"tone": engine.set_tone(str(b.get("tone") or ""))})
                 if u.path == "/api/epic":

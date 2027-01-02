@@ -2920,3 +2920,27 @@ def test_prose_words_and_partial_names_dont_make_a_style():
     assert g.styles_cached("Zhou Xun") is None
     g.artist_family("Zhou Xun", "", "Ou Yu")
     assert g.styles_cached("Zhou Xun") == ["pop"]            # the band "Xun" is someone else
+
+
+def test_style_menu_scores_for_the_chosen_style():
+    from vibedeck import server
+    eng, srv = server.build(server.load_config(__import__("pathlib").Path("/nonexistent.json")) | {"port": 0, "host": "127.0.0.1"}, demo=True)
+    try:
+        cur = {"title": "Lavender Field", "artist": "AKB48", "family": "Pop", "styles": ["asian pop"]}
+        items = [{"id": "1", "artist": "Eluveitie", "family": "Metal", "styles": ["folk metal"], "match": 80, "country": "CH"},
+                 {"id": "2", "artist": "Ayumi", "family": "Pop", "styles": ["asian pop"], "match": 90, "country": "JP"}]
+        res = {"source": "tidal", "items": items, "_pool": items, "current": cur}
+        eng._suggestions = lambda st, refresh=False: res
+        assert eng.suggestions({})["current"]["styles"] == ["asian pop"]       # no style picked: the song's
+        eng.set_style("folk metal")
+        got = eng.suggestions({})
+        assert got["current"]["styles"] == ["folk metal"] and got["current"]["title"] == "Lavender Field"
+        assert [i["artist"] for i in eng.view(got)["items"]] == ["Eluveitie"]
+        assert items[0]["match"] == 80                                          # the cached ones untouched
+        try:
+            eng.set_style("polka sinfónica")
+            assert False
+        except ValueError:
+            pass
+    finally:
+        srv.server_close()

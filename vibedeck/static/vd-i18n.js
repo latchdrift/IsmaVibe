@@ -166,6 +166,7 @@
     "Nada de ese país en la radio de esta canción (todavía).": "Nothing from that country in this song's radio (yet).",
     "Buscando música de este país con este estilo…": "Looking for this country's music in this style…",
     "Revisando el estilo de las canciones de este país…": "Checking the style of this country's songs…",
+    "Nada de ese estilo en la radio de esta canción. Elige también un país para buscarlo allí.": "Nothing in that style in this song's radio. Pick a country too, to look for it there.",
     "Ya busqué en este país: nada de este estilo. Prueba otro país o quita el filtro.": "I searched this country: nothing in this style. Try another country or clear the filter.",
     "Reconectando con Pear Desktop…": "Reconnecting to Pear Desktop…", "Reconectando con IsmaVibe…": "Reconnecting to IsmaVibe…", "Reconectando con tu Sonos…": "Reconnecting to your Sonos…", "No hay Sonos en este Wi-Fi · toca para cambiar de modo": "No Sonos on this Wi-Fi · tap to switch mode",
     "Dale «Permitir» en la ventana de Pear Desktop": "Press «Allow» in the Pear Desktop window", "Pear no dio permiso · se volverá a pedir": "Pear didn't allow it · it will ask again",

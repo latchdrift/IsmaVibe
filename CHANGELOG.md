@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.15.0
+
+- **Style menu.** Under the RADIO button (now a bit shorter) there's a 🎸 menu with every style IsmaVibe knows, grouped by family (folk metal, nu metal, heavy metal, Asian pop, salsa…). Pick one and the deck and Auto-DJ follow that style instead of the playing song's. **With a country picked too, you get that style from that country** (e.g. Japan + Asian pop, Bolivia + heavy metal). "🎸 Style" goes back to the playing song's own style. The choice is kept and shared by every screen.
+- Without a country, the style is looked for in the playing song's radio; if it has none, the deck suggests picking a country to search there.
+- Includes 0.14.16: the QR code to set the Gemini key from a phone.
+- Performance: none on screen; choosing a style with a country starts that country's search for it (once, kept two weeks).
+
 ## 0.14.16 — Minor adjustments
 
 - **The Gemini key from your phone, no typing on the TV.** The "🤖 Gemini" section shows a QR code on big screens: scan it with a phone on the same Wi-Fi, the same section opens there (highlighted, with the cursor in the key field), paste the key and tap Save. It's saved on the TV.
