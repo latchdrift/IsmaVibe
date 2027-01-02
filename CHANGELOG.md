@@ -3,6 +3,7 @@
 ## 0.14.8 · Minor adjustments
 
 - **No more unknown styles sneaking in with a country picked.** With Slipknot playing and Colombia picked, the Auto-DJ queued a Disney song: that artist's style wasn't known yet, and unknown was allowed. Now, when the playing song's style is known, a country's songs only show and get picked if they are the same style or a neighbour; while a style is still being looked up, the song waits. If the country has nothing in that style, the same style from anywhere comes first (the style comes before the country). Performance: none.
+- **An honest vibe score.** The number on each record now also counts the style: a song of another style can't show 88 just because its BPM and key fit (Marilyn Manson → a bachata now shows about half). Performance: none.
 
 ## 0.14.7
 

@@ -122,6 +122,14 @@ class LastFm:
 GENRE_TIER = {1.0: 0, 0.7: 1, None: 2, 0.0: 3}
 
 
+def style_honest(t: dict) -> None:
+    """The vibe score also counts the style: a song of another style (Marilyn Manson →
+    a bachata) can't show 88 just because BPM and key fit. Applied once per song."""
+    if t.get("gfit") == 0.0 and t.get("match") is not None and not t.get("_styled"):
+        t["match"] = int(round(t["match"] * 0.55))
+        t["_styled"] = True
+
+
 def genre_first(items: list, cur: dict) -> list:
     """Same style as the playing song first, then neighbours, then unknown; another
     style last. Order inside each group is kept. Nothing changes if the playing
@@ -1021,6 +1029,7 @@ class Engine:
             it["family"] = g.family_cached(it.get("artist", ""))
             it["country"] = g.country_cached(it.get("artist", ""))
             it["gfit"] = genre_fit(current.get("family"), it.get("family"))
+            style_honest(it)
 
     def _schedule_families(self, res: dict):
         g = getattr(self, "genres", None)
@@ -1123,6 +1132,7 @@ class Engine:
                 fam = style                                     # filed under that style on Wikidata
             t["family"] = fam
             t["gfit"] = genre_fit(cur.get("family"), fam)
+            style_honest(t)
             if fam is None:
                 unknown.append(t)
         if style:
