@@ -1417,7 +1417,14 @@ function renderAdj(a){
   [...$("#adjseg").children].forEach(b => b.classList.toggle("on", b.dataset.m === a.mode));
   if (a.last){
     $("#adjlast").textContent = "· Auto-DJ eligió: " + a.last.title + " – " + a.last.artist;
-    if (adjAt !== null && a.last.at !== adjAt) toast("🎧 Auto-DJ agregó: " + a.last.title + " – " + a.last.artist, 4000);
+    if (adjAt !== null && a.last.at !== adjAt){
+      if (a.last.left){   // it had to leave the chosen country to keep the music going: say so, clearly
+        const from = `${flag(a.last.left)} ${regionName(a.last.left)}`, to = a.last.country ? ` (${flag(a.last.country)} ${regionName(a.last.country)})` : "";
+        toast((window.VDLANG === "en"
+          ? `🌎 Nothing more from ${from} in this style. To keep the music going, Auto-DJ changed country: ${a.last.title} – ${a.last.artist}${to}`
+          : `🌎 No hay más de ${from} con este estilo. Para que la música siga, el Auto-DJ cambió de país: ${a.last.title} – ${a.last.artist}${to}`), 7000);
+      } else toast("🎧 Auto-DJ agregó: " + a.last.title + " – " + a.last.artist, 4000);
+    }
     adjAt = a.last.at;
   } else if (adjAt === null) adjAt = 0;
 }

@@ -150,7 +150,8 @@ class AutoDJ:
         self.claim(pick)
         self.engine.forget(pick["id"])
         self._recent_artists = ([pick.get("artist", "").lower()] + self._recent_artists)[:3]
-        self.last = {"id": pick["id"], "title": pick.get("title"), "artist": pick.get("artist"),
+        self.last = {"left": getattr(self, "_left_cc", ""), "country": pick.get("country") or "",
+                     "id": pick["id"], "title": pick.get("title"), "artist": pick.get("artist"),
                      "cover": pick.get("cover"), "match": pick.get("match"),
                      "mode": self.mode, "at": int(time.time())}
         self.last_error = ""
@@ -185,6 +186,7 @@ class AutoDJ:
             if not items:
                 self.last_error = "Auto-DJ: no song with that tone for this one"
         cc = getattr(self.engine, "country_filter", "")
+        self._left_cc = ""
         if cc:
             # a country is picked: its artists first. If none of them fits (or
             # the radio has none), the party goes on with the rest.
@@ -207,8 +209,9 @@ class AutoDJ:
             items = [i for i in items if (i.get("gfit") or 0) >= 0.7] or \
                 ([] if (res.get("current") or {}).get("family") else items)
             if items:
-                say(f"🌎 Nada más de ese país para seguir: sigo con el mismo estilo",
-                    "🌎 Nothing more from that country to follow: same style from elsewhere")
+                self._left_cc = cc       # the deck says it clearly: the music left the country to go on
+                say(f"🌎 Nada más de ese país con este estilo: para que la música siga, el Auto-DJ pasa a otro país",
+                    "🌎 Nothing more from that country in this style: to keep the music going, Auto-DJ moves to another country")
             self.last_error = "" if items else self.last_error
         if not items:
             return None

@@ -1014,7 +1014,8 @@ class Engine:
         a.claim(pick)
         self.forget(pick["id"])
         a._recent_artists = ([pick.get("artist", "").lower()] + a._recent_artists)[:3]
-        a.last = {"id": pick["id"], "title": pick.get("title"), "artist": pick.get("artist"),
+        a.last = {"left": getattr(a, "_left_cc", ""), "country": pick.get("country") or "",
+                  "id": pick["id"], "title": pick.get("title"), "artist": pick.get("artist"),
                   "cover": pick.get("cover"), "match": pick.get("match"), "mode": a.mode, "at": int(time.time())}
         log.info("Auto-DJ (narrator) queued: %s - %s", pick.get("artist"), pick.get("title"))
         return {"title": pick.get("title", ""), "artist": pick.get("artist", ""), "id": pick["id"]}
