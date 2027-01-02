@@ -154,7 +154,7 @@ select{background:var(--panel);color:var(--txt);border:1px solid var(--line);bor
 @media (prefers-reduced-motion:reduce){#msg.search{animation:none}}
 
 /* bottom */
-.qbar{flex:none;display:flex;align-items:center;gap:10px;margin-top:6px;min-height:46px;overflow:hidden}
+.qbar{flex:none;display:flex;align-items:center;gap:10px;margin-top:6px;min-height:46px;overflow:hidden;padding:4px 5px;margin-inline:-5px}
 .selbtn{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font:inherit;
   display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-align:left;min-width:0}
 .selbtn .st{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -384,9 +384,24 @@ html.lite .genre .gload{animation:none}
   .vb{width:34px;height:34px;font-size:18px}
 }
 #msg.tap{cursor:pointer;pointer-events:auto}
-#radiobtn{flex:none;max-width:280px;height:38px;border-radius:12px;padding:0 10px;font-size:14px}
-#radiobtn.on{border-color:rgb(var(--a1) / .7);background:rgb(var(--a1) / .14);font-weight:700}
-#radiobtn .ri{flex:none}
+/* the heart of the app: always full of colour; on the air, a red light beats on it */
+#radiobtn{flex:none;max-width:236px;height:44px;border:0;border-radius:999px;padding:0 15px 0 13px;gap:10px;color:#fff;
+  background:linear-gradient(95deg,var(--acc),var(--acc2));box-shadow:0 0 0 3px rgb(var(--a1) / .24);text-shadow:0 1px 3px rgba(0,0,0,.5)}
+#radiobtn:active{filter:brightness(.92)}
+#radiobtn .ri{flex:none;position:relative;font-size:21px;line-height:1;text-shadow:none}
+#radiobtn .rtx{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.12}
+#radiobtn .st{font-size:16px;font-weight:800}
+#radiobtn .rsub{font-size:11.5px;font-weight:600;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#radiobtn .rsub[hidden]{display:none}
+#radiobtn .air{display:none;position:absolute;top:-4px;right:-5px;width:11px;height:11px;border-radius:50%;background:#ff2a2a;
+  border:2px solid #fff;box-sizing:content-box}
+#radiobtn.air-on .air{display:block}
+#radiobtn.air-on .air::after{content:"";position:absolute;inset:-2px;border-radius:50%;background:#ff2a2a;animation:airbeat 1.8s ease-out infinite}
+@keyframes airbeat{from{transform:scale(1);opacity:.75}70%,to{transform:scale(2.5);opacity:0}}
+@media (max-height:460px) and (min-width:821px){ #radiobtn{height:36px} #radiobtn .st{font-size:14px} #radiobtn .rsub{font-size:10px} #radiobtn .ri{font-size:18px} .qbar{padding-block:2px} }
+html.lite #radiobtn .air::after{animation:none;display:none}
+@media (prefers-reduced-motion:reduce){#radiobtn .air::after{animation:none;display:none}}
+html.night #radiobtn{background:#d9d9df;color:#111;text-shadow:none;box-shadow:0 0 0 3px rgba(255,255,255,.16)}
 #nradio{position:fixed;inset:0;z-index:75;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55)}
 #nradio.on{display:flex}
 #nradio .pk{width:min(440px,92vw);background:#17151f;border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:16px;
@@ -626,7 +641,7 @@ html.night #console{color:#ddd;text-shadow:none} html.night #console b{color:#ff
   .qbar .seg.vibe{order:1;flex:1 1 0;min-width:0;padding:2px}
   .qbar .seg.vibe button{flex:1 1 0;min-width:0;padding:5px 2px;font-size:12px;overflow:hidden;text-overflow:ellipsis}
   #ctry{order:2;flex:0 0 84px;max-width:84px;width:84px;height:34px;font-size:13px}
-  #radiobtn{order:2;flex:1 1 0;min-width:0;max-width:none;height:34px;font-size:13px;padding:0 8px}
+  #radiobtn{order:0;flex:1 0 100%;min-width:0;max-width:none;height:46px}      /* a row of its own */
   .qbar .seg.tone{order:2;flex:none;padding:2px}
   .qbar .seg.tone button{flex:none;padding:5px 6px;height:30px;font-size:14px}
   .qbar .seg.tone button span,#epic span{display:none}
@@ -824,19 +839,19 @@ html.djon #djbtn,html.djon #djbtn::after{animation:none}
   </div>
 
   <div class="qbar">
-    <div class="seg vibe" id="seg">
-      <button data-f="all" class="on">Todo</button>
-      <button data-f="keep">Mantener ⇔</button>
-      <button data-f="up">Subir ⇧</button>
-      <button data-f="down">Bajar ⇩</button>
-    </div>
+    <button id="radiobtn" class="vibe selbtn" type="button" title="Nueva radio: elige un país (o todo el mundo) y un estilo, y empieza una radio nueva desde cero" aria-haspopup="dialog"><span class="ri">📻<i class="air" aria-hidden="true"></i></span><span class="rtx"><span class="st">Radio</span><small class="rsub" hidden></small></span><span class="chev" aria-hidden="true">▾</span></button>
     <div class="seg tone vibe" id="tone" role="group" aria-label="Tono">
       <button data-t="light" title="Solo tonos luminosos (mayores)">☀️<span>Luz</span></button>
       <button data-t="" class="on" title="Cualquier tono" style="font-size:20px">◐</button>
       <button data-t="dark" title="Solo tonos oscuros (menores)">🌑<span>Sombra</span></button>
     </div>
     <button id="epic" class="vibe" type="button" aria-pressed="false" title="Solo himnos: canciones épicas que se cantan entre todos">🏟️<span>Épica</span></button>
-    <button id="radiobtn" class="vibe selbtn" type="button" title="Nueva radio: elige un país (o todo el mundo) y un estilo, y empieza una radio nueva desde cero" aria-haspopup="dialog"><span class="ri">📻</span><span class="st">Radio</span><span class="chev" aria-hidden="true">▾</span></button>
+    <div class="seg vibe" id="seg">
+      <button data-f="all" class="on">Todo</button>
+      <button data-f="keep">Mantener ⇔</button>
+      <button data-f="up">Subir ⇧</button>
+      <button data-f="down">Bajar ⇩</button>
+    </div>
     <select id="stylef" hidden aria-label="Estilo" title="Estilo de las sugerencias: el de la canción que suena, u otro que elijas (con un país, ese estilo de ese país)"><option value="">🎸 Estilo</option></select>
     <select id="ctry" hidden class="vibe" title="Elige un país: IsmaVibe busca su música y pone primero la que más se parece a lo que suena" aria-label="País"><option value="">🌎 Todos</option></select>
     <div id="qbtn" role="button" tabindex="0" title="Ver la cola completa"><h3>En cola</h3><span id="qcount" hidden></span></div><span id="adjlast"></span>
@@ -1212,6 +1227,8 @@ function geomRing(n, fit){
       pts.push([W / 2 + rx * Math.cos(a), H / 2 + ry * Math.sin(a)]);
     }
   }
+  // the LP is never under 110 px: a place on top of it (phones sideways) isn't used
+  if (fit) pts = pts.filter(([x, y]) => clearOfCircle(x, y, bw, bh, W / 2, H / 2, 61));
   let D = Math.min(H * 0.86, W * 0.6);
   pts.forEach(([x, y]) => {
     const dx = Math.max(Math.abs(x - W / 2) - bw / 2, 0), dy = Math.max(Math.abs(y - H / 2) - bh / 2, 0);
@@ -1852,9 +1869,15 @@ function searchable(sel, title){
 const NRC = document.getElementById("nrC"), NRS = document.getElementById("nrS");
 function paintRadio(){
   const EN = window.VDLANG === "en", b = $("#radiobtn");
-  const parts = [country ? `${flag(country)} ${regionName(country)}` : "", STYLEF.value && STYLEF.selectedOptions[0] ? STYLEF.selectedOptions[0].textContent : ""].filter(Boolean);
-  b.querySelector(".st").textContent = parts.length ? parts.join(" · ") : "Radio";
-  b.classList.toggle("on", parts.length > 0);
+  const st = STYLEF.value && STYLEF.selectedOptions[0] ? STYLEF.selectedOptions[0].textContent : "";
+  const cn = country ? `${flag(country)} ${regionName(country)}` : "", on = !!(st || cn), sub = b.querySelector(".rsub");
+  const put = (el, t) => { if (el.textContent !== t) el.textContent = t; };
+  put(b.querySelector(".st"), st || cn || "Radio");           // the style big, where it's from under it
+  put(sub, !on ? "" : st ? (cn || (EN ? "🌎 The whole world" : "🌎 Todo el mundo")) : (EN ? "Any style" : "Cualquier estilo"));
+  sub.hidden = !on;
+  const live = on && !!S && S.state === "PLAYING" && (sugg || {}).source !== "fresh";
+  b.classList.toggle("on", on); b.classList.toggle("air-on", live);
+  b.setAttribute("aria-label", "Radio" + (on ? `: ${[st, cn].filter(Boolean).join(", ")}` : "") + (live ? (EN ? ", on the air" : ", al aire") : ""));
 }
 function nrLabels(){
   $("#nrc .st").textContent = NRC.selectedOptions[0] ? NRC.selectedOptions[0].textContent : "";

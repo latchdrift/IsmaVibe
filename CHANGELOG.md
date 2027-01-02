@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.15.8
+
+- **📻 Radio takes the lead.** The button is now first on the left of the bar, bigger and always full of the theme's colour, with the style in large and where it's from under it ("Black metal / 🇳🇴 Norway"). While a radio is playing, a red "on the air" light beats on it. On phones it has a row of its own.
+- All / Keep / Raise / Lower moved to the right, where the Radio button was.
+- Phones sideways: a record no longer sits on top of the middle one.
+- Performance: almost nothing. The light is one tiny animation that only runs while a radio plays, and stays still in the light mode for weak TVs.
+
 ## 0.15.7
 
 - **📻 Radio, rebuilt so it works with every style.** "Metal", "Rock", "Pop" and the other broad styles threw away every band with a more precise style (Mayhem is black metal, not "metal"), leaving a handful of obscure ones. Now a radio of all metal takes every kind of metal.
