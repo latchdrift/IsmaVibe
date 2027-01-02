@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.15.10
+
+- **Anthems no longer stay behind in the queue.** With 🏟️ Epic on, the Auto-DJ queues an anthem right away; turning Epic off (or changing the radio's style) left it there, and it played later in the middle of a folk metal or hip hop radio. Now the Auto-DJ's own songs leave the queue when the filters they were picked with change.
+- During a radio, an anthem of another style that nobody asked for in IsmaVibe (left from before a restart, or queued by another IsmaVibe on the same Sonos) also leaves the queue. The songs people pick in IsmaVibe are never touched, also after a restart. The console says what left.
+- **Auto-DJ starts in ∞ Always.** It used to go back to "at end of queue" every time IsmaVibe started.
+- Performance: nothing on screen; one look at the queue every 15 seconds while music plays.
+
 ## 0.15.9
 
 - **A new radio starts with a clean queue.** Songs queued before it (another radio's, the anthems, an old queue) could still play in the middle of it. Now they leave the queue when the radio starts.

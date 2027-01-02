@@ -425,6 +425,7 @@ class Engine:
             self._sess = json.loads(self._sess_path.read_text(encoding="utf-8"))
         except Exception:  # noqa: BLE001
             self._sess = {}
+        self.asked.extend(str(i) for i in self._sess.get("asked") or [])
 
     def _save_sess(self):
         if not self._sess_path:
@@ -437,6 +438,12 @@ class Engine:
 
     def _keep_tpl(self, tpl):
         self._sess["tpl"] = list(tpl)
+        self._save_sess()
+
+    def _ask(self, tid: str):
+        """A person picked this song here: it's never taken out of the queue (also after a restart)."""
+        self.asked.append(str(tid))
+        self._sess["asked"] = list(self.asked)[-60:]
         self._save_sess()
 
     def _keep_party(self, key: str):
@@ -518,7 +525,7 @@ class Engine:
             return {"ok": False, "error": why}
         res = self.bridge.enqueue_tidal(tid, "end", title=t.get("title", ""), artist=t.get("artist", ""),
                                         album=t.get("album", ""), art=t.get("cover") or "")
-        self.asked.append(tid)
+        self._ask(tid)
         self.autodj.mine.pop(tid, None) if self.autodj else None    # a person wants it: it's theirs now
         self.forget(tid)
         self.party.requested(guest, str(b.get("name") or ""), dict(t, id=tid))
@@ -795,6 +802,7 @@ class Engine:
         self.style_filter = value
         remember(self, "style_filter", value)
         self._filter_changed()
+        self._sweep_soon()
         return value
 
     def _suggestions(self, st: dict, refresh=False) -> dict:
@@ -1529,7 +1537,54 @@ class Engine:
             self.epic.start()
         self._filter_changed()
         self._change_mood()
+        self._sweep_soon()
         return self.epic_on
+
+    def _leftover(self, tid: str, artist: str, title: str) -> bool:
+        """A song in the queue that doesn't belong to what's on now: the DJ put it there for
+        filters that have changed, or it's an anthem nobody asked for here (from before a
+        restart, or another IsmaVibe) in a radio of another style."""
+        k, t = self.style_filter, self.autodj.mine.get(tid)
+        if t is not None and "dj_epic" in t:
+            return bool((t["dj_epic"] and not self.epic_on) or (k and not t["dj_epic"] and t["dj_style"] != k))
+        if not k or self.epic_on or tid in self.asked or not self.epic.anthem(artist, title):
+            return False
+        f, sts = artist_style(getattr(self, "genres", None), artist, title)
+        fit = style_fit({"family": ST.FAMILY[k], "styles": [k], "picked_style": k}, {"family": f, "styles": sts}) if f else None
+        return (fit or 0) < 0.7
+
+    def sweep_queue(self) -> int:
+        """Leftovers out of the queue. What people picked here is never touched."""
+        dj = self.autodj
+        if not dj or not self.bridge or getattr(self, "epic", None) is None:
+            return 0
+        with dj.lock:
+            q = self.bridge.queue_list()
+            cur = q.get("current") or 0
+            if not q.get("from_queue") or not cur:
+                return 0
+            out = {str(i["tidal_id"]): i for i in q.get("items") or [] if i["n"] > cur and i.get("tidal_id")
+                   and self._leftover(str(i["tidal_id"]), i.get("artist", ""), i.get("title", ""))}
+            if not out:
+                return 0
+            gone = self.bridge.remove_upcoming(set(out))
+            if gone > 0:
+                for tid in out:
+                    dj.mine.pop(tid, None)
+                dj._done_for.clear()                  # its turn is free again: one that fits takes it
+                for i in out.values():
+                    say(f"🧹 Fuera de la cola: {i.get('artist')} – {i.get('title')} (no va con lo que suena ahora)",
+                        f"🧹 Out of the queue: {i.get('artist')} – {i.get('title')} (it doesn't go with what's on now)")
+            return max(0, gone)
+
+    def _sweep_soon(self):
+        def run():
+            try:
+                self.sweep_queue()
+            except Exception as e:  # noqa: BLE001
+                log.info("queue sweep failed: %s", e)
+        if self.autodj and self.bridge:
+            threading.Thread(target=run, name="vibedeck-sweep", daemon=True).start()
 
     MOOD_WAIT = 45              # seconds looking for a song that fits before giving up
     MOOD_STEP = 2.0
@@ -1812,7 +1867,7 @@ class Engine:
                     self.bridge.only_from(int(res.get("position") or 0))
                 except Exception as e:  # noqa: BLE001
                     log.info("could not take the old songs out of the queue: %s", e)
-        self.asked.append(tid)
+        self._ask(tid)
         if self.autodj:
             self.autodj.mine.pop(tid, None)          # a person's pick, not the DJ's
         self.forget(tid)
@@ -2387,7 +2442,7 @@ def load_config(path: Path) -> dict:
            "tidal_client_id": "", "tidal_client_secret": "", "country": "CO",
            "pear_host": "127.0.0.1", "pear_port": 26538, "language": "es",
            "lastfm_api_key": "", "getsongbpm_api_key": "", "suggestions": 8,
-           "autodj": "end", "autodj_lead_seconds": 25, "demo": False}
+           "autodj": "always", "autodj_lead_seconds": 25, "demo": False}
     if path.is_file():
         cfg.update(json.loads(path.read_text(encoding="utf-8")))
     for k in list(cfg):
@@ -2403,7 +2458,10 @@ def build(cfg: dict, demo: bool = False, cfg_path: Path | None = None):
     engine = Engine(None, None, LastFm(""), int(cfg.get("suggestions", 8)))
     engine.cfg_path = str(cfg_path) if cfg_path else None
     engine.apply_config(cfg, force_demo=demo)
-    engine.autodj = AutoDJ(engine, str(cfg.get("autodj", "end")), int(cfg.get("autodj_lead_seconds", 25)))
+    mode = str(cfg.get("autodj", "always"))
+    if mode == "end" and not cfg.get("autodj_set"):
+        mode = cfg["autodj"] = "always"      # "end" was the old default, saved by itself: nobody chose it
+    engine.autodj = AutoDJ(engine, mode, int(cfg.get("autodj_lead_seconds", 25)))
     engine.autodj.start()
     srv = ThreadingHTTPServer((cfg["host"], int(cfg["port"])), make_handler(engine))
     srv.daemon_threads = True

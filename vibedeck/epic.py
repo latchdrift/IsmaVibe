@@ -65,6 +65,9 @@ def song_key(artist: str, title: str) -> tuple[str, str]:
     return norm(t), norm(a)
 
 
+STARTER_KEYS = {song_key(a, t) for a, t in STARTERS}
+
+
 class EpicFinder(CountryExplorer):
     def __init__(self, catalog, enrich, cache_path=None, session=None, on_progress=None, song_source=None,
                  pause: float = .15):
@@ -82,6 +85,11 @@ class EpicFinder(CountryExplorer):
     def keys(self) -> set:
         """The anthems found so far, to spot them in a song's radio too."""
         return {song_key(t.get("artist", ""), t.get("title", "")) for t in self.tracks(KEY)}
+
+    def anthem(self, artist: str, title: str) -> bool:
+        """Is this song one of the anthems? (also before the list has been searched)"""
+        k = song_key(artist, title)
+        return k in STARTER_KEYS or k in self.keys()
 
     def _songs(self) -> list[tuple[str, str]]:
         out, seen = [], set()

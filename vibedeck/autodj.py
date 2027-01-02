@@ -97,6 +97,14 @@ class AutoDJ:
             except Exception as e:  # noqa: BLE001
                 log.debug("queue snapshot failed: %s", e)
                 self._snap = []
+            self._swept = 0.0
+        sweep = getattr(self.engine, "sweep_queue", None)
+        if sweep and time.monotonic() - getattr(self, "_swept", 0.0) > 15:
+            self._swept = time.monotonic()
+            try:
+                sweep()
+            except Exception as e:  # noqa: BLE001
+                log.debug("queue sweep failed: %s", e)
         remaining = dur - pos
         if remaining > self.lead:
             return
@@ -123,8 +131,11 @@ class AutoDJ:
                 self._queue_pick(st, key)
 
     def claim(self, pick: dict):
-        """Remember that this one is the Auto-DJ's, not a person's."""
-        self.mine[str(pick["id"])] = dict(pick)
+        """Remember that this one is the Auto-DJ's, not a person's, and the filters it was
+        picked with: when they change, it may leave the queue."""
+        e = self.engine
+        self.mine[str(pick["id"])] = dict(pick, dj_style=getattr(e, "style_filter", ""),
+                                          dj_epic=bool(getattr(e, "epic_on", False)))
         while len(self.mine) > 60:
             self.mine.pop(next(iter(self.mine)))
 

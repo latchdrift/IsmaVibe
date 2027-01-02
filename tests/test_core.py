@@ -3157,3 +3157,39 @@ def test_well_known_artists_keep_their_own_style():
     other = {"MusicBrainz": ST.from_names([("techno", 3)])}
     G.known_for(other, "Queen", sure=False)                  # a namesake of another kind: left alone
     assert G.vote(other)[0] == ["techno"]
+
+
+def test_anthems_dont_stay_behind_when_epic_goes_off():
+    from vibedeck import server
+    from vibedeck.demo import TRACKS
+    cfg = server.load_config(__import__("pathlib").Path("/nonexistent.json")) | {"port": 0, "host": "127.0.0.1", "autodj": "end"}
+    eng, srv = server.build(cfg, demo=True)
+    old = dict(TRACKS["1003"])
+    try:
+        eng.autodj.stop()
+        eng._sweep_soon = lambda: eng.sweep_queue()
+        eng._change_mood = lambda: None
+        assert eng.autodj.mode == "always"                 # the old default, saved by itself, becomes the new one
+        eng.bridge.fresh_queue()
+        song = {"id": "1003", "title": "Welcome to the Black Parade", "artist": "My Chemical Romance"}
+        TRACKS["1003"].update(title=song["title"], artist=song["artist"])
+        eng.set_epic(True)
+        eng.autodj.put(song, "next")
+        assert eng.bridge.upcoming_ids() == ["1003"]
+        eng.set_epic(False)
+        assert eng.bridge.upcoming_ids() == []
+        # left from before a restart: out of a folk metal radio, unless a person asked for it
+        eng.set_style("folk metal")
+        eng.bridge.queue.append("1003")
+        assert eng.sweep_queue() == 1 and eng.bridge.upcoming_ids() == []
+        eng.enqueue({"id": "1003", "mode": "end"})
+        assert eng.sweep_queue() == 0 and eng.bridge.upcoming_ids() == ["1003"]
+        # the radio's own songs stay; with another style they leave
+        eng.bridge.fresh_queue()
+        eng.autodj.put({"id": "1005", "title": "x", "artist": "y"}, "next")
+        assert eng.sweep_queue() == 0
+        eng.set_style("salsa")
+        assert eng.bridge.upcoming_ids() == []
+    finally:
+        TRACKS["1003"].clear(); TRACKS["1003"].update(old)
+        srv.server_close()
