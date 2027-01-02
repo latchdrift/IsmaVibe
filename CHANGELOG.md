@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.16.0-beta1 (test)
+
+- **First test of IsmaVibe in Android Auto.** It shows up among the car's music apps with the song on now, its controls and lists: the radios by style, what goes well now, and the favorites. The music still plays in TIDAL or YouTube Music on the phone.
+
 ## 0.15.10
 
 - **Anthems no longer stay behind in the queue.** With 🏟️ Epic on, the Auto-DJ queues an anthem right away; turning Epic off (or changing the radio's style) left it there, and it played later in the middle of a folk metal or hip hop radio. Now the Auto-DJ's own songs leave the queue when the filters they were picked with change.

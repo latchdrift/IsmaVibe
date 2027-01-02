@@ -104,6 +104,7 @@ object MediaBridge {
         return try {
             val msm = app.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
             msm.getActiveSessions(ComponentName(app, MediaListener::class.java))
+                .filter { it.packageName != app.packageName }     // never IsmaVibe's own (the one the car sees)
         } catch (e: SecurityException) {
             emptyList()
         }
