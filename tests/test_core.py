@@ -2963,3 +2963,27 @@ def test_rap_styles():
     assert ST.top(ST.from_text("canserbero fue un rapero venezolano, referente del rap en español.")) == ["rap en español"]
     assert ST.profile_fit(["rap en español"], ["boom bap"]) >= 0.7 and ST.profile_fit(["rap en español"], ["reggaeton"]) < 0.7
     assert ST.family_label_of("Hip hop") == "Hip hop / Rap"
+
+
+def test_the_world_joins_when_the_radio_is_thin():
+    from vibedeck import server
+    eng, srv = server.build(server.load_config(__import__("pathlib").Path("/nonexistent.json")) | {"port": 0, "host": "127.0.0.1"}, demo=True)
+    try:
+        class Ex:
+            started = []
+            def start_world(self, k): self.started.append(k)
+            def tracks(self, key): return [{"id": "w1", "title": "Happy Little Boozer", "artist": "Korpiklaani", "world_style": "folk metal"},
+                                           {"id": "w2", "title": "Cup of Joe", "artist": "Nobody Pop", "world_style": "folk metal"}]
+        eng.explorer = Ex()
+        eng.genres.family_cached = lambda a, t="": {"Nobody Pop": "Pop"}.get(a)
+        eng.genres.styles_cached = lambda a, t="": {"Nobody Pop": ["pop"]}.get(a)
+        eng.country_filter = ""
+        cur = {"title": "Lai Lai Hei", "artist": "Ensiferum", "family": "Metal", "styles": ["folk metal"]}
+        res = {"source": "tidal", "items": [], "_pool": [], "current": cur}
+        got = eng._with_world(res)
+        assert Ex.started == ["folk metal"]
+        assert [i["artist"] for i in got["_pool"]] == ["Korpiklaani"]          # the pop namesake's real style wins
+        eng.country_filter = "FI"
+        assert eng._with_world(res) is res                                      # a country has its own search
+    finally:
+        srv.server_close()

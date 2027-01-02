@@ -69,6 +69,17 @@ QUERY_STYLE = """SELECT DISTINCT ?a ?aLabel ?links WHERE {
 } ORDER BY DESC(?links) LIMIT 150"""
 
 
+# the best-known artists of the world filed under exact genres ("folk metal", "viking metal"):
+# only artists (they have a MusicBrainz id), most linked first
+QUERY_WORLD = """SELECT DISTINCT ?a ?aLabel ?links WHERE {
+  VALUES ?gl { %s }
+  ?g rdfs:label ?gl .
+  ?a wdt:P136 ?g ; wdt:P434 ?mb ; wikibase:sitelinks ?links .
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "en,es,mul". }
+} ORDER BY DESC(?links) LIMIT 150"""
+WORLD = "WW"      # the key of the world search: "WW:folk metal"
+
+
 def job_key(cc: str, style: str = "") -> str:
     """'CO' for a country's best-known music, 'CO:Metal' for its music in a style."""
     return f"{cc}:{style}" if style in STYLE_WORDS else cc
@@ -99,6 +110,7 @@ class CountryExplorer:
         # with a custom (demo/test) artist list and no style list, a style just uses that list
         self.style_source = style_source or (self._wikidata_style if not artist_source
                                              else (lambda cc, style: self.artist_source(cc)))
+        self._wikidata_sources = artist_source is None       # a demo or a test brings its own
         self._lock = threading.Lock()
         self._jobs: dict[str, dict] = {}
         self._done: dict[str, dict] = self._load()
@@ -160,6 +172,29 @@ class CountryExplorer:
                 threading.Thread(target=self._run, args=(key,), daemon=True).start()
         return self.status(key)
 
+    def start_world(self, style_key: str) -> dict:
+        """The world's best-known artists of one fine style (and its close styles), in the
+        background: what the song's own radio can't give when the style is rare in it."""
+        from . import styles as ST
+        if style_key not in ST.BY_KEY:
+            return self.status("")
+        key = f"{WORLD}:{style_key}"
+        with self._lock:
+            if not (key in self._jobs or key in self._done):
+                self._jobs[key] = {"cc": WORLD, "style": style_key, "phase": "artists",
+                                   "songs": 0, "artists": 0, "done": 0, "started": time.time()}
+                threading.Thread(target=self._run, args=(key,), daemon=True).start()
+        return self.status(key)
+
+    def _world_style(self, style_key: str) -> list[str]:
+        from . import styles as ST
+        fam, cl = ST.BY_KEY[style_key][1], ST.BY_KEY[style_key][2]
+        # the style itself and its cluster ("folk metal": viking, pagan, symphonic, gothic metal)
+        keys = [d for d in ST.DEFS if d[0] == style_key or (cl and d[1] == fam and d[2] == cl)]
+        labels = sorted({w for d in keys for w in d[5] if len(w) > 3 and w.isascii()} | {style_key})
+        vals = " ".join('"%s"@en' % w.replace('"', "") for w in labels)
+        return self._names(QUERY_WORLD % vals)
+
     # ------------------------------------------------------------ the job
     def _step(self, cc, **kw):
         with self._lock:
@@ -169,7 +204,10 @@ class CountryExplorer:
     def _run(self, key: str):
         cc, _, style = key.partition(":")
         try:
-            artists = (self.style_source(cc, style) if style else self.artist_source(cc))[:MAX_ARTISTS]
+            if cc == WORLD:
+                artists = (self._world_style(style) if self._wikidata_sources else self.artist_source(cc))[:MAX_ARTISTS]
+            else:
+                artists = (self.style_source(cc, style) if style else self.artist_source(cc))[:MAX_ARTISTS]
             self._step(key, phase="songs", artists=len(artists), done=0)
             found, seen = [], set()
             for n, name in enumerate(artists, 1):
@@ -185,7 +223,10 @@ class CountryExplorer:
                     if not same_artist(name, t.get("artist", "")):
                         continue
                     seen.add(t["id"])
-                    t["country"] = cc
+                    if cc != WORLD:
+                        t["country"] = cc
+                    else:
+                        t["world_style"] = style       # filed under it on Wikidata
                     found.append(t)
                     mine += 1
                 self._step(key, done=n, songs=len(found))

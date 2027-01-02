@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.15.5
+
+- **The whole world of a style, not only the song's radio.** Without a country picked, the suggestions came only from the playing song's radio (a few dozen songs), so a rare style could look like it had two songs in the world. Now, when the radio has few songs of the playing style, IsmaVibe also asks Wikidata for the world's best-known artists of that style and its close styles (folk metal: also viking, pagan, symphonic, gothic metal) and adds their songs to the deck and to Auto-DJ, closest to the playing song first. Found in the background, kept two weeks; an artist whose real style is another one is left out.
+- **A clear message when the filters leave nothing.** "Nothing that way for this song" now says which choice leaves it empty (e.g. «Keep» · style Symphonic deathcore) and one tap (or OK on the remote) shows them all again.
+- Performance: none on screen. One Wikidata query and a few catalog searches per style, once every two weeks, in the background.
+
 ## 0.15.4
 
 - **The deck no longer stays empty for a whole song.** With the playing song's style known, the records of its own radio whose style was still being looked up weren't shown; when the style sources were slow or resting (MusicBrainz "resting after 503"), that could last the whole song ("Looking for records with the same vibe…" over Arkona with Finland (10) in the radio). Now those radio songs show after the known fits while their style is looked up, and the lookups are retried every 45 s instead of once. A country's explored list stays strict (only known fits).

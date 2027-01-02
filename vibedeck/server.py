@@ -652,7 +652,7 @@ class Engine:
     def suggestions(self, st: dict, refresh=False) -> dict:
         """The suggestions for this song; with a style picked in the style menu, scored
         for that style instead of the playing song's (country and Auto-DJ follow it)."""
-        res = self._suggestions(st, refresh)
+        res = self._with_world(self._suggestions(st, refresh))
         k = getattr(self, "style_filter", "")
         if not k or k not in ST.BY_KEY or res.get("source") in ("none", "error"):
             return res
@@ -668,6 +668,7 @@ class Engine:
             style_honest(c)
             return c
         out = dict(res, current=target)
+        res = self._with_world(res, target)
         pool = res.get("_pool")
         if pool is not None:
             by_id = {id(i): again(i) for i in pool}
@@ -676,6 +677,45 @@ class Engine:
         else:
             out["items"] = [again(i) for i in res.get("items") or []]
         return out
+
+    def _with_world(self, res: dict, target: dict | None = None) -> dict:
+        """When the song's own radio has few songs of its style, the world's best-known
+        artists of that style join the pool (found in the background, kept two weeks).
+        Only with no country picked: a country has its own search."""
+        cur = target or res.get("current") or {}
+        sts = cur.get("styles") or []
+        ex = getattr(self, "explorer", None)
+        if not sts or self.country_filter or ex is None or not hasattr(ex, "start_world") \
+                or res.get("source") in ("none", "error"):
+            return res
+        pool = res.get("_pool") or res.get("items") or []
+        if sum(1 for i in pool if (i.get("gfit") or 0) >= 0.7) >= self.n * 2:
+            return res                                   # the radio has plenty
+        key = sts[0]
+        ex.start_world(key)
+        tracks = ex.tracks(f"WW:{key}")
+        if not tracks:
+            return res
+        have = {i.get("id") for i in pool}
+        g = getattr(self, "genres", None)
+        extra = []
+        for t in self._unplayed(tracks, cur):
+            if t.get("id") in have:
+                continue
+            f, st = artist_style(g, t.get("artist", ""), t.get("title", ""))
+            t["family"], t["styles"] = (f, st) if st else (ST.FAMILY[t.get("world_style") or key], [t.get("world_style") or key])
+            t["country"] = _cached(g, "country_cached", t.get("artist", ""), t.get("title", ""))
+            t["world"] = True
+            extra.append(t)
+        if not extra:
+            return res
+        extra = annotate(cur, extra) if cur.get("title") else extra
+        for t in extra:
+            t["gfit"] = style_fit(cur, t)
+            style_honest(t)
+        extra = [t for t in extra if (t.get("gfit") or 0) >= 0.7]
+        extra.sort(key=lambda t: -(t.get("match") or 0))
+        return dict(res, _pool=list(pool) + extra)
 
     def set_style(self, value: str) -> str:
         value = (value or "").strip().lower()

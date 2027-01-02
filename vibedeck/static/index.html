@@ -383,6 +383,7 @@ html.lite .genre .gload{animation:none}
   .vol .vc>svg{display:none}
   .vb{width:34px;height:34px;font-size:18px}
 }
+#msg.tap{cursor:pointer;pointer-events:auto}
 .radcol{display:grid;grid-template-columns:max-content;gap:4px;flex:none}
 .radcol #narr{height:26px;justify-content:center}
 /* the menu is as wide as the RADIO button above it, never wider (width 0 + min-width 100%) */
@@ -1831,8 +1832,19 @@ function applyFilter(){
     const on = filter === "all" || (filter === "keep" ? e === "same" && !jump : e === filter);
     el.classList.toggle("dim", !on); el.classList.toggle("maybe", on && !!maybe); any = any || on;
   });
-  if (all.length) $("#msg").textContent = !any && filter !== "all" ? "Nada en esa dirección para esta canción." : "";
+  if (all.length){
+    // say which choices leave nothing, and let one tap show them all again
+    const none = !any && filter !== "all", EN = window.VDLANG === "en";
+    const fname = {keep: EN ? "Keep" : "Mantener", up: EN ? "Raise" : "Subir", down: EN ? "Lower" : "Bajar"}[filter];
+    const st = STYLEF.value ? ` · ${EN ? "style" : "estilo"} ${STYLEF.selectedOptions[0].textContent}` : "";
+    $("#msg").textContent = none ? (EN ? `Nothing with «${fname}»${st} for this song · tap here to see them all`
+                                       : `Nada con «${fname}»${st} para esta canción · toca aquí para verlas todas`) : "";
+    $("#msg").classList.toggle("tap", none);
+    if (none) $("#msg").tabIndex = 0; else $("#msg").removeAttribute("tabindex");   // the TV remote can reach it
+  }
 }
+$("#msg").addEventListener("click", () => { if ($("#msg").classList.contains("tap")) setFilter("all", true); });
+$("#msg").addEventListener("keydown", e => { if (e.key === "Enter" && $("#msg").classList.contains("tap")){ e.preventDefault(); setFilter("all", true); } });
 function renderSugg(){
   renderCur(); fillCountries();
   if (typeof sugg.style === "string" && STYLEF.options.length > 1 && STYLEF.value !== sugg.style){
