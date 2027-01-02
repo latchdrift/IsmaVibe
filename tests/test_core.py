@@ -2747,3 +2747,34 @@ def test_styles_learned_later_apply_to_cached_suggestions():
         assert [i["artist"] for i in view["items"]] == ["Kraken"]        # never shown next to Masacre
     finally:
         srv.server_close()
+
+
+def test_artist_style_is_voted_by_several_sources():
+    from vibedeck import genres as G
+    g = G.Genres()
+    g._mb = lambda *a, **k: {"artists": [{"name": "Masacre", "score": 100, "tags": [{"name": "alternative", "count": 1}],
+                                          "area": {"iso-3166-1-codes": ["CO"]}}]}
+    g._wikidata_genres = lambda n, cc: G.family_scores([("death metal", 1), ("thrash metal", 1)])
+    g._wikipedia_genres = lambda n, cc: G.text_scores("masacre es una banda colombiana de death metal. su primer disco salió en 1991.")
+    g.deezer_genre = lambda *a: "Alternative"
+    assert g.artist_family("Masacre", "", "Éxodo") == "Metal"
+    assert g.family_cached("Masacre") == "Metal"
+    # the words that don't say style don't count
+    assert G.text_scores("an american band from the country's south. their first disco") == {}
+    assert G.best(G.text_scores("karol g es una cantante colombiana de reguetón y pop latino.")) == "Reggaetón"
+
+
+def test_gemini_breaks_ties_only_with_a_key():
+    from vibedeck import genres as G
+    g = G.Genres(gemini_key="x")
+    g._mb = lambda *a, **k: {}
+    g._wikidata_genres = lambda n, cc: {}
+    g._wikipedia_genres = lambda n, cc: {}
+    asked = []
+    g._gemini_family = lambda n, t, cc: asked.append(n) or "Metal"
+    g.deezer_genre = lambda *a: "Pop"
+    assert g.artist_family("Banda Rara", "", "x") == "Metal" and asked == ["Banda Rara"]
+    g2 = G.Genres()
+    for k in ("_mb", "_wikidata_genres", "_wikipedia_genres", "deezer_genre"):
+        setattr(g2, k, getattr(g, k))
+    assert g2.artist_family("Banda Rara", "", "x") == "Pop"          # no key: no question, Deezer as before

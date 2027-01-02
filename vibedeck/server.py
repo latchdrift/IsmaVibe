@@ -279,7 +279,8 @@ class Engine:
             self.genres = DemoGenres(lambda title: next((t.get("tags") for t in TRACKS.values()
                                                          if t["title"] == title), []))
         else:
-            self.genres = Genres(base / "vibedeck-genres.json", gsb_key=cfg.get("getsongbpm_api_key", ""))
+            self.genres = Genres(base / "vibedeck-genres.json", gsb_key=cfg.get("getsongbpm_api_key", ""),
+                                 gemini_key=cfg.get("gemini_api_key", ""))
         # the ⓘ card: members (MusicBrainz) and a short review (Wikipedia)
         self.artists = DemoArtistInfo() if self.demo else ArtistInfo(self.genres, base / "vibedeck-artists.json")
         # the narrator: year and band lineup (MusicBrainz), and on a PC the Kokoro voice

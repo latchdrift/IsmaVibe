@@ -3,9 +3,9 @@
 ## 0.14.9
 
 - **The style is respected from the first second of each song.** The real cause of KAROL G after Masacre: the suggestions for a song are built in a second, before the song's style is known, and they were kept like that for the whole song, so the style rules had nothing to go on and a country's famous names (any style) filled the screen. Now everything learned later (the song's genre, each artist's style) is applied right away, on the next refresh of the deck and before every Auto-DJ pick.
-- **When the song's genre says little** (Deezer files many bands under "Alternative" or "Films/Games"), IsmaVibe uses the artist's style from MusicBrainz (Masacre → metal). The same artist always counts as the same style, no lookup needed.
+- **The artist's real style, by vote.** The style of each artist is now decided by several sources that say what the artist *is*, not what one song was filed under: Wikidata's genres for the artist, the first lines of the artist's Wikipedia article (Spanish, then English; "…es una banda colombiana de death metal"), and MusicBrainz tags. With two bands of the same name, the one from the artist's country wins. If they disagree or none knows, and a Gemini key is set, Gemini settles it (with Google Search when the key allows it). Deezer's song genre is only the last resort. The console shows each verdict and its sources (🎸 Masacre: Metal (Wikidata, Wikipedia)). Artists looked up by older versions are looked up once more. The same artist always counts as the same style.
 - **With the style known, only that style or a neighbour is shown.** A song whose style isn't known yet waits while it's looked up; another style never shows. With the style still unknown, a country's famous names (any style) aren't used: the song's own radio fills the screen meanwhile.
-- Performance: none on screen; one more MusicBrainz lookup per song whose genre is unclear, in the background.
+- Performance: none on screen. Per new artist, once (then cached): one Wikidata query and up to four small Wikipedia requests, in the background; one Gemini question only when the sources disagree.
 
 ## 0.14.8 · Minor adjustments
 
