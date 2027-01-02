@@ -42,6 +42,35 @@ QUERY = """SELECT ?a ?aLabel ?links WHERE {
   SERVICE wikibase:label { bd:serviceParam wikibase:language "en,es,mul". }
 } ORDER BY DESC(?links) LIMIT 120"""
 
+# The same country, but only artists filed under a style (their Wikidata genres'
+# English names contain one of these words). So a heavy song playing brings that
+# country's rock and metal, not its biggest pop stars.
+STYLE_WORDS = {
+    "Metal": ("metal", "hardcore", "punk", "grunge"), "Rock": ("rock", "metal", "punk", "grunge"),
+    "Punk": ("punk", "hardcore", "ska"), "Hip hop": ("hip hop", "rap", "trap"),
+    "Reggaetón": ("reggaeton", "urbano", "latin trap", "dembow"), "Salsa": ("salsa", "son cubano", "timba"),
+    "Merengue": ("merengue",), "Bachata": ("bachata",), "Cumbia": ("cumbia", "porro", "champeta"),
+    "Vallenato": ("vallenato",), "Bolero": ("bolero", "trova"), "Electrónica": ("electronic", "techno", "house", "trance", "edm"),
+    "Disco": ("disco", "funk"), "Jazz": ("jazz",), "Blues": ("blues",), "Reggae": ("reggae", "dub"),
+    "Ska": ("ska",), "Country": ("country",), "Folk": ("folk",), "Clásica": ("classical", "opera"),
+    "R&B": ("rhythm and blues", "contemporary r&b", "neo soul"), "Soul & Funk": ("soul", "funk"),
+}
+QUERY_STYLE = """SELECT DISTINCT ?a ?aLabel ?links WHERE {
+  ?c wdt:P297 "%s" .
+  { VALUES ?kind { wd:Q215380 wd:Q2088357 wd:Q5741069 } ?a wdt:P31 ?kind ; wdt:P495 ?c . }
+  UNION
+  { VALUES ?job { wd:Q177220 wd:Q639669 wd:Q488205 wd:Q2252262 wd:Q753110 wd:Q36834 } ?a wdt:P106 ?job ; wdt:P27 ?c . }
+  ?a wdt:P136 ?g . ?g rdfs:label ?gl . FILTER(LANG(?gl) = "en")
+  FILTER(%s)
+  ?a wikibase:sitelinks ?links .
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "en,es,mul". }
+} ORDER BY DESC(?links) LIMIT 150"""
+
+
+def job_key(cc: str, style: str = "") -> str:
+    """'CO' for a country's best-known music, 'CO:Metal' for its music in a style."""
+    return f"{cc}:{style}" if style in STYLE_WORDS else cc
+
 
 def norm(s: str) -> str:
     s = unicodedata.normalize("NFKD", s or "").encode("ascii", "ignore").decode().lower()
@@ -58,13 +87,16 @@ def same_artist(wanted: str, found: str) -> bool:
 
 class CountryExplorer:
     def __init__(self, catalog, enrich, cache_path: Path | None = None, session=None,
-                 on_progress=None, artist_source=None):
+                 on_progress=None, artist_source=None, style_source=None):
         self.catalog = catalog            # TidalClient / YTMusicClient: search_tracks(query, limit)
         self.enrich = enrich              # adds bpm / key to a list of tracks, in place
         self.cache_path = Path(cache_path) if cache_path else None
         self.http = session or requests.Session()
         self.on_progress = on_progress or (lambda: None)
         self.artist_source = artist_source or self._wikidata
+        # with a custom (demo/test) artist list and no style list, a style just uses that list
+        self.style_source = style_source or (self._wikidata_style if not artist_source
+                                             else (lambda cc, style: self.artist_source(cc)))
         self._lock = threading.Lock()
         self._jobs: dict[str, dict] = {}
         self._done: dict[str, dict] = self._load()
@@ -110,19 +142,21 @@ class CountryExplorer:
                         "artists": d.get("artists", 0)}
         return {"cc": cc, "phase": "idle"}
 
-    def start(self, cc: str, refresh: bool = False) -> dict:
-        """Look the country up in the background (nothing to do if it's already known or running)."""
+    def start(self, cc: str, refresh: bool = False, style: str = "") -> dict:
+        """Look the country up in the background (nothing to do if it's already known or running).
+        With a style ("Metal", "Salsa"…), only that country's artists filed under it."""
         cc = (cc or "").upper()
         if len(cc) != 2 or not cc.isalpha():
             return self.status("")
+        key = job_key(cc, style)
         with self._lock:
-            if cc in self._jobs or (cc in self._done and not refresh):
+            if key in self._jobs or (key in self._done and not refresh):
                 pass
             else:
-                self._jobs[cc] = {"cc": cc, "phase": "artists", "songs": 0, "artists": 0, "done": 0,
-                                  "started": time.time()}
-                threading.Thread(target=self._run, args=(cc,), daemon=True).start()
-        return self.status(cc)
+                self._jobs[key] = {"cc": cc, "style": style if key != cc else "", "phase": "artists",
+                                   "songs": 0, "artists": 0, "done": 0, "started": time.time()}
+                threading.Thread(target=self._run, args=(key,), daemon=True).start()
+        return self.status(key)
 
     # ------------------------------------------------------------ the job
     def _step(self, cc, **kw):
@@ -130,10 +164,11 @@ class CountryExplorer:
             if cc in self._jobs:
                 self._jobs[cc].update(kw)        # the decks read this through /api/state
 
-    def _run(self, cc: str):
+    def _run(self, key: str):
+        cc, _, style = key.partition(":")
         try:
-            artists = self.artist_source(cc)[:MAX_ARTISTS]
-            self._step(cc, phase="songs", artists=len(artists), done=0)
+            artists = (self.style_source(cc, style) if style else self.artist_source(cc))[:MAX_ARTISTS]
+            self._step(key, phase="songs", artists=len(artists), done=0)
             found, seen = [], set()
             for n, name in enumerate(artists, 1):
                 try:
@@ -151,24 +186,24 @@ class CountryExplorer:
                     t["country"] = cc
                     found.append(t)
                     mine += 1
-                self._step(cc, done=n, songs=len(found))
-            self._step(cc, phase="bpm", done=0, total=len(found))
+                self._step(key, done=n, songs=len(found))
+            self._step(key, phase="bpm", done=0, total=len(found))
             for i in range(0, len(found), 6):               # BPM and key, a few at a time
                 try:
                     self.enrich(found[i:i + 6])
                 except Exception as e:  # noqa: BLE001
                     log.info("bpm lookup failed: %s", e)
-                self._step(cc, done=min(i + 6, len(found)))
+                self._step(key, done=min(i + 6, len(found)))
             keep = [{k: v for k, v in t.items() if not k.startswith("_")} for t in found]
             with self._lock:
-                self._done[cc] = {"at": time.time(), "artists": len(artists), "tracks": keep}
-                self._jobs.pop(cc, None)
+                self._done[key] = {"at": time.time(), "artists": len(artists), "tracks": keep}
+                self._jobs.pop(key, None)
                 self._save()
         except Exception as e:  # noqa: BLE001
-            log.warning("country explore failed for %s: %s", cc, e)
+            log.warning("country explore failed for %s: %s", key, e)
             with self._lock:
-                self._jobs[cc] = {"cc": cc, "phase": "error", "message": str(e)[:200]}
-            threading.Timer(60, lambda: self._forget_error(cc)).start()   # let it be tried again
+                self._jobs[key] = {"cc": cc, "phase": "error", "message": str(e)[:200]}
+            threading.Timer(60, lambda: self._forget_error(key)).start()   # let it be tried again
         self.on_progress()
 
     def _forget_error(self, cc):
@@ -176,8 +211,16 @@ class CountryExplorer:
             if (self._jobs.get(cc) or {}).get("phase") == "error":
                 self._jobs.pop(cc, None)
 
+    def _wikidata_style(self, cc: str, style: str) -> list[str]:
+        words = STYLE_WORDS.get(style, ())
+        cond = " || ".join(f'CONTAINS(LCASE(?gl), "{w}")' for w in words) or "false"
+        return self._names(QUERY_STYLE % (cc, cond))
+
     def _wikidata(self, cc: str) -> list[str]:
-        r = self.http.get(SPARQL, params={"query": QUERY % cc, "format": "json"},
+        return self._names(QUERY % cc)
+
+    def _names(self, query: str) -> list[str]:
+        r = self.http.get(SPARQL, params={"query": query, "format": "json"},
                           headers={"User-Agent": UA, "Accept": "application/sparql-results+json"}, timeout=40)
         r.raise_for_status()
         names, seen = [], set()

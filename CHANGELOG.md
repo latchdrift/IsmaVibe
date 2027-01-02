@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.7
+
+- **Exploring a country keeps the style.** With a country picked, the records used to be that country's best-known artists, whatever the style: a Colombian metal song brought J Balvin and KAROL G. Now IsmaVibe also looks for that country's artists filed under the playing song's style on Wikidata (rock and metal, salsa, hip hop…), puts the same style first and its neighbours after, and leaves out the jumps (metal → reggaetón). If few are found, that country's songs from the playing song's own radio fill in. Each country + style is found once and kept two weeks. Performance: one Wikidata request and about 24 music-service searches the first time a country meets a new style, plus a few MusicBrainz lookups in the background; nothing after that.
+
 ## 0.14.6 · Minor adjustments
 
 - **The Auto-DJ's moods stay on screen long enough to read.** A mood line (and the invitation to join) now stays at least 3 seconds in the console, even when other lines arrive right behind it; before, some were replaced in under a second. Performance: none.

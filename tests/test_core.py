@@ -2663,3 +2663,29 @@ def test_autodj_moods_say_something_for_any_song():
     got = console.since(n)["lines"]
     assert len(got) == 3 and all(l["k"] == "dj" for l in got)
     assert "Europe" in got[2]["es"] and "Final Countdown" in got[2]["en"]
+
+
+def test_country_explore_keeps_the_style_of_the_playing_song():
+    from vibedeck import server
+    eng, srv = server.build(server.load_config(__import__("pathlib").Path("/nonexistent.json")) | {"port": 0, "host": "127.0.0.1"}, demo=True)
+    try:
+        eng.country_filter = "CO"
+        songs = {"CO": [{"id": "1", "title": "La Canción", "artist": "J Balvin", "bpm": 118},
+                        {"id": "2", "title": "Provenza", "artist": "KAROL G", "bpm": 111},
+                        {"id": "3", "title": "A Dios le Pido", "artist": "Juanes", "bpm": 120}],
+                 "CO:Metal": [{"id": "4", "title": "Fotosíntesis", "artist": "Kraken", "bpm": 116}]}
+        started = []
+        eng.explorer.tracks = lambda key: [dict(t) for t in songs.get(key, [])]
+        eng.explorer.start = lambda cc, refresh=False, style="": started.append((cc, style)) or {}
+        fams = {"J Balvin": "Reggaetón", "KAROL G": "Reggaetón", "Juanes": "Rock"}
+        eng.genres.family_cached = lambda a: fams.get(a)
+        eng._learn_families = lambda ts: None
+        res = {"current": {"title": "Vive Tu Vida", "artist": "La Pestilencia", "family": "Metal", "bpm": 118}}
+        got = eng.explore_items(res)
+        names = [t["artist"] for t in got]
+        assert ("CO", "Metal") in started                       # went looking for Colombian metal
+        assert "J Balvin" not in names and "KAROL G" not in names  # a jump to reggaetón is left out
+        assert names[0] == "Kraken" and "Juanes" in names        # same style first, a neighbour after
+    finally:
+        eng.country_filter = ""
+        srv.server_close()

@@ -29,7 +29,7 @@ from .genres import DemoGenres, Genres
 from .autodj import AutoDJ
 from .heartbeat import Heartbeat
 from .epic import KEY as EPIC, EpicFinder, song_key
-from .explore import CountryExplorer
+from .explore import CountryExplorer, STYLE_WORDS, job_key
 from .favorites import Favorites
 from .vibe import TONES, annotate, camelot, tone
 from .genres import family_label, genre_fit
@@ -154,6 +154,7 @@ class Engine:
         self._fam_busy = False
         self.filter = "all"         # Todo / Mantener / Subir / Bajar, shared by every deck
         self.country_filter = ""    # "" = every country; "CO", "PR"… = only artists from there
+        self._fam_explored = set()  # explored artists whose family was already looked up
         self.tone_filter = ""       # "" = any key; "light" = only major keys, "dark" = only minor
         self.epic_on = False        # only anthems (see epic.py)
         self._tone_more: dict[str, list] = {}   # second-hop songs found for a song, when its radio had too few
@@ -1079,10 +1080,17 @@ class Engine:
         ex = getattr(self, "explorer", None)
         if not ex or not self.country_filter:
             return []
-        tracks = ex.tracks(self.country_filter)
+        cur = res.get("current") or {}
+        # keep the style: a metal song brings that country's rock and metal, not its pop stars
+        style = cur.get("family") if cur.get("family") in STYLE_WORDS else ""
+        styled = []
+        if style:
+            ex.start(self.country_filter, style=style)          # found once, kept two weeks
+            styled = ex.tracks(job_key(self.country_filter, style))
+        seen_ids = {t.get("id") for t in styled}
+        tracks = styled + [t for t in ex.tracks(self.country_filter) if t.get("id") not in seen_ids]
         if not tracks:
             return []
-        cur = res.get("current") or {}
         cur_sig = _sig(cur.get("title", ""), cur.get("artist", ""))
         played = set(self.history)
         try:
@@ -1092,11 +1100,45 @@ class Engine:
         tracks = [t for t in tracks if t.get("id") not in played
                   and _sig(t.get("title", ""), t.get("artist", "")) != cur_sig]
         ranked = annotate(cur, tracks) if cur.get("title") else tracks
+        g = getattr(self, "genres", None)
+        styled_ids = {t.get("id") for t in styled}
+        unknown = []
         for t in ranked:
             t["country"] = self.country_filter
             t["explored"] = True
-            t["gfit"] = None
+            fam = g.family_cached(t.get("artist", "")) if g and hasattr(g, "family_cached") else None
+            if fam is None and t.get("id") in styled_ids:
+                fam = style                                     # filed under that style on Wikidata
+            t["family"] = fam
+            t["gfit"] = genre_fit(cur.get("family"), fam)
+            if fam is None:
+                unknown.append(t)
+        if style:
+            # same style or a neighbour first; a jump (metal → reggaetón) is left out
+            ranked = [t for t in ranked if t["gfit"] != 0.0]
+            ranked.sort(key=lambda t: 0 if t["gfit"] == 1.0 else 1 if t["gfit"] else 2)
+            self._learn_families(unknown)
         return ranked
+
+    def _learn_families(self, tracks: list):
+        """Families of explored artists not known yet, looked up once in the background."""
+        g = getattr(self, "genres", None)
+        todo = [t for t in tracks if (t.get("artist") or "").lower() not in self._fam_explored]
+        if not g or not hasattr(g, "artist_family") or not todo:
+            return
+        for t in todo:
+            self._fam_explored.add((t.get("artist") or "").lower())
+
+        def run():
+            for t in todo:
+                try:
+                    g.artist_family(t.get("artist", ""), t.get("isrc") or "", t.get("title", ""))
+                except Exception:  # noqa: BLE001
+                    pass
+            with self._lock:
+                self._cache.clear()
+            self.match_rev += 1
+        self._match_pool.submit(run)
 
     # ---------------------------------------------------- tone and epic filters
     def _filter_changed(self):
@@ -1283,14 +1325,23 @@ class Engine:
                                   else "Nada con ese tono en la radio de esta canción.")
         if self.country_filter and res.get("source") not in ("none", "error"):
             explored = self.in_tone(self.explore_items(res))
+            if explored and len(explored) < self.n:
+                # few of that style found: that country's songs from this song's own radio fill in
+                have = {i.get("id") for i in explored}
+                explored += [i for i in self.in_tone(pool) if i.get("country") == self.country_filter
+                             and i.get("id") not in have and i.get("gfit") != 0.0]
             if explored:
                 out["items"] = explored[: self.n]
             else:
                 out["items"] = self.in_tone([i for i in pool if i.get("country") == self.country_filter])[: self.n]
-                busy = (self.explorer.status(self.country_filter).get("phase") in ("artists", "songs", "bpm")
+                cur = res.get("current") or {}
+                st_key = job_key(self.country_filter, cur.get("family") or "")
+                busy = (any(self.explorer.status(k).get("phase") in ("artists", "songs", "bpm")
+                            for k in {self.country_filter, st_key})
                         if getattr(self, "explorer", None) else False)
                 if not out["items"]:
-                    out["message"] = "" if busy else "Nada de ese país en la radio de esta canción (todavía)."
+                    out["message"] = ("Buscando música de ese país con este estilo…" if busy
+                                      else "Nada de ese país con este estilo (todavía).")
         return out
 
     def set_filter(self, value: str) -> str:
