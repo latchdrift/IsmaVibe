@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.3 — Minor adjustments
+
+- Phones sideways and small tablets: the controls on the right of the player (RADIO, style menu, volume) slid over the play buttons and the Camelot key. On those widths the RADIO label, the speaker icon and some gaps now give way (📻 ON / OFF, like on phones), so everything fits side by side.
+- Performance: none.
+
 ## 0.15.2 — Minor adjustments
 
 - **Search box in the country and style menus.** Both now open a list with a search box on top: type a few letters ("jap", "bossa") and only the matches stay, accents and capitals don't matter; a country's code works too ("jp", "co"). With a TV remote the list opens on the current choice (the on-screen keyboard only if you move up to the search box); with a mouse or a phone, straight to typing. Back or Escape closes it.
