@@ -71,12 +71,13 @@ QUERY_STYLE = """SELECT DISTINCT ?a ?aLabel ?links WHERE {
 
 # the best-known artists of the world filed under exact genres ("folk metal", "viking metal"):
 # only artists (they have a MusicBrainz id), most linked first
-QUERY_WORLD = """SELECT DISTINCT ?a ?aLabel ?links WHERE {
+QUERY_WORLD = """SELECT DISTINCT ?a ?aLabel ?links ?cc WHERE {
   VALUES ?gl { %s }
   ?g rdfs:label ?gl .
   ?a wdt:P136 ?g ; wdt:P434 ?mb ; wikibase:sitelinks ?links .
+  OPTIONAL { ?a wdt:P495|wdt:P27 ?c . ?c wdt:P297 ?cc }
   SERVICE wikibase:label { bd:serviceParam wikibase:language "en,es,mul". }
-} ORDER BY DESC(?links) LIMIT 150"""
+} ORDER BY DESC(?links) LIMIT 400"""
 WORLD = "WW"      # the key of the world search: "WW:folk metal"
 
 
@@ -111,6 +112,7 @@ class CountryExplorer:
         self.style_source = style_source or (self._wikidata_style if not artist_source
                                              else (lambda cc, style: self.artist_source(cc)))
         self._wikidata_sources = artist_source is None       # a demo or a test brings its own
+        self._world_cc: dict[str, str] = {}                    # world search: artist → its country
         self._lock = threading.Lock()
         self._jobs: dict[str, dict] = {}
         self._done: dict[str, dict] = self._load()
@@ -193,7 +195,27 @@ class CountryExplorer:
         keys = [d for d in ST.DEFS if d[0] == style_key or (cl and d[1] == fam and d[2] == cl)]
         labels = sorted({w for d in keys for w in d[5] if len(w) > 3 and w.isascii()} | {style_key})
         vals = " ".join('"%s"@en' % w.replace('"', "") for w in labels)
-        return self._names(QUERY_WORLD % vals)
+        r = self.http.get(SPARQL, params={"query": QUERY_WORLD % vals, "format": "json"},
+                          headers={"User-Agent": UA, "Accept": "application/sparql-results+json"}, timeout=40)
+        r.raise_for_status()
+        # the best known of each country in turn (Finland, Germany, Spain, India, Russia…), not
+        # twenty from the one country with the most famous bands
+        by_cc: dict[str, list[str]] = {}
+        seen = set()
+        for b in r.json().get("results", {}).get("bindings", []):
+            uri, label = b.get("a", {}).get("value"), b.get("aLabel", {}).get("value", "")
+            if not label or uri in seen or re.fullmatch(r"Q\d+", label):
+                continue
+            seen.add(uri)
+            cc = (b.get("cc") or {}).get("value", "").upper()
+            by_cc.setdefault(cc, []).append(label)
+            self._world_cc[label.lower()] = cc
+        out, rounds = [], max((len(v) for v in by_cc.values()), default=0)
+        for n in range(rounds):
+            for cc in sorted(by_cc, key=lambda c: -len(by_cc[c])):
+                if n < len(by_cc[cc]):
+                    out.append(by_cc[cc][n])
+        return out
 
     # ------------------------------------------------------------ the job
     def _step(self, cc, **kw):
@@ -205,7 +227,7 @@ class CountryExplorer:
         cc, _, style = key.partition(":")
         try:
             if cc == WORLD:
-                artists = (self._world_style(style) if self._wikidata_sources else self.artist_source(cc))[:MAX_ARTISTS]
+                artists = (self._world_style(style) if self._wikidata_sources else self.artist_source(cc))[:MAX_ARTISTS * 2]
             else:
                 artists = (self.style_source(cc, style) if style else self.artist_source(cc))[:MAX_ARTISTS]
             self._step(key, phase="songs", artists=len(artists), done=0)
@@ -227,6 +249,8 @@ class CountryExplorer:
                         t["country"] = cc
                     else:
                         t["world_style"] = style       # filed under it on Wikidata
+                        if self._world_cc.get(name.lower()):
+                            t["country"] = self._world_cc[name.lower()]
                     found.append(t)
                     mine += 1
                 self._step(key, done=n, songs=len(found))

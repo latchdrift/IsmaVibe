@@ -742,8 +742,6 @@ class Engine:
                 or res.get("source") in ("none", "error"):
             return res
         pool = res.get("_pool") or res.get("items") or []
-        if sum(1 for i in pool if (i.get("gfit") or 0) >= 0.7) >= self.n * 2:
-            return res                                   # the radio has plenty
         key = sts[0]
         ex.start_world(key)
         tracks = ex.tracks(f"WW:{key}")
@@ -757,7 +755,7 @@ class Engine:
                 continue
             f, st = artist_style(g, t.get("artist", ""), t.get("title", ""))
             t["family"], t["styles"] = (f, st) if st else (ST.FAMILY[t.get("world_style") or key], [t.get("world_style") or key])
-            t["country"] = _cached(g, "country_cached", t.get("artist", ""), t.get("title", ""))
+            t["country"] = t.get("country") or _cached(g, "country_cached", t.get("artist", ""), t.get("title", ""))
             t["world"] = True
             extra.append(t)
         if not extra:
@@ -1648,7 +1646,14 @@ class Engine:
         pool = style_only(pool_all, cur)
         ok = res.get("source") not in ("none", "error")
         if ok and known:
-            out["items"] = pool[: self.n]
+            # the song's radio repeats a few bands: a third of the records go to the world's
+            # songs of this style (Spain, India, Germany…), when there are
+            world = [i for i in pool if i.get("world")]
+            radio = [i for i in pool if not i.get("world")]
+            k = min(len(world), max(2, self.n // 3)) if radio else len(world)
+            mix = radio[: self.n - k] + world[:k]
+            mix += [i for i in pool if i not in mix][: self.n - len(mix)]
+            out["items"] = mix[: self.n]
             if len(out["items"]) < self.n:
                 # the song's own radio, whose style is still being looked up (slow sources): shown
                 # after the known fits rather than an empty deck; a country's famous list never is

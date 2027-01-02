@@ -281,6 +281,12 @@ class AutoDJ:
         else:
             # prefer same energy, then anything, always skipping repeated artists
             pools = ([i for i in items if ok(i) and same(i)], [i for i in items if ok(i)], items)
+        # every third pick, a song from the world of this style (another country, another band)
+        self._nth = getattr(self, "_nth", 0) + 1
+        if self._nth % 3 == 0 and (res.get("current") or {}).get("family"):
+            w = [i for i in items if i.get("world") and (i.get("gfit") or 0) >= 0.7 and ok(i)]
+            if w:
+                return max(w, key=lambda i: (i.get("match") or 0))
         for pool in pools:
             if pool:
                 return max(pool, key=lambda i: (i.get("gfit") or 0, i.get("match") or 0) if keep_genre
