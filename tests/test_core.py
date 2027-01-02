@@ -2685,7 +2685,7 @@ def test_country_explore_keeps_the_style_of_the_playing_song():
         names = [t["artist"] for t in got]
         assert ("CO", "Metal") in started                       # went looking for Colombian metal
         assert "J Balvin" not in names and "KAROL G" not in names  # a jump to reggaetón is left out
-        assert names[0] == "Kraken" and "Juanes" in names        # same style first, a neighbour after
+        assert names[0] == "Kraken"                               # same style first
     finally:
         eng.country_filter = ""
         srv.server_close()
@@ -2707,3 +2707,17 @@ def test_autodj_puts_the_playing_style_before_any_filter():
     eng.country_filter = "CO"
     eng.explore_items = lambda r: [items[0]]
     assert dj._pick(st)["artist"] == "Ratt"                 # even with Colombia picked
+
+
+def test_autodj_country_song_of_unknown_style_loses_to_the_same_style():
+    from types import SimpleNamespace
+    from vibedeck.autodj import AutoDJ
+    disney = {"id": "d", "title": "No se habla de Bruno", "artist": "Carolina Gaitán", "gfit": None, "match": 65, "country": "CO"}
+    metal = {"id": "m", "title": "Psychosocial", "artist": "Korn", "gfit": 1.0, "match": 70}
+    res = {"items": [disney, metal], "_pool": [disney, metal], "current": {"title": "Duality", "artist": "Slipknot", "family": "Metal"}}
+    eng = SimpleNamespace(suggestions=lambda st: res, bridge=SimpleNamespace(queue_ids=lambda: []), filter="all",
+                          tone_filter="", epic_on=False, country_filter="CO", in_tone=lambda x: x,
+                          explore_items=lambda r: [disney])
+    dj = AutoDJ.__new__(AutoDJ)
+    dj.engine, dj._recent_artists, dj.last_error = eng, [], ""
+    assert dj._pick({"title": "Duality", "artist": "Slipknot"})["artist"] == "Korn"

@@ -201,9 +201,9 @@ class AutoDJ:
         return self._style_wins(st, res, pick, every) if pick else None
 
     def _style_wins(self, st: dict, res: dict, pick: dict, items: list) -> dict:
-        """A filter (a country…) chose a song of another style while songs of the
-        playing song's style are waiting: the style wins."""
-        if pick.get("gfit") != 0.0 or not (res.get("current") or {}).get("family"):
+        """A filter (a country…) chose a song of another (or unknown) style while
+        songs of the playing song's style are waiting: the style wins."""
+        if (pick.get("gfit") or 0) >= 0.7 or not (res.get("current") or {}).get("family"):
             return pick
         better = self._choose(st, res, [i for i in items if (i.get("gfit") or 0) >= 0.7])
         return better or pick

@@ -1126,8 +1126,9 @@ class Engine:
             if fam is None:
                 unknown.append(t)
         if style:
-            # same style or a neighbour first; a jump (metal → reggaetón) is left out
-            ranked = [t for t in ranked if t["gfit"] != 0.0]
+            # only the same style or a neighbour; a jump (metal → reggaetón) and
+            # artists whose style isn't known yet (looked up now) are left out
+            ranked = [t for t in ranked if (t["gfit"] or 0) >= 0.7]
             ranked.sort(key=lambda t: 0 if t["gfit"] == 1.0 else 1 if t["gfit"] else 2)
             self._learn_families(unknown)
         return ranked
@@ -1342,11 +1343,13 @@ class Engine:
                                   else "Nada con ese tono en la radio de esta canción.")
         if self.country_filter and res.get("source") not in ("none", "error"):
             explored = genre_first(self.in_tone(self.explore_items(res)), cur)
-            if explored and len(explored) < self.n:
-                # few of that style found: that country's songs from this song's own radio fill in
+            if cur.get("family") and len(explored) < self.n:
+                # few of that style from that country: first its songs from this song's own
+                # radio, then the same style from anywhere (the style comes before the country)
                 have = {i.get("id") for i in explored}
-                explored += [i for i in self.in_tone(pool) if i.get("country") == self.country_filter
-                             and i.get("id") not in have and i.get("gfit") != 0.0]
+                more = [i for i in self.in_tone(pool) if i.get("id") not in have and (i.get("gfit") or 0) >= 0.7]
+                explored += [i for i in more if i.get("country") == self.country_filter]
+                explored += [i for i in more if i.get("country") != self.country_filter]
             if explored:
                 out["items"] = genre_first(explored, cur)[: self.n]
             else:

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.8 · Minor adjustments
+
+- **No more unknown styles sneaking in with a country picked.** With Slipknot playing and Colombia picked, the Auto-DJ queued a Disney song: that artist's style wasn't known yet, and unknown was allowed. Now, when the playing song's style is known, a country's songs only show and get picked if they are the same style or a neighbour; while a style is still being looked up, the song waits. If the country has nothing in that style, the same style from anywhere comes first (the style comes before the country). Performance: none.
+
 ## 0.14.7
 
 - **The playing song's style comes first, over every filter.** Whatever is on (a country, Light/Dark, Keep/Raise/Lower), the records on screen and the Auto-DJ's picks go in this order: the same style as the song that's playing, then its neighbours (metal → rock), then songs whose style isn't known yet, and another style only when nothing else is left. If a filter would pick a song of another style while songs of the same style are waiting, the style wins. So Cinderella never jumps to KAROL G. Performance: none (it reorders what's already there).
