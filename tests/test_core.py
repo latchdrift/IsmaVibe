@@ -3107,5 +3107,5 @@ def test_the_dj_greets_everyone_before_repeating():
     assert console.since(n)["lines"] == []
     for _ in console.LOVES:
         console.dj_loves(1)
-    said = [x["es"] for x in console.since(n)["lines"] if x["kind"] == "dj"]
+    said = [x["es"] for x in console.since(n)["lines"] if x["k"] == "dj"]
     assert sorted(said) == sorted(f"💛 El DJ ama a {w}" for w in console.LOVES)
