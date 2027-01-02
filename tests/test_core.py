@@ -3193,3 +3193,84 @@ def test_anthems_dont_stay_behind_when_epic_goes_off():
     finally:
         TRACKS["1003"].clear(); TRACKS["1003"].update(old)
         srv.server_close()
+
+
+def test_regions_cover_every_country_once():
+    import re
+    from pathlib import Path
+    from vibedeck import regions as R
+    js = (Path(__file__).parent.parent / "vibedeck/static/index.html").read_text(encoding="utf-8")
+    every = set(re.search(r'const ALLCC = "([^"]+)', js).group(1).split())
+    whole = ("R-AM", "R-EU", "R-AS", "R-AF", "R-OC")
+    flat = [c for r in whole for c in R.REGIONS[r]]
+    assert every <= set(flat) and len(flat) == len(set(flat))           # all of them, each on one continent
+    assert set(re.findall(r'"(R-[A-Z]{2})": \["', js)) == set(R.REGIONS) == set(R.NAMES)   # the deck has the same ones
+    assert all(set(R.MAIN[r]) == set(R.REGIONS[r]) for r in R.REGIONS)
+    assert R.within("CO", "R-SA") and R.within("CO", "R-AM") and R.within("CO", "CO") and R.within("", "")
+    assert not R.within("MX", "R-SA") and not R.within(None, "R-SA") and not R.within("ES", "R-AM")
+    assert R.valid("R-SA") and R.valid("CO") and not R.valid("R-XX") and not R.valid("XYZ")
+
+
+def test_region_search_is_strict_and_takes_turns():
+    import threading
+    from vibedeck.explore import CountryExplorer
+
+    class Cat:
+        label = "TIDAL"
+        def search_tracks(self, q, limit=10):
+            return [{"id": f"{q}-{n}", "title": f"t{n}", "artist": q} for n in range(2)]
+
+    class Wd(CountryExplorer):
+        asked = []
+        def _wikidata(self, cc):
+            self.asked.append(cc)
+            return [f"{cc} band {n}" for n in range(9)]
+        def _filed(self, style, cc=""):
+            return [("Sepultura", "BR"), ("Andean Band", "PE")]
+    done = threading.Event()
+    ex = Wd(Cat(), lambda ts: None, on_progress=lambda: done.set() if not ex._jobs else None)
+    ex.start("R-SA")
+    assert done.wait(10)
+    got = ex.tracks("R-SA")
+    from vibedeck.regions import within
+    assert got and all(within(t["country"], "R-SA") for t in got)
+    assert {"BR", "AR", "CO", "CL", "PE"} <= {t["country"] for t in got}        # not only Brazil
+    assert Wd.asked == ["BR", "AR", "CO", "CL", "VE", "PE"]
+    done.clear()
+    ex.start_style("R-SA", "folk metal")
+    assert done.wait(10)
+    got = ex.tracks("R-SA:folk metal")
+    assert any(t["country"] == "PE" for t in got) and all(within(t["country"], "R-SA") for t in got)
+    assert all(t["world_style"] == "folk metal" for t in got)
+
+
+def test_region_filed_keeps_the_country_inside():
+    from vibedeck.explore import CountryExplorer
+
+    class H:
+        def get(self, url, params=None, **k):
+            H.q = params["query"]
+            rows = [("Q1x", "Dual", "US"), ("Q1x", "Dual", "FI"), ("Q2x", "Solo", "SE"), ("Q3x", "Out", "US")]
+            class R:
+                def raise_for_status(self): pass
+                def json(self): return {"results": {"bindings": [
+                    {"a": {"value": a}, "aLabel": {"value": l}, "cc": {"value": c}} for a, l, c in rows]}}
+            return R()
+    ex = CountryExplorer(None, None, session=H())
+    assert ex._filed("folk metal", "R-EN") == [("Dual", "FI"), ("Solo", "SE")]
+    assert '"SE" "NO" "FI"' in H.q
+
+
+def test_engine_takes_a_region():
+    from vibedeck import server
+    eng, srv = server.build(server.load_config(__import__("pathlib").Path("/nonexistent.json")) | {"port": 0, "host": "127.0.0.1"}, demo=True)
+    try:
+        eng.autodj.stop()
+        assert eng.set_country("r-eu") == "R-EU" and eng.notice()["region"] == ["Europa", "Europe"]
+        try:
+            eng.set_country("R-XX"); assert False
+        except ValueError:
+            pass
+        assert eng.new_radio("R-SA", "salsa")["country"] == "R-SA"
+    finally:
+        srv.server_close()

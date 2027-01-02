@@ -20,6 +20,7 @@ import time
 
 log = logging.getLogger("vibedeck.autodj")
 from .console import say, dj_chose  # noqa: F401
+from .regions import REGIONS, within
 
 MODES = ("off", "end", "always")
 
@@ -201,7 +202,7 @@ class AutoDJ:
         if cc:
             # a country is picked: its artists first. If none of them fits (or
             # the radio has none), the party goes on with the rest.
-            mine = [i for i in items if i.get("country") == cc]
+            mine = [i for i in items if within(i.get("country"), cc)]
             explore = getattr(self.engine, "explore_items", None)
             if explore:   # the country's own music, found by "explore a country"
                 have = {i.get("id") for i in mine}
@@ -221,8 +222,12 @@ class AutoDJ:
                 ([] if (res.get("current") or {}).get("family") else items)
             if items:
                 self._left_cc = cc       # the deck says it clearly: the music left the country to go on
-                say(f"🌎 Nada más de ese país con este estilo: para que la música siga, el Auto-DJ pasa a otro país",
-                    "🌎 Nothing more from that country in this style: to keep the music going, Auto-DJ moves to another country")
+                if cc in REGIONS:
+                    say("🌎 Nada más de esa región con este estilo: para que la música siga, el Auto-DJ sale de ella",
+                        "🌎 Nothing more from that region in this style: to keep the music going, Auto-DJ leaves it")
+                else:
+                    say("🌎 Nada más de ese país con este estilo: para que la música siga, el Auto-DJ pasa a otro país",
+                        "🌎 Nothing more from that country in this style: to keep the music going, Auto-DJ moves to another country")
             self.last_error = "" if items else self.last_error
         if not items:
             return None

@@ -1544,8 +1544,8 @@ function renderAdj(a){
       if (a.last.left){   // it had to leave the chosen country to keep the music going: say so, clearly
         const from = `${flag(a.last.left)} ${regionName(a.last.left)}`, to = a.last.country ? ` (${flag(a.last.country)} ${regionName(a.last.country)})` : "";
         toast((window.VDLANG === "en"
-          ? `🌎 Nothing more from ${from} in this style. To keep the music going, Auto-DJ changed country: ${a.last.title} – ${a.last.artist}${to}`
-          : `🌎 No hay más de ${from} con este estilo. Para que la música siga, el Auto-DJ cambió de país: ${a.last.title} – ${a.last.artist}${to}`), 7000);
+          ? `🌎 Nothing more from ${from} in this style. To keep the music going, Auto-DJ went elsewhere: ${a.last.title} – ${a.last.artist}${to}`
+          : `🌎 No hay más de ${from} con este estilo. Para que la música siga, el Auto-DJ siguió en otra parte: ${a.last.title} – ${a.last.artist}${to}`), 7000);
       } else toast("🎧 Auto-DJ agregó: " + a.last.title + " – " + a.last.artist, 4000);
     }
     adjAt = a.last.at;
@@ -1635,8 +1635,21 @@ loadFavs();
 
 let matchRev = null;
 // ---- country: names in Spanish from the browser itself, flags from the 2-letter code
-const regionName = (() => { try { const d = new Intl.DisplayNames([window.VDLANG || "es"], {type: "region"}); return c => { try { return d.of(c) || c; } catch(e){ return c; } }; } catch(e){ return c => c; } })();
-const flag = c => /^[A-Z]{2}$/.test(c || "") ? String.fromCodePoint(...[...c].map(x => 0x1F1E6 + x.charCodeAt(0) - 65)) : "";
+// continents and their parts (the same codes as regions.py): name in Spanish, in English, other words to find it
+const REGIONS = {
+  "R-AM": ["🌎", "América", "The Americas", "america continente continent"], "R-NA": ["🌎", "Norteamérica", "North America", "america del norte"],
+  "R-CA": ["🌎", "Centroamérica", "Central America", "america central"], "R-CB": ["🌎", "El Caribe", "The Caribbean", "america antillas"],
+  "R-SA": ["🌎", "Suramérica", "South America", "america del sur sudamerica"],
+  "R-EU": ["🌍", "Europa", "Europe", "continente continent"], "R-EN": ["🌍", "Europa del norte", "Northern Europe", "nordicos escandinavia scandinavia nordic"],
+  "R-EW": ["🌍", "Europa occidental", "Western Europe", "oeste"], "R-ES": ["🌍", "Europa del sur", "Southern Europe", "mediterraneo balcanes balkans"],
+  "R-EE": ["🌍", "Europa del este", "Eastern Europe", "oriental"],
+  "R-AS": ["🌏", "Asia", "Asia", "continente continent"], "R-AE": ["🌏", "Asia oriental", "East Asia", "del este"],
+  "R-AU": ["🌏", "Sudeste asiático", "Southeast Asia", "asia"], "R-AD": ["🌏", "Asia del sur", "South Asia", "india"],
+  "R-AC": ["🌏", "Asia central", "Central Asia", ""], "R-ME": ["🌏", "Medio Oriente", "Middle East", "asia oriente medio arabe arab"],
+  "R-AF": ["🌍", "África", "Africa", "continente continent"], "R-OC": ["🌏", "Oceanía", "Oceania", "continente continent"]};
+const WHOLE = ["R-AM", "R-EU", "R-AS", "R-AF", "R-OC"];
+const regionName = (() => { try { const d = new Intl.DisplayNames([window.VDLANG || "es"], {type: "region"}); return c => { if (REGIONS[c]) return REGIONS[c][window.VDLANG === "en" ? 2 : 1]; try { return d.of(c) || c; } catch(e){ return c; } }; } catch(e){ return c => c; } })();
+const flag = c => REGIONS[c] ? REGIONS[c][0] : /^[A-Z]{2}$/.test(c || "") ? String.fromCodePoint(...[...c].map(x => 0x1F1E6 + x.charCodeAt(0) - 65)) : "";
 let country = "", countryAt = 0;
 const ALLCC = "AD AE AF AG AI AL AM AO AR AS AT AU AW AZ BA BB BD BE BF BG BH BI BJ BM BN BO BR BS BT BW BY BZ CA CD CF CG CH CI CK CL CM CN CO CR CU CV CW CY CZ DE DJ DK DM DO DZ EC EE EG ER ES ET FI FJ FM FO FR GA GB GD GE GF GH GI GL GM GN GP GQ GR GT GU GW GY HK HN HR HT HU ID IE IL IN IQ IR IS IT JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MG MH MK ML MM MN MO MQ MR MT MU MV MW MX MY MZ NA NC NE NG NI NL NO NP NR NZ OM PA PE PF PG PH PK PL PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SI SK SL SM SN SO SR SS ST SV SY SZ TD TG TH TJ TL TM TN TO TR TT TV TW TZ UA UG US UY UZ VC VE VI VN VU WS YE ZA ZM ZW".split(" ");
 let ALLSORTED = null;
@@ -1648,6 +1661,8 @@ function fillCountries(){
   const opt = (c, n) => `<option value="${esc(c)}">${flag(c)} ${esc(regionName(c))}${n ? ` (${n})` : ""}</option>`;
   const html = `<option value="">🌎 ${EN ? "All" : "Todos"}</option>`
     + (list.length ? `<optgroup label="${EN ? "In this song's radio" : "En la radio de esta canción"}">` + list.map(([c, n]) => opt(c, n)).join("") + `</optgroup>` : "")
+    + `<optgroup label="${EN ? "Continents and regions" : "Continentes y regiones"}">` + Object.keys(REGIONS).map(c =>
+        `<option value="${c}" data-k="${REGIONS[c][3]}">${WHOLE.includes(c) ? "" : "\u2003"}${REGIONS[c][0]} ${esc(regionName(c))}</option>`).join("") + `</optgroup>`
     + `<optgroup label="${EN ? "Explore a country" : "Explorar un país"}">` + ALLSORTED.filter(([c]) => !here.has(c)).map(([c]) => opt(c, 0)).join("") + `</optgroup>`;
   if (sel._h !== html){ sel.innerHTML = html; sel._h = html; }
   sel.value = country;
@@ -1835,7 +1850,7 @@ function renderPicker(q){
   const f = fold(q.trim()), EN = window.VDLANG === "en";
   let html = "", any = false;
   const add = (o, group) => {
-    if (f && !fold(o.textContent).includes(f) && !fold(group).includes(f) && fold(o.value) !== f) return false;   // "jp", "co" too
+    if (f && !fold(o.textContent).includes(f) && !fold(group).includes(f) && !fold(o.dataset.k).includes(f) && fold(o.value) !== f) return false;   // "jp", "co" too
     html += `<button role="option" data-v="${esc(o.value)}"${o.value === pkSel.value ? ' class="cur"' : ""}>${esc(o.textContent)}</button>`;
     return true;
   };
@@ -1879,7 +1894,7 @@ function searchable(sel, title){
   sel._btn = b;
   sel._sync = () => {
     const o = sel.selectedOptions[0];
-    b.querySelector(".st").textContent = o ? o.textContent : "";
+    b.querySelector(".st").textContent = o ? o.textContent.trim() : "";
     b.classList.toggle("on", sel.classList.contains("on"));
   };
   sel.addEventListener("change", sel._sync);
@@ -1902,7 +1917,7 @@ function paintRadio(){
   b.setAttribute("aria-label", "Radio" + (on ? `: ${[st, cn].filter(Boolean).join(", ")}` : "") + (live ? (EN ? ", on the air" : ", al aire") : ""));
 }
 function nrLabels(){
-  $("#nrc .st").textContent = NRC.selectedOptions[0] ? NRC.selectedOptions[0].textContent : "";
+  $("#nrc .st").textContent = NRC.selectedOptions[0] ? NRC.selectedOptions[0].textContent.trim() : "";
   $("#nrs .st").textContent = NRS.selectedOptions[0] ? NRS.selectedOptions[0].textContent : "";
 }
 function openNewRadio(){
@@ -1912,7 +1927,7 @@ function openNewRadio(){
   $("#nrt").textContent = EN ? "📻 New radio" : "📻 Nueva radio";
   $(".nrp").textContent = EN ? "Pick where from and which style. The music pauses and the deck shows only that; tap a song and the radio starts."
                              : "Elige de dónde y qué estilo. La música se pausa y la pantalla muestra solo eso; tocas una canción y arranca la radio.";
-  const L = document.querySelectorAll(".nrl"); L[0].textContent = EN ? "Country" : "País"; L[1].textContent = EN ? "Style" : "Estilo";
+  const L = document.querySelectorAll(".nrl"); L[0].textContent = EN ? "Country or region" : "País o región"; L[1].textContent = EN ? "Style" : "Estilo";
   $("#nrgo").textContent = EN ? "▶ Start radio" : "▶ Iniciar radio";
   $("#nrclear").textContent = EN ? "Follow the playing song" : "Seguir la canción que suena";
   nrLabels();
@@ -1922,7 +1937,7 @@ function openNewRadio(){
 function closeNewRadio(){ $("#nradio").classList.remove("on"); $("#radiobtn").focus(); }
 NRC.addEventListener("change", nrLabels); NRS.addEventListener("change", nrLabels);
 NRC.focus = () => $("#nrc").focus(); NRS.focus = () => $("#nrs").focus();
-$("#nrc").onclick = () => openPicker(NRC, window.VDLANG === "en" ? "🌎 Country" : "🌎 País");
+$("#nrc").onclick = () => openPicker(NRC, window.VDLANG === "en" ? "🌎 Country or region" : "🌎 País o región");
 $("#nrs").onclick = () => openPicker(NRS, window.VDLANG === "en" ? "🎸 Style" : "🎸 Estilo");
 $("#radiobtn").onclick = openNewRadio;
 $("#nrx").onclick = closeNewRadio;
@@ -1934,7 +1949,7 @@ function applyLocal(cc, st){
 }
 $("#nrgo").onclick = async () => {
   const EN = window.VDLANG === "en", cc = NRC.value, st = NRS.value;
-  if (!cc && !st){ toast(EN ? "Pick a country or a style (the whole world needs a style)" : "Elige un país o un estilo (todo el mundo necesita un estilo)"); return; }
+  if (!cc && !st){ toast(EN ? "Pick a country, a region or a style (the whole world needs a style)" : "Elige un país, una región o un estilo (todo el mundo necesita un estilo)"); return; }
   applyLocal(cc, st); closeNewRadio(); exShown = "";
   try { await api("/api/newradio", {country: cc, style: st}); } catch(e){ toast(e.message); }
   loadSugg(true);

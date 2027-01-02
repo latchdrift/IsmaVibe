@@ -565,7 +565,7 @@ html.djon .app,html.djon #bg,html.djon #tint{visibility:hidden}
     if (s.bpm) lastBpm = s.bpm;
     const e = eggFor(s.artist);
     // where's the DJ? the country picked in "explore", else the playing artist's country
-    const picked = typeof country !== "undefined" ? country : "";
+    const picked = typeof country !== "undefined" && country.length === 2 ? country : "";   // a region: the artist's country
     const here = picked || ((sg().current || {}).country) || "";
     if (here !== trip){
       trip = here; draw(s.playing);

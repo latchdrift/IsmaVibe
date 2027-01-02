@@ -29,6 +29,7 @@ from . import testers
 from .genres import DemoGenres, Genres
 from .autodj import AutoDJ
 from .heartbeat import Heartbeat
+from .regions import NAMES as REGION_NAMES, is_region, valid as valid_place, within
 from .epic import KEY as EPIC, EpicFinder, song_key
 from .explore import CountryExplorer, STYLE_WORDS, job_key
 from .favorites import Favorites
@@ -291,7 +292,7 @@ class Engine:
         self.cfg = cfg
         self.filter = cfg.get("filter") if cfg.get("filter") in FILTERS else "all"
         cc = str(cfg.get("country_filter") or "").upper()   # not "country": that one is TIDAL's market
-        self.country_filter = cc if len(cc) == 2 and cc.isalpha() else ""
+        self.country_filter = cc if valid_place(cc) else ""
         self.tone_filter = cfg.get("tone_filter") if cfg.get("tone_filter") in TONES else ""
         self.style_filter = cfg.get("style_filter") if cfg.get("style_filter") in ST.BY_KEY else ""
         self.epic_on = cfg.get("epic") is True
@@ -734,7 +735,7 @@ class Engine:
                 f, sts = ST.FAMILY[ws], [ws] + [x for x in sts or [] if x != ws]
             t["family"], t["styles"] = f, sts
             t["country"] = t.get("country") or _cached(g, "country_cached", t.get("artist", ""), t.get("title", ""))
-            if cc and t.get("country") and t["country"] != cc:
+            if cc and t.get("country") and not within(t["country"], cc):
                 continue
             fit = style_fit(pick, t) if k else 1.0
             if fit is None or fit < 0.7:
@@ -751,7 +752,8 @@ class Engine:
             elif phase == "error":
                 res["message"] = "Las bases de datos de música no responden ahora. Lo intento otra vez en unos segundos…"
             elif cc:
-                res["message"] = "Ya busqué: nada de ese estilo en ese país. Prueba otro país o todo el mundo."
+                res["message"] = ("Ya busqué: nada de ese estilo en esa región. Prueba otra o todo el mundo." if is_region(cc)
+                                  else "Ya busqué: nada de ese estilo en ese país. Prueba otro país o todo el mundo.")
             else:
                 res["message"] = "Ya busqué en todo el mundo y no encontré canciones de ese estilo en este servicio."
         return res
@@ -943,6 +945,7 @@ class Engine:
                 "title": st.get("title", ""), "artist": st.get("artist", ""),
                 "playing": st.get("state") in ("PLAYING", "TRANSITIONING"),
                 "autodj": adj, "filter": self.filter, "country": self.country_filter,
+                "region": list(REGION_NAMES.get(self.country_filter, ())),      # its name, es and en
                 "tone": self.tone_filter, "epic": self.epic_on,
                 "next": nxt, "next_by": by, "art": st.get("art", "") if st.get("title") else "",
                 # for the narrator in the Android service (it keeps time while the app is in the background)
@@ -1399,8 +1402,8 @@ class Engine:
 
     def set_country(self, value: str, search: bool = True) -> str:
         value = (value or "").strip().upper()
-        if value and (len(value) != 2 or not value.isalpha()):
-            raise ValueError("country must be a 2-letter code or empty")
+        if value and not valid_place(value):
+            raise ValueError("country must be a 2-letter code, a region or empty")
         self.country_filter = value
         remember(self, "country_filter", value)
         if value and search and getattr(self, "explorer", None):
@@ -1464,7 +1467,8 @@ class Engine:
         styled_ids = {t.get("id") for t in styled}
         unknown = []
         for t in ranked:
-            t["country"] = self.country_filter
+            if not is_region(self.country_filter):           # a region: each song keeps its country
+                t["country"] = self.country_filter
             t["explored"] = True
             fam, sts = artist_style(g, t.get("artist", ""), t.get("title", ""))
             ws = t.get("world_style")
@@ -1674,7 +1678,7 @@ class Engine:
             if g and hasattr(g, "country_cached") and not t.get("country"):
                 t["country"] = g.country_cached(t.get("artist", ""))
         if self.country_filter:
-            tracks = [t for t in tracks if t.get("country") == self.country_filter]
+            tracks = [t for t in tracks if within(t.get("country"), self.country_filter)]
         return annotate(cur, tracks) if cur.get("title") else tracks
 
     def tone_reserve(self, cur: dict) -> list[dict]:
@@ -1778,11 +1782,11 @@ class Engine:
         if self.country_filter and ok:
             explored = genre_first(self.in_tone(self.explore_items(res)), cur)
             have = {i.get("id") for i in explored}
-            mine = [i for i in self.in_tone(pool) if i.get("country") == self.country_filter and i.get("id") not in have]
+            mine = [i for i in self.in_tone(pool) if within(i.get("country"), self.country_filter) and i.get("id") not in have]
             explored += mine
             # strict: only that country, never filled with other countries' songs (fewer
             # records, or the "looking" message, is better than the wrong country)
-            explored = [i for i in explored if i.get("country") == self.country_filter]
+            explored = [i for i in explored if within(i.get("country"), self.country_filter)]
             out["items"] = genre_first(explored, cur)[: self.n]
             if not out["items"]:
                 st_key = job_key(self.country_filter, cur.get("family") or "")
@@ -1790,8 +1794,12 @@ class Engine:
                             for k in {self.country_filter, st_key})
                         if getattr(self, "explorer", None) else False)
                 # say what it's doing: exploring the country, checking its songs' styles, or done
-                out["message"] = ("Buscando música de este país con este estilo…" if busy
-                                  else "Revisando el estilo de las canciones de este país…" if getattr(self, "_learning", 0)
+                reg = is_region(self.country_filter)
+                out["message"] = (("Buscando música de esta región con este estilo…" if reg else
+                                   "Buscando música de este país con este estilo…") if busy
+                                  else ("Revisando el estilo de las canciones de esta región…" if reg else
+                                        "Revisando el estilo de las canciones de este país…") if getattr(self, "_learning", 0)
+                                  else "Ya busqué en esta región: nada de este estilo. Prueba otra o quita el filtro." if reg
                                   else "Ya busqué en este país: nada de este estilo. Prueba otro país o quita el filtro.")
         if ok and getattr(self, "style_filter", "") and not out.get("items") and not out.get("message"):
             out["message"] = "Nada de ese estilo en la radio de esta canción. Elige también un país para buscarlo allí."

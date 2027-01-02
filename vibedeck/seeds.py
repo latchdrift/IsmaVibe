@@ -125,6 +125,7 @@ def seeds(style_key: str, cc: str = "") -> list[tuple[str, str]]:
     """(artist, country) known for a style; a whole family when the style is the
     family itself ("metal"); with a country, only from there."""
     from . import styles as ST
+    from .regions import within
     out = list(SEEDS.get(style_key, ()))
     d = ST.BY_KEY.get(style_key)
     if d and not d[2]:                                   # "metal", "rock", "hip hop": all of it
@@ -133,10 +134,31 @@ def seeds(style_key: str, cc: str = "") -> list[tuple[str, str]]:
             out += [r[n] for r in rest if n < len(r)]
     seen, uniq = set(), []
     for a, c in out:
-        if a not in seen and (not cc or c == cc):
+        if a not in seen and within(c, cc):
             seen.add(a)
             uniq.append((a, c))
     return uniq
+
+
+def seeds_from(place: str, family: str = "") -> list[tuple[str, str]]:
+    """(artist, country) known from a country or region, of any style or of one family,
+    taking turns between styles."""
+    from . import styles as ST
+    from .regions import within
+    fams: dict[str, list] = {}
+    for d in ST.DEFS:
+        if not family or d[1] == family:
+            fams.setdefault(d[1], []).append([r for r in SEEDS.get(d[0], ()) if within(r[1], place)])
+    # a style of each family in turn: metal has many, and they'd fill it all
+    rows = [[r for n in range(max(map(len, ls), default=0)) for l in ls if n < len(l) for r in [l[n]]]
+            for ls in fams.values()]
+    out, seen = [], set()
+    for n in range(max(map(len, rows), default=0)):
+        for l in rows:
+            if n < len(l) and l[n][0] not in seen:
+                seen.add(l[n][0])
+                out.append(l[n])
+    return out
 
 
 _KNOWN: dict[str, list[str]] = {}

@@ -25,6 +25,8 @@ from pathlib import Path
 
 import requests
 
+from .regions import MAIN, REGIONS, is_region, valid, within
+
 log = logging.getLogger("vibedeck.explore")
 
 SPARQL = "https://query.wikidata.org/sparql"
@@ -194,7 +196,7 @@ class CountryExplorer:
         """Look the country up in the background (nothing to do if it's already known or running).
         With a style ("Metal", "Salsa"…), only that country's artists filed under it."""
         cc = (cc or "").upper()
-        if len(cc) != 2 or not cc.isalpha():
+        if not valid(cc):
             return self.status("")
         key = job_key(cc, style)
         with self._lock:
@@ -203,7 +205,7 @@ class CountryExplorer:
             else:
                 self._jobs[key] = {"cc": cc, "style": style if key != cc else "", "phase": "artists",
                                    "songs": 0, "artists": 0, "done": 0, "started": time.time()}
-                threading.Thread(target=self._run, args=(key,), daemon=True).start()
+                threading.Thread(target=self._run_region if is_region(cc) else self._run, args=(key,), daemon=True).start()
         return self.status(key)
 
     def start_world(self, style_key: str) -> dict:
@@ -230,24 +232,29 @@ class CountryExplorer:
         words = {style_key, *d[5]}
         words |= {f"{w} music" for w in words}
         names = " ".join(f'"{w}"@{l}' for w in sorted(words) for l in ("en", "es") if '"' not in w)
-        where = f'?a wdt:P495|wdt:P27 ?in . ?in wdt:P297 "{cc}" .' if cc else ""
+        codes = " ".join(f'"{c}"' for c in REGIONS.get(cc, (cc,)))
+        where = f'VALUES ?code {{ {codes} }} ?a wdt:P495|wdt:P27 ?in . ?in wdt:P297 ?code .' if cc else ""
         r = self.http.get(SPARQL, params={"format": "json", "query": QUERY_FILED % {
                               "names": names, "where": where, "least": 0 if cc or d[2] else 15}},
                           headers={"User-Agent": UA, "Accept": "application/sparql-results+json"}, timeout=40)
         r.raise_for_status()
-        out, seen = [], set()
+        rows: dict[str, tuple] = {}
         for b in r.json().get("results", {}).get("bindings", []):
             uri, label = b.get("a", {}).get("value"), b.get("aLabel", {}).get("value", "")
-            if not label or uri in seen or re.fullmatch(r"Q\d+", label):
+            if not label or re.fullmatch(r"Q\d+", label):
                 continue
-            seen.add(uri)
-            out.append((label, cc or (b.get("cc") or {}).get("value", "").upper()))
-        return out
+            c = (b.get("cc") or {}).get("value", "").upper()
+            if cc and not is_region(cc):
+                c = cc
+            # someone with two countries: in a region, the one that's there
+            if uri not in rows or (is_region(cc) and not within(rows[uri][1], cc) and within(c, cc)):
+                rows[uri] = (label, c)
+        return [r for r in rows.values() if not is_region(cc) or within(r[1], cc)]
 
     def _tagged(self, style_key: str, cc: str = "") -> list[tuple[str, str]]:
         """(artist, country) tagged with a style on MusicBrainz, most votes first: one request."""
         from . import styles as ST
-        q = f'tag:"{style_key}"' + (f" AND country:{cc}" if cc else "")
+        q = f'tag:"{style_key}"' + (" AND country:(" + " OR ".join(f'"{c}"' for c in REGIONS.get(cc, (cc,))) + ")" if cc else "")
         rows = []
         for a in (self.mb("/artist", {"query": q, "limit": 100}) or {}).get("artists") or []:
             votes = max((int(t.get("count") or 0) for t in a.get("tags") or []
@@ -310,9 +317,9 @@ class CountryExplorer:
                     except Exception as e:  # noqa: BLE001
                         who.append("MusicBrainz")
                         log.info("musicbrainz style %s: %s", key, e)
-                more = more if where else self._mixed(more)
+                more = more if where and not is_region(where) else self._mixed(more)
             else:
-                more, answered = [(a, where) for a in self.artist_source(cc)], 1
+                more, answered = [(a, MAIN[cc][0] if is_region(cc) else where) for a in self.artist_source(cc)], 1
             more = [r for r in more if r[0].lower() not in asked][:max(0, most - len(asked))]
             self._songs_of(key, more, found, asked, tries)
             if not found and (tries["bad"] and not tries["ok"]):
@@ -341,6 +348,7 @@ class CountryExplorer:
     def _songs_of(self, key, rows, found, asked, tries, seed=False):
         """Songs of these artists, three searches at a time; the decks see them as they come."""
         from concurrent.futures import ThreadPoolExecutor
+        from . import styles as ST
         cc, _, style = key.partition(":")
         if not rows:
             return
@@ -365,7 +373,8 @@ class CountryExplorer:
                     if not exact_artist(name, t.get("artist", "")):
                         continue
                     have.add(t["id"])
-                    t["world_style"] = style                # filed under it
+                    if style in ST.BY_KEY:
+                        t["world_style"] = style            # filed under it
                     if seed:
                         t["seed"] = True
                     if country:
@@ -386,6 +395,58 @@ class CountryExplorer:
             except Exception as e:  # noqa: BLE001
                 log.info("bpm lookup failed: %s", e)
             self._step(key, done=min(i + 6, len(found)))
+
+    REGION_COUNTRIES = 6      # countries of a region asked one by one
+    REGION_EACH = 5           # artists taken from each
+
+    def _run_region(self, key: str):
+        """A whole region ("R-SA"), of any style or of one family ("R-SA:Metal"): the artists
+        IsmaVibe already knows from there (songs in seconds), then the best known of its
+        main countries, taking turns so one country doesn't fill it."""
+        from .seeds import seeds_from
+        cc, _, style = key.partition(":")
+        found: list[dict] = []
+        who: list[str] = []
+        try:
+            asked: set[str] = set()
+            tries = {"ok": 0, "bad": 0}
+            first = self._mixed(seeds_from(cc, style))[:MAX_ARTISTS] if self._wikidata_sources else []
+            self._songs_of(key, first, found, asked, tries, seed=True)
+            more, answered = [], 0
+            countries = MAIN[cc][:self.REGION_COUNTRIES if self._wikidata_sources else 1]
+            for c in countries:
+                try:
+                    names = self.style_source(c, style) if style else self.artist_source(c)
+                    answered += 1
+                    names = [n for n in names if n.lower() not in asked]
+                    more += [(n, c) for n in names[:self.REGION_EACH if len(countries) > 1 else MAX_ARTISTS]]
+                except Exception as e:  # noqa: BLE001
+                    who = ["Wikidata"]
+                    log.info("region %s, %s: %s", key, c, e)
+                    if not answered:
+                        break                   # the source is down: don't wait for it six times
+            self._songs_of(key, self._mixed(more), found, asked, tries)
+            if not found and tries["bad"] and not tries["ok"]:
+                who = [getattr(self.catalog, "label", "") or "TIDAL / YouTube Music"]
+                raise RuntimeError("the music service doesn't answer")
+            if not found and not answered:
+                raise RuntimeError("the music databases don't answer")
+            self._measure(key, found)
+            entry = {"at": time.time(), "artists": len(asked), "v": 2,
+                     "tracks": [{k: v for k, v in t.items() if not k.startswith("_")} for t in found]}
+            if not found or who:
+                entry["keep"] = 600 if not found else 3600
+            with self._lock:
+                self._fails.pop(key, None)
+                self._done[key] = entry
+                self._jobs.pop(key, None)
+                self._save()
+        except Exception as e:  # noqa: BLE001
+            log.warning("region explore failed for %s: %s", key, e)
+            with self._lock:
+                self._jobs[key] = {"cc": cc, "phase": "error", "message": str(e)[:200], "who": who}
+            self._retry_later(key)
+        self.on_progress()
 
     def _run(self, key: str):
         cc, _, style = key.partition(":")

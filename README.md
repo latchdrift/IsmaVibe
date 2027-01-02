@@ -60,6 +60,7 @@ Thanks for letting it play in your home.
 - **Epic (🏟️).** Only anthems, the songs everyone sings together. They come from a starter list and from public Deezer playlists where more than one agrees. Combine it with Light, Dark or a country.
 - **Country.** Pick a country and only its artists show, searched across the song's whole radio (not just the records on screen). Auto-DJ gives them priority and, if there are none, keeps the music going with the rest. The playing artist's country shows as a flag next to BPM and key.
 - **Favorites (♥).** Save the songs you love with one tap and play them again from your list, on any screen.
+- **Continents and regions (🌎🌍🌏).** The same menu takes a whole continent or a part of it: the Americas (North, Central, the Caribbean, South), Europe (North, West, South, East), Asia (East, Southeast, South, Central, the Middle East), Africa and Oceania. With a style too: *Folk metal* from *Northern Europe*.
 - **Explore a country (🌎).** Pick any country and IsmaVibe finds its music, puts first the songs closest to what's playing (BPM and key) and lets Auto-DJ take you on a trip there.
 - **DJ mode (⚡).** A pixel DJ fills the screen and plays the music for you: put on one song and he keeps the vibe going, moving to each song's beat, with the BPM, key, time and your city in the corner. Some bands hide a surprise, and the DJ travels to each song's country: its flag colors on his scarf and a landscape from that part of the world.
 - **Artist info (ⓘ).** Tap the *i* next to who's playing: members (Wikidata) and a short review from Wikipedia, with the link to the article.
@@ -259,6 +260,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md). Ideas, issues and pull requests are welc
 **The ones who gave it a soul**
 
 - **[SERRAFON](https://github.com/SERRAFON)**, who first pointed me to Pear Desktop (IsmaVibe plays YouTube Music too because of him), designed and built *Styles and Colors* ([his module](https://github.com/Serrafon/Style-and-Colors----VibeDeck-Rebel-Edition-for-YM-)) and tests every version before anyone else.
+- **Marrón**, tester and source of ideas. Picking the music by continent and region is his.
 - **My family**, who listened to it, criticized it and gave it ideas: a DJ who travels the world, and a zombie hand that had to stop looking like a Pac-Man ghost.
 - The **pixel DJ**, his 210 flags, his landscapes and his graveyard: all drawn by hand, dot by dot, copied from no one.
 - **[Project Nayuki's QR Code generator](https://www.nayuki.io/page/qr-code-generator-library)** (MIT), which draws the party mode's QR code.
@@ -303,6 +305,7 @@ Los dos modos "aquí" solo están en la app de Android. En la app, *Pear en un P
 - **Luz y Sombra (☀️ / 🌑):** *Luz* deja pasar solo canciones en tono mayor y *Sombra* solo en tono menor. Es estricto: si no se conoce la tonalidad, la canción no entra, y el Auto-DJ también lo cumple. El ambiente cambia desde la siguiente canción, o al instante con **▶ Ya**; lo que eligió la gente se queda en la cola. El tono no siempre es el ánimo de la letra.
 - **Épica (🏟️):** solo himnos, las canciones que se cantan entre todos. Salen de una lista base y de listas públicas de Deezer en las que coincide más de una. Se combina con Luz, Sombra o un país.
 - **País:** elige un país y solo salen sus artistas, buscados en toda la radio de la canción (no solo en los discos de la pantalla). El Auto-DJ les da prioridad y, si no hay ninguno, sigue con los demás. El país del artista que suena sale como bandera junto al BPM y la tonalidad.
+- **Continentes y regiones (🌎🌍🌏):** el mismo menú acepta un continente entero o una parte: América (Norteamérica, Centroamérica, el Caribe, Suramérica), Europa (norte, occidental, sur, este), Asia (oriental, sudeste, sur, central, Medio Oriente), África y Oceanía. También con estilo: *Folk metal* de *Europa del norte*.
 - **Favoritas (♥):** guarda con un toque las canciones que te encantan y vuelve a ponerlas desde tu lista, en cualquier pantalla.
 - **Explorar un país (🌎):** elige cualquier país y IsmaVibe busca su música, pone primero las canciones más parecidas a lo que suena (BPM y tonalidad) y el Auto-DJ te lleva de viaje por allá.
 - **Modo DJ (⚡):** un DJ en pixeles llena la pantalla y pone la música por ti: pon una canción y él sigue con esa vibra, moviéndose al ritmo de cada canción, con BPM, tonalidad, la hora y tu ciudad en la esquina. Algunas bandas esconden una sorpresa, y el DJ viaja al país de cada canción: los colores de su bandera en la bufanda y un paisaje de esa parte del mundo.
@@ -387,5 +390,6 @@ Gracias por dejarlo sonar en tu casa.
 **Los que le pusieron alma**
 
 - **[SERRAFON](https://github.com/SERRAFON)**, que me mostró Pear Desktop (por él IsmaVibe también suena con YouTube Music), diseñó y programó *Estilos y Colores* ([su módulo](https://github.com/Serrafon/Style-and-Colors----VibeDeck-Rebel-Edition-for-YM-)) y prueba cada versión antes que nadie.
+- **Marrón**, tester y fuente de ideas. Suya es la de elegir la música por continente y por región.
 - **Mi familia**, que lo escuchó, lo criticó y le dio ideas: un DJ que viaja por el mundo, y una mano de zombi que tuvo que dejar de parecer un fantasma de Pac-Man.
 - El **DJ en pixeles**, sus 210 banderas, sus paisajes y su cementerio: todo dibujado a mano, punto por punto, sin copiar a nadie.

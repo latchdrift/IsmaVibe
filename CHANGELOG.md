@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.16.0
+
+- **Pick the music by continent or region.** The country menu (and 📻 Radio) now also takes the Americas, with North America, Central America, the Caribbean and South America; Europe, with its north, west, south and east; Asia, with East, Southeast, South, Central and the Middle East; Africa and Oceania. With or without a style: *Folk metal · Northern Europe*.
+- It's as strict as a country: only artists from there. Each record keeps its own flag, the countries take turns so one doesn't fill the deck, and the pixel DJ travels to the country of the song that's playing.
+- The search box finds them by other names too ("sudamerica", "nordic", "balkans").
+- Credits: an idea by **Marrón**, tester and source of ideas.
+- Performance: nothing extra on screen; a new region searches up to 54 artists in the background, three at a time, and is kept for two weeks.
+
 ## 0.15.10
 
 - **Anthems no longer stay behind in the queue.** With 🏟️ Epic on, the Auto-DJ queues an anthem right away; turning Epic off (or changing the radio's style) left it there, and it played later in the middle of a folk metal or hip hop radio. Now the Auto-DJ's own songs leave the queue when the filters they were picked with change.

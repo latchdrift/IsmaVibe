@@ -44,6 +44,7 @@
     "Los que le pusieron alma",
     [
      "<b><a href=\"https://github.com/SERRAFON\" target=\"_blank\" rel=\"noopener\">SERRAFON</a></b>, que me mostró Pear Desktop (por él IsmaVibe también suena con YouTube Music), diseñó y programó <i>Estilos y Colores</i> y prueba cada versión antes que nadie.",
+     "<b>Marrón</b>, tester y fuente de ideas. Suya es la de elegir la música por continente y por región.",
      "<b>Mi familia</b>, que lo escuchó, lo criticó y le dio ideas: un DJ que viaja por el mundo, y una mano de zombi que tuvo que dejar de parecer un fantasma de Pac-Man.",
      "El <b>DJ en pixeles</b>, sus 210 banderas, sus paisajes y su cementerio: todo dibujado a mano, punto por punto, sin copiar a nadie."
     ]
@@ -94,6 +95,7 @@
     "The ones who gave it a soul",
     [
      "<b><a href=\"https://github.com/SERRAFON\" target=\"_blank\" rel=\"noopener\">SERRAFON</a></b>, who first pointed me to Pear Desktop (IsmaVibe plays YouTube Music too because of him), designed and built <i>Styles and Colors</i>, and tests every version before anyone else.",
+     "<b>Marrón</b>, tester and source of ideas. Picking the music by continent and region is his.",
      "<b>My family</b>, who listened to it, criticized it and gave it ideas: a DJ who travels the world, and a zombie hand that had to stop looking like a Pac-Man ghost.",
      "The <b>pixel DJ</b>, his 210 flags, his landscapes and his graveyard: all drawn by hand, dot by dot, copied from no one."
     ]

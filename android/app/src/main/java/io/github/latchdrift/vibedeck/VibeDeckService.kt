@@ -180,6 +180,8 @@ class VibeDeckService : Service() {
         }
         if (n.optBoolean("epic")) parts += getString(R.string.epic_on)
         val cc = n.optString("country")
+        n.optJSONArray("region")?.takeIf { it.length() == 2 }
+            ?.let { parts += it.getString(if (Locale.getDefault().language == "es") 0 else 1) }
         if (cc.length == 2) parts += Locale("", cc).getDisplayCountry(Locale.getDefault()).ifEmpty { cc }
         val where = when (n.optString("mode")) {
             "tidal" -> getString(R.string.where_tidal)
