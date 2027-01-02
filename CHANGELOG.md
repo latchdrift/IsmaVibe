@@ -4,6 +4,8 @@
 
 - **The whole world of a style, not only the song's radio.** Without a country picked, the suggestions came only from the playing song's radio (a few dozen songs), so a rare style could look like it had two songs in the world. Now, when the radio has few songs of the playing style, IsmaVibe also asks Wikidata for the world's best-known artists of that style and its close styles (folk metal: also viking, pagan, symphonic, gothic metal) and adds their songs to the deck and to Auto-DJ, closest to the playing song first. Found in the background, kept two weeks; an artist whose real style is another one is left out.
 - **A clear message when the filters leave nothing.** "Nothing that way for this song" now says which choice leaves it empty (e.g. «Keep» · style Symphonic deathcore) and one tap (or OK on the remote) shows them all again.
+- **↺ From zero.** A button next to the country menu appears whenever a filter is on; one press clears them all (direction, tone, anthems, country and style) and the deck starts over. Then pick, for example, a country and "Rap en español" and you get that style from that country.
+- Picking a style in the 🎸 menu puts the direction filter back on "All" ("keep the energy" of the playing song doesn't apply to another style).
 - Performance: none on screen. One Wikidata query and a few catalog searches per style, once every two weeks, in the background.
 
 ## 0.15.4

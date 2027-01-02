@@ -1631,6 +1631,17 @@ class Engine:
             out["message"] = "Buscando discos con la misma vibra…"   # styles still being looked up
         return out
 
+    def reset_filters(self) -> dict:
+        """Start from zero: every filter off (vibe, tone, anthems, country, style) at once."""
+        self.filter, self.tone_filter, self.epic_on = "all", "", False
+        self.country_filter, self.style_filter = "", ""
+        for k, v in (("filter", "all"), ("tone_filter", ""), ("epic", False), ("country_filter", ""), ("style_filter", "")):
+            remember(self, k, v)
+        self._tone_tried, self._est_tried = set(), {}
+        self._filter_changed()
+        self._change_mood()
+        return {"filter": "all", "tone": "", "epic": False, "country": "", "style": ""}
+
     def set_filter(self, value: str) -> str:
         if value not in FILTERS:
             raise ValueError(f"filter must be one of {FILTERS}")
@@ -2001,6 +2012,8 @@ def make_handler(engine: Engine):
                     return self._json({"tone": engine.set_tone(str(b.get("tone") or ""))})
                 if u.path == "/api/epic":
                     return self._json({"epic": engine.set_epic(b.get("on") is True)})
+                if u.path == "/api/reset":
+                    return self._json(engine.reset_filters())
                 if u.path == "/api/filter":
                     return self._json({"filter": engine.set_filter(str(b.get("filter", "")))})
                 if u.path == "/api/android":
