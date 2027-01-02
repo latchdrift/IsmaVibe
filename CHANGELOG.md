@@ -6,6 +6,7 @@
 - When the recording can't be found, and the song's own tag is a wholly different kind of music from the name's styles (electronic vs thrash), the song's tag wins for that song.
 - **No Sonos on this Wi-Fi? The mode switch is always there.** In Sonos Mode with no speaker found, the menu at the top stayed empty, so there was no way to switch to YouTube Music, TIDAL or Pear. Now the menu always lists the other modes, and the yellow notice says "No Sonos on this Wi-Fi · tap to switch mode" and opens the mode chooser.
 - **The country filter is strict.** With a country picked, the deck only shows that country's songs of the playing song's style (or close). It no longer fills the empty places with the same style from other countries: fewer records, or the "looking" message while the country's music is being explored, instead of the wrong country.
+- **Auto-DJ follows the country too.** With a country picked, Auto-DJ only chooses that country's songs of the playing style (or close), even when a song from elsewhere fits the BPM better. Only when the country has nothing left in that style does the music go on with the same style from elsewhere, and the console says so.
 - Performance: one more MusicBrainz request per song that plays (cached), plus a lookup of the exact artist only when it differs from the name's.
 
 ## 0.14.11 — Minor adjustments

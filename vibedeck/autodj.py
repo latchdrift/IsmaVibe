@@ -196,9 +196,19 @@ class AutoDJ:
                 if tone:
                     found = self.engine.in_tone(found)
                 mine += [i for i in found if i.get("id") and i["id"] not in in_queue and i["id"] not in have]
+            if (res.get("current") or {}).get("family"):
+                # the style first, then the country: only that country's songs of this style
+                # (or close); a song of another or unknown style never plays for the flag
+                mine = [i for i in mine if (i.get("gfit") or 0) >= 0.7]
             pick = self._choose(st, res, mine)
             if pick:
-                return self._style_wins(st, res, pick, every)
+                return pick
+            # nothing from that country at all: the music goes on, but only in the same style
+            items = [i for i in items if (i.get("gfit") or 0) >= 0.7] or \
+                ([] if (res.get("current") or {}).get("family") else items)
+            if items:
+                say(f"🌎 Nada más de ese país para seguir: sigo con el mismo estilo",
+                    "🌎 Nothing more from that country to follow: same style from elsewhere")
             self.last_error = "" if items else self.last_error
         if not items:
             return None
