@@ -1698,6 +1698,22 @@ class Engine:
             out["message"] = "Buscando discos con la misma vibra…"   # styles still being looked up
         return out
 
+    def verify_style(self, item: dict, cur: dict) -> float | None:
+        """How well this song fits the playing style, looking its artist up now if needed
+        (Auto-DJ asks before it picks a song whose style isn't known yet)."""
+        g = getattr(self, "genres", None)
+        if not g or not hasattr(g, "artist_family"):
+            return None
+        a, t = item.get("artist", ""), item.get("title", "")
+        try:
+            g.artist_family(a, item.get("isrc") or "", t)
+        except Exception as e:  # noqa: BLE001
+            log.info("style check for %s: %s", a, e)
+        f, st = artist_style(g, a, t)
+        if f is None:
+            return None
+        return style_fit(cur, {"family": f, "styles": st})
+
     def new_radio(self, country: str, style: str) -> dict:
         """📻 New radio: every filter off, the music paused, then this country (or the whole
         world) and this style; the deck waits for a song to start from."""

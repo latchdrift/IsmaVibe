@@ -4,6 +4,7 @@
 
 - **📻 New radio, all in one place.** The country menu, the style menu and "From zero" are now one button in the filter bar, showing what's on (🇨🇴 Colombia · Rap en español) or "New radio". It opens a panel with the country (or 🌎 the whole world) and the style, both with the search box, and "▶ Start radio": every other filter goes off, the music pauses, the middle record says "Pick a track to start this radio: Rap en español · 🇨🇴 Colombia", and the deck shows only that — a country's artists in that style, or the world's best known of that style. Tap a song and the radio starts from it; Auto-DJ keeps to that country and style. "Follow the playing song" in the same panel clears them without pausing.
 - RADIO (the narrator) is back to its own button, without the style menu under it.
+- **Auto-DJ never plays another style.** After Arkona (folk metal) it could pick pure folk (Gontzal Mendibil): a song whose style wasn't known yet could be picked, and with "All" another style was a last resort. Now a song of unknown style is looked up before it's picked and only plays if it fits, and another style never plays; the world's songs of the style fill in when the radio runs short.
 - Performance: none on screen; starting a radio starts that search once (kept two weeks).
 
 ## 0.15.5

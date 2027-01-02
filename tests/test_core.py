@@ -903,7 +903,7 @@ def test_autodj_keep_never_jumps_genre():
     res["items"] = [salsa, country]
     assert dj._pick(st) is None and "same kind of music" in dj.last_error
     Eng.filter = "all"
-    assert dj._pick(st)["id"] == "s"                 # without Mantener, the best match as before
+    assert dj._pick(st) is None                      # without Mantener too: another style never plays
     Eng.filter = "keep"
     res["current"] = {"family": None}                # genre of the song unknown: energy rules as before
     assert dj._pick(st)["id"] == "s"
@@ -3018,3 +3018,24 @@ def test_from_zero_pauses_and_waits_for_a_pick():
         assert not eng.fresh                                                    # a song was chosen: new round
     finally:
         srv.server_close()
+
+
+
+def test_autodj_checks_an_unknown_style_before_playing_it():
+    from vibedeck.autodj import AutoDJ
+
+    class Bridge:
+        def queue_ids(self): return []
+
+    class Eng:
+        filter = "all"
+        bridge = Bridge()
+        def __init__(self, res): self.res = res
+        def suggestions(self, st): return self.res
+        def verify_style(self, item, cur): return {"Gontzal Mendibil": 0.0, "Korpiklaani": 0.85}[item["artist"]]
+
+    folk = {"id": "f", "artist": "Gontzal Mendibil", "match": 95, "gfit": None}
+    korpi = {"id": "k", "artist": "Korpiklaani", "match": 70, "gfit": None}
+    res = {"items": [folk, korpi], "_pool": [], "current": {"family": "Metal", "styles": ["folk metal"]}}
+    dj = AutoDJ(Eng(res))
+    assert dj._pick({"artist": "Arkona"})["id"] == "k"          # pure folk after folk metal: never

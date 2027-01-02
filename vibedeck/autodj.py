@@ -218,6 +218,22 @@ class AutoDJ:
         pick = self._choose(st, res, items)
         return self._style_wins(st, res, pick, every) if pick else None
 
+    def _checked(self, res: dict, cands: list, most: int = 4) -> list:
+        """Songs of unknown style, looked up now (a few, best first) and kept only if they fit
+        the playing style: Auto-DJ has time, it picks before the song ends."""
+        check = getattr(self.engine, "verify_style", None)
+        if not check or not cands:
+            return []
+        out = []
+        for i in sorted(cands, key=lambda i: -(i.get("match") or 0))[:most]:
+            try:
+                f = check(i, res.get("current") or {})
+            except Exception:  # noqa: BLE001
+                f = None
+            if f is not None and f >= 0.7:
+                out.append(dict(i, gfit=f))
+        return out
+
     def _style_wins(self, st: dict, res: dict, pick: dict, items: list) -> dict:
         """A filter (a country…) chose a song of another (or unknown) style while
         songs of the playing song's style are waiting: the style wins."""
@@ -249,18 +265,19 @@ class AutoDJ:
             # a song of unknown style is never picked in "Keep": only the playing artist's own
             pools = ([i for i in fits if ok(i) and same(i)], [i for i in fits if ok(i)],
                      [i for i in fits if same(i)], fits, own,
-                     # the song's own radio while its style is being looked up (never an explored list)
-                     [i for i in items if i.get("gfit") is None and not i.get("explored") and ok(i)])
+                     # the song's own radio whose style isn't known yet: only once it's checked to fit
+                     self._checked(res, [i for i in items if i.get("gfit") is None and not i.get("explored") and ok(i)]))
         elif (res.get("current") or {}).get("family"):
             # the playing song's style comes first, always: same style, then a
             # neighbour, then unknown; another style only when nothing else is left
             exact = [i for i in items if (i.get("gfit") or 0) >= 0.85]
             near = [i for i in items if 0.7 <= (i.get("gfit") or 0) < 0.85]
-            unknown = [i for i in items if i.get("gfit") is None]
+            unknown = [i for i in items if i.get("gfit") is None and not i.get("explored")]
+            # another style never plays (folk metal → folk is a different world); a song whose style
+            # isn't known yet is looked up first and only plays if it fits
             pools = ([i for i in exact if ok(i) and same(i)], [i for i in exact if ok(i)],
                      [i for i in near if ok(i) and same(i)], [i for i in near if ok(i)],
-                     [i for i in unknown if ok(i) and same(i)], [i for i in unknown if ok(i)],
-                     exact, near, unknown, [i for i in items if ok(i)], items)
+                     exact, near, self._checked(res, [i for i in unknown if ok(i)] or unknown))
         else:
             # prefer same energy, then anything, always skipping repeated artists
             pools = ([i for i in items if ok(i) and same(i)], [i for i in items if ok(i)], items)
