@@ -75,6 +75,21 @@ def _pick(options):
     return random.choice(options)
 
 
+# the Auto-DJ's family: a greeting for each one, now and then
+LOVES = ("Marrón", "Mavilerias", "Tati", "Walsipun")
+_loves_left: list = []
+
+
+def dj_loves(chance: float = 1 / 6) -> None:
+    """About one song in six; everyone gets a turn before anyone repeats."""
+    if random.random() >= chance:
+        return
+    if not _loves_left:
+        _loves_left.extend(random.sample(LOVES, len(LOVES)))
+    who = _loves_left.pop()
+    say(f"💛 El DJ ama a {who}", f"💛 The DJ loves {who}", "dj")
+
+
 def dj_feels(cur: dict, best: int | None = None) -> None:
     """One line about how the Auto-DJ feels about the song that just started."""
     try:

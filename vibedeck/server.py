@@ -882,6 +882,7 @@ class Engine:
             b = items[0]
             if self.autodj and getattr(self.autodj, "mode", "off") != "off":
                 console.dj_feels(current, b.get("match"))
+                console.dj_loves()
             say(f"🧮 {len(pool)} canciones puntuadas por BPM, tono Camelot, popularidad y similitud · mejor: {b.get('artist')} – {b.get('title')} ({b.get('match')})",
                 f"🧮 {len(pool)} songs scored by BPM, Camelot key, popularity and similarity · best: {b.get('artist')} – {b.get('title')} ({b.get('match')})")
         self._mark_families(current, pool)

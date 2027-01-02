@@ -3097,3 +3097,15 @@ def test_a_radio_of_all_metal_takes_every_kind_of_metal():
     assert server.style_fit(cur, {"family": "Pop", "styles": ["latin pop"]}) == 0.0
     assert server.style_fit({"family": "Metal", "styles": ["black metal"], "picked_style": "black metal"},
                             {"family": "Metal", "styles": ["glam metal"]}) < 0.7
+
+
+def test_the_dj_greets_everyone_before_repeating():
+    from vibedeck import console
+    console._loves_left.clear()
+    n = console.since(-1)["seq"]
+    console.dj_loves(0)
+    assert console.since(n)["lines"] == []
+    for _ in console.LOVES:
+        console.dj_loves(1)
+    said = [x["es"] for x in console.since(n)["lines"] if x["kind"] == "dj"]
+    assert sorted(said) == sorted(f"💛 El DJ ama a {w}" for w in console.LOVES)
