@@ -229,6 +229,10 @@ html[data-edition=play] [data-full]{display:none!important}
       </ul>
       <p style="font-size:12px">El plan gratis alcanza de sobra. Solo se envía el nombre del artista, la canción y sus datos; en el plan gratis Google puede usarlos para mejorar sus productos.</p>
       <label for="gemini_api_key">Llave de Gemini</label><input type="password" id="gemini_api_key" autocomplete="off" spellcheck="false">
+      <div id="gemqr" hidden style="gap:14px;align-items:center;margin-top:12px">
+        <img id="gemqrimg" alt="" width="132" height="132" style="background:#fff;border-radius:10px;padding:6px;flex:none">
+        <p style="margin:0;font-size:13px">¿En un TV? Escanea el código con tu celular (en el mismo Wi‑Fi): se abre esta misma sección allí, pegas la llave y tocas <b>Guardar</b>. Queda guardada en este equipo.</p>
+      </div>
     </div>
 
     <div class="card">
@@ -407,6 +411,21 @@ async function loadNarr(c){
   syncNarr();
 }
 document.querySelectorAll("input[name=narrvoice],input[name=narrlang]").forEach(r => r.onchange = syncNarr);
+// ---- long keys from a phone: a QR opens this page's section on the phone (TV remotes can't type them)
+(function(){
+  const img = $("#gemqrimg"), box = $("#gemqr");
+  if (innerWidth < 700 || matchMedia("(pointer:coarse)").matches && innerWidth < 900) { box.remove(); }
+  else {
+    img.onload = () => { box.hidden = false; box.style.display = "flex"; };
+    img.onerror = () => box.remove();
+    img.src = "/api/setup/qr.svg?s=gemini";
+  }
+  if (location.hash === "#geminicard"){
+    const c = $("#geminicard"); c.style.outline = "2px solid rgb(var(--a1, 255 140 60))"; c.style.outlineOffset = "4px";
+    setTimeout(() => { c.scrollIntoView({block: "start"}); $("#gemini_api_key").focus(); }, 400);
+  }
+})();
+
 // ---- what the narrator says: templates, Ollama on this PC, Gemini with your key
 let dlgTimer = null;
 function dlgKind(){ const r = document.querySelector("input[name=narrdialog]:checked"); return r ? r.value : "templates"; }

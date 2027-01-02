@@ -1691,6 +1691,22 @@ def make_handler(engine: Engine):
                     return self._static("fiesta.html")
                 if u.path == "/api/party":
                     return self._json(engine.party.status(engine.port))
+                if u.path == "/api/setup/qr.svg":
+                    # a phone on the same Wi-Fi opens this device's settings at one section,
+                    # to paste a long key there instead of typing it with a TV remote
+                    from .console import deck_url
+                    base = deck_url(engine.port)
+                    if not base:
+                        return self._json({"error": "no home network address"}, 404)
+                    sec = "".join(c for c in (q.get("s") or ["gemini"])[0] if c.isalnum())[:20] or "gemini"
+                    body = qr_svg(f"{base}setup#{sec}card").encode()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "image/svg+xml")
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return None
                 if u.path == "/api/party/qr.svg":
                     url = engine.party.url(engine.port)
                     if not url:

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.16 — Minor adjustments
+
+- **The Gemini key from your phone, no typing on the TV.** The "🤖 Gemini" section shows a QR code on big screens: scan it with a phone on the same Wi-Fi, the same section opens there (highlighted, with the cursor in the key field), paste the key and tap Save. It's saved on the TV.
+- Performance: none (the QR is drawn only when the settings are open).
+
 ## 0.14.15 — Minor adjustments
 
 - **Gemini has its own section in the settings.** The key was inside the narrator's options, so it looked like it was only for the narrator (and on some screens it couldn't be set). Now "🤖 Gemini (optional)" is a section of its own, with a note: the key settles an artist's style when the sources disagree (with the song's title as a clue) and, if chosen, writes the narrator's lines.
