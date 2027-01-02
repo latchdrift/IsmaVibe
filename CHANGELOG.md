@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.13 — Minor adjustments
+
+- The country search says clearly what it's doing: "Looking for this country's music in this style…" (blinking) while it explores, "Checking the style of this country's songs…" (blinking) while their styles are looked up, and "I searched this country: nothing in this style. Try another country or clear the filter." when it's done.
+- The notice at the end of a country search counts what the deck really shows: "Fiji: 6 songs ready" no longer appears over an empty deck; it says how many are in this style, or that none are (or that their style is being checked).
+- Performance: none.
+
 ## 0.14.12
 
 - **Two artists with the same name are told apart.** The playing song's real artist is now identified on MusicBrainz by the recording itself (its ISRC, or title + artist), and that exact artist's styles and country are looked up by its id (Wikidata entry, its own Wikipedia article, its MusicBrainz tags; Gemini with the song's title when they disagree). "Private Jet" is by Antonio Romano the electronic producer, not by the Argentine thrash guitarist of the same name.

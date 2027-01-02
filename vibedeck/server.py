@@ -1302,12 +1302,17 @@ class Engine:
         for t in todo:
             self._fam_explored.add((t.get("artist") or "").lower())
 
+        self._learning = getattr(self, "_learning", 0) + 1
+
         def run():
-            for t in todo:
-                try:
-                    g.artist_family(t.get("artist", ""), t.get("isrc") or "", t.get("title", ""))
-                except Exception:  # noqa: BLE001
-                    pass
+            try:
+                for t in todo:
+                    try:
+                        g.artist_family(t.get("artist", ""), t.get("isrc") or "", t.get("title", ""))
+                    except Exception:  # noqa: BLE001
+                        pass
+            finally:
+                self._learning -= 1
             with self._lock:
                 self._cache.clear()
             self.match_rev += 1
@@ -1519,8 +1524,10 @@ class Engine:
                 busy = (any(self.explorer.status(k).get("phase") in ("artists", "songs", "bpm")
                             for k in {self.country_filter, st_key})
                         if getattr(self, "explorer", None) else False)
-                out["message"] = ("Buscando música de ese país con este estilo…" if busy
-                                  else "Nada de ese país con este estilo (todavía).")
+                # say what it's doing: exploring the country, checking its songs' styles, or done
+                out["message"] = ("Buscando música de este país con este estilo…" if busy
+                                  else "Revisando el estilo de las canciones de este país…" if getattr(self, "_learning", 0)
+                                  else "Ya busqué en este país: nada de este estilo. Prueba otro país o quita el filtro.")
         if ok and known and not out.get("items") and not out.get("message"):
             out["message"] = "Buscando discos con la misma vibra…"   # styles still being looked up
         return out

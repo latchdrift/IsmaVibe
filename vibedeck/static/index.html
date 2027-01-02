@@ -1609,10 +1609,19 @@ function renderExplore(){
   const key = ex.cc + ":" + ex.phase;
   if (ex.cc && ex.cc === country && key !== exShown && exPhase && ["done", "empty", "error"].includes(ex.phase)){
     const name = `${flag(ex.cc)} ${regionName(ex.cc)}`;
-    toast(ex.phase === "done" ? (EN ? `${name}: ${ex.songs} songs ready, the closest to this one first` : `${name}: ${ex.songs} canciones listas, primero las más parecidas a esta`)
-      : ex.phase === "empty" ? (EN ? `I couldn't find music from ${name} on this service` : `No encontré música de ${name} en este servicio`)
-      : (EN ? `Couldn't reach the music database, trying again in a minute` : `No pude consultar la base de datos musical; lo intento de nuevo en un minuto`), 4200);
-    softReload();
+    const songs = ex.songs || 0, phase = ex.phase;
+    // the notice counts what the deck really shows (this style, this country), not all that was found
+    softReload().then(() => {
+      if (country !== ex.cc) return;
+      const n = (sugg.items || []).length;
+      toast(phase === "done"
+        ? (n ? (EN ? `${name}: ${n} in this style, the closest to this one first` : `${name}: ${n} de este estilo, primero las más parecidas a esta`)
+             : /^Revisando/.test(sugg.message || "")
+               ? (EN ? `${name}: ${songs} songs found, checking their style…` : `${name}: encontré ${songs} canciones, revisando su estilo…`)
+               : (EN ? `${name}: ${songs} songs found, none in this style` : `${name}: encontré ${songs} canciones, pero ninguna de este estilo`))
+        : phase === "empty" ? (EN ? `I couldn't find music from ${name} on this service` : `No encontré música de ${name} en este servicio`)
+        : (EN ? `Couldn't reach the music database, trying again in a minute` : `No pude consultar la base de datos musical; lo intento de nuevo en un minuto`), 4200);
+    });
   }
   exShown = key; exPhase = busy ? ex.phase : "";
 }
@@ -1683,6 +1692,7 @@ function renderSugg(){
   document.querySelectorAll(".sat").forEach(el => el.remove());
   if (!items.length){
     $("#msg").textContent = sugg.message || "Sin sugerencias para esta canción todavía.";
+    $("#msg").classList.toggle("search", /^(Buscando|Revisando)/.test(sugg.message || ""));   // still working: it blinks
     return;
   }
   $("#msg").textContent = "";
