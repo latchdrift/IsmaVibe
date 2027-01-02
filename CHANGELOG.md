@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.15.7
+
+- **📻 Radio, rebuilt so it works with every style.** "Metal", "Rock", "Pop" and the other broad styles threw away every band with a more precise style (Mayhem is black metal, not "metal"), leaving a handful of obscure ones. Now a radio of all metal takes every kind of metal.
+- **Songs in seconds, not at the end.** The records appear while the search goes on; before, nothing showed until every artist had been searched and measured.
+- **Always something to start from.** IsmaVibe now knows well-known artists of each of its ~100 styles, with their country, and starts from them; Wikidata then adds more, and MusicBrainz when Wikidata brings few or doesn't answer.
+- A failed or empty search is no longer kept for two weeks: it's tried again in seconds or minutes.
+- **Messages that make sense.** The notice says what it's looking for and where ("Black metal · 🌎 the whole world", with progress); "nothing" only when it really searched, and a different message when the databases aren't answering.
+- A country + style radio searches that exact style there, and each record on the deck is a different artist.
+- Performance: none on screen; up to 48 catalog searches per new radio, three at a time, in the background.
+
 ## 0.15.6
 
 - **📻 New radio, all in one place.** The country menu, the style menu and "From zero" are now one button in the filter bar, showing what's on (🇨🇴 Colombia · Rap en español) or "Radio". It opens a panel with the country (or 🌎 the whole world) and the style, both with the search box, and "▶ Start radio": every other filter goes off, the music pauses, the middle record says "Pick a track to start this radio: Rap en español · 🇨🇴 Colombia", and the deck shows only that — a country's artists in that style, or the world's best known of that style. Tap a song and the radio starts from it; Auto-DJ keeps to that country and style. "Follow the playing song" in the same panel clears them without pausing.

@@ -144,6 +144,9 @@ def style_fit(cur: dict, it: dict) -> float | None:
     metalcore yes, heavy metal ballad no) when both are known, else by family."""
     f = ST.profile_fit((cur or {}).get("styles"), it.get("styles"))
     if f is not None:
+        k = (cur or {}).get("picked_style")
+        if k and not ST.BY_KEY[k][2] and any(ST.FAMILY.get(x) == ST.FAMILY[k] for x in (it.get("styles") or [])[:2]):
+            return 1.0         # a radio of all "metal" (or rock, pop…): every kind of it belongs
         return f
     g = genre_fit((cur or {}).get("family"), it.get("family"))
     if g and (cur or {}).get("styles") and not it.get("styles"):
@@ -391,7 +394,8 @@ class Engine:
         self.explorer = CountryExplorer(self.tidal, self._enrich,
                                         None if self.demo else base / "vibedeck-explore.json",
                                         on_progress=self._explored,
-                                        artist_source=demo_artists if self.demo else None)
+                                        artist_source=demo_artists if self.demo else None,
+                                        mb=None if self.demo else (lambda path, params: self.genres._mb(path, params)))
         if self.country_filter:
             self.explorer.start(self.country_filter)
         if self.demo:
@@ -697,38 +701,44 @@ class Engine:
             return res
         if ex is None:
             return res
-        if cc:
-            fam = ST.FAMILY[k] if k else ""
-            ex.start(cc, style=fam)
-            key = job_key(cc, fam)
+        if k:
+            key = f"{cc or 'WW'}:{k}"
+            ex.start_style(cc or "WW", k)
         else:
-            ex.start_world(k)
-            key = f"WW:{k}"
-        busy = ex.status(key).get("phase") not in ("done", "empty", "error", "idle")
+            key = cc
+            ex.start(cc)
+        phase = ex.status(key).get("phase")
+        busy = phase not in ("done", "empty", "error")
         g = getattr(self, "genres", None)
-        fits, pending = [], []
+        pick = {"family": ST.FAMILY[k], "styles": [k], "picked_style": k} if k else None
+        by_artist: dict[str, list] = {}
         for t in self._unplayed(ex.tracks(key), {}):
             f, sts = artist_style(g, t.get("artist", ""), t.get("title", ""))
-            if sts is None and t.get("world_style"):
-                f, sts = ST.FAMILY[t["world_style"]], [t["world_style"]]
+            ws = t.get("world_style")
+            if ws and (not sts or t.get("seed")):        # known for it, or filed under it
+                f, sts = ST.FAMILY[ws], [ws] + [x for x in sts or [] if x != ws]
             t["family"], t["styles"] = f, sts
             t["country"] = t.get("country") or _cached(g, "country_cached", t.get("artist", ""), t.get("title", ""))
             if cc and t.get("country") and t["country"] != cc:
                 continue
-            fit = ST.profile_fit([k], sts) if k else 1.0
-            t["gfit"] = fit
-            if fit is None:
-                pending.append(t)
-            elif fit >= 0.7:
-                t["match"] = int(round(100 * fit))
-                fits.append(t)
-        if pending:
-            self._learn_families(pending)
-        fits.sort(key=lambda t: -(t.get("gfit") or 0))
-        res["items"] = res["_pool"] = fits
-        if not fits:
-            res["message"] = ("Buscando canciones de ese estilo y ese país…" if busy or pending
-                              else "Nada de ese estilo en ese país. Prueba otro país u otro estilo.")
+            fit = style_fit(pick, t) if k else 1.0
+            if fit is None or fit < 0.7:
+                continue
+            t["gfit"], t["match"] = fit, int(round(100 * fit))
+            by_artist.setdefault((t.get("artist") or "").lower(), []).append(t)
+        # one song of each artist, then the second ones: eight records, eight artists
+        rows = list(by_artist.values())
+        items = [r[n] for n in range(max(map(len, rows), default=0)) for r in rows if n < len(r)]
+        res["items"] = res["_pool"] = items
+        if not items:
+            if busy:
+                res["message"] = "Buscando canciones para esta radio…"
+            elif phase == "error":
+                res["message"] = "Las bases de datos de música no responden ahora. Lo intento otra vez en unos segundos…"
+            elif cc:
+                res["message"] = "Ya busqué: nada de ese estilo en ese país. Prueba otro país o todo el mundo."
+            else:
+                res["message"] = "Ya busqué en todo el mundo y no encontré canciones de ese estilo en este servicio."
         return res
 
     def _with_world(self, res: dict, target: dict | None = None) -> dict:
@@ -754,7 +764,9 @@ class Engine:
             if t.get("id") in have:
                 continue
             f, st = artist_style(g, t.get("artist", ""), t.get("title", ""))
-            t["family"], t["styles"] = (f, st) if st else (ST.FAMILY[t.get("world_style") or key], [t.get("world_style") or key])
+            ws = t.get("world_style") or key
+            t["family"], t["styles"] = (f, st) if st and not t.get("seed") \
+                else (ST.FAMILY[ws], [ws] + [x for x in st or [] if x != ws])
             t["country"] = t.get("country") or _cached(g, "country_cached", t.get("artist", ""), t.get("title", ""))
             t["world"] = True
             extra.append(t)
@@ -1368,15 +1380,26 @@ class Engine:
 
         self._match_pool.submit(run)
 
-    def set_country(self, value: str) -> str:
+    def set_country(self, value: str, search: bool = True) -> str:
         value = (value or "").strip().upper()
         if value and (len(value) != 2 or not value.isalpha()):
             raise ValueError("country must be a 2-letter code or empty")
         self.country_filter = value
         remember(self, "country_filter", value)
-        if value and getattr(self, "explorer", None):
+        if value and search and getattr(self, "explorer", None):
             self.explorer.start(value)          # go and find that country's music
         return value
+
+    def explore_status(self) -> dict:
+        """The search the deck should tell about: the new radio's, else the chosen country's."""
+        ex = getattr(self, "explorer", None)
+        if ex is None:
+            return {}
+        k = getattr(self, "style_filter", "")
+        if getattr(self, "fresh", False) and k:
+            cc = self.country_filter or "WW"
+            return dict(ex.status(f"{cc}:{k}"), cc=cc, style=k, es=ST.label(k), en=ST.label(k, "en"))
+        return ex.status(self.country_filter)
 
     def _explored(self):
         """A country's music is ready (or a step finished): decks reload their suggestions."""
@@ -1401,6 +1424,12 @@ class Engine:
         if style:
             ex.start(self.country_filter, style=style)          # found once, kept two weeks
             styled = ex.tracks(job_key(self.country_filter, style))
+        fine = cur.get("picked_style")
+        if fine and hasattr(ex, "start_style"):                  # a radio: exactly that style from there
+            ex.start_style(self.country_filter, fine)
+            own = ex.tracks(f"{self.country_filter}:{fine}")
+            ids = {t.get("id") for t in own}
+            styled = own + [t for t in styled if t.get("id") not in ids]
         seen_ids = {t.get("id") for t in styled}
         tracks = styled + [t for t in ex.tracks(self.country_filter) if t.get("id") not in seen_ids]
         if not tracks:
@@ -1421,6 +1450,9 @@ class Engine:
             t["country"] = self.country_filter
             t["explored"] = True
             fam, sts = artist_style(g, t.get("artist", ""), t.get("title", ""))
+            ws = t.get("world_style")
+            if ws and (not sts or t.get("seed")):
+                fam, sts = ST.FAMILY[ws], [ws] + [x for x in sts or [] if x != ws]
             if fam is None and t.get("id") in styled_ids:
                 fam = style                                     # filed under that style on Wikidata
             t["family"], t["styles"] = fam, sts
@@ -1723,7 +1755,7 @@ class Engine:
         """📻 New radio: every filter off, the music paused, then this country (or the whole
         world) and this style; the deck waits for a song to start from."""
         self.reset_filters()
-        cc = self.set_country(country) if country else ""
+        cc = self.set_country(country, search=not style) if country else ""
         st = self.set_style(style) if style else ""
         return {"country": cc, "style": st, "fresh": True}
 
@@ -1947,7 +1979,7 @@ def make_handler(engine: Engine):
                               match=engine.match_status(), filter=engine.filter, country=engine.country_filter,
                               tone=engine.tone_filter, epic=engine.epic_on, mood=engine.mood,
                               epic_job=engine.epic.status(EPIC) if engine.epic_on else {},
-                              explore=engine.explorer.status(engine.country_filter) if getattr(engine, "explorer", None) else {},
+                              explore=engine.explore_status(),
                               fav_rev=engine.favorites.rev if getattr(engine, "favorites", None) else 0,
                               mode=engine.mode,
                               console=console.since(int((q.get("con") or ["-1"])[0] or -1)) if "con" in q else None,

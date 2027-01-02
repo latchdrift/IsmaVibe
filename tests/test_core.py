@@ -2997,7 +2997,7 @@ def test_from_zero_pauses_and_waits_for_a_pick():
         eng.bridge.control = lambda a, v=None: sent.append(a) or {}
         class Ex:
             def start(self, cc, refresh=False, style=""): self.key = (cc, style)
-            def start_world(self, k): pass
+            def start_style(self, cc, k): pass
             def status(self, key): return {"phase": "done"}
             def tracks(self, key): return [{"id": "1", "title": "A", "artist": "Canserbero", "country": "VE"},
                                            {"id": "2", "title": "B", "artist": "Karol G", "country": "CO"},
@@ -3039,3 +3039,61 @@ def test_autodj_checks_an_unknown_style_before_playing_it():
     res = {"items": [folk, korpi], "_pool": [], "current": {"family": "Metal", "styles": ["folk metal"]}}
     dj = AutoDJ(Eng(res))
     assert dj._pick({"artist": "Arkona"})["id"] == "k"          # pure folk after folk metal: never
+
+
+def test_every_style_has_a_world_radio_even_with_the_databases_down(tmp_path):
+    import time, requests
+    from vibedeck import styles as ST, seeds as SD
+    from vibedeck.explore import CountryExplorer, exact_artist
+    assert not exact_artist("Ghost", "Ghost Town") and exact_artist("Simon & Garfunkel", "Simon & Garfunkel")
+    for d in ST.DEFS:
+        assert len(SD.seeds(d[0])) >= 8, d[0]
+        assert all(len(c) == 2 and c.isupper() and a.strip() == a for a, c in SD.SEEDS[d[0]]), d[0]
+
+    class Down:
+        def get(self, *a, **k): raise requests.ConnectionError("down")
+    class Cat:
+        def search_tracks(self, q, limit=10):
+            return [{"id": f"{q}-{i}", "title": f"S{i}", "artist": q} for i in range(5)]
+    told = []
+    ex = CountryExplorer(Cat(), lambda ts: None, tmp_path / "e.json", session=Down(), on_progress=lambda: told.append(1))
+    def wait(key):
+        for _ in range(300):
+            if ex.status(key)["phase"] not in ("artists", "songs", "bpm"): return ex.status(key)["phase"]
+            time.sleep(.01)
+    for d in ST.DEFS:
+        ex.start_world(d[0])
+        assert wait("WW:" + d[0]) == "done" and len(ex.tracks("WW:" + d[0])) >= 20, d[0]
+    assert ex._done["WW:black metal"]["keep"] == 3600         # a source was down: looked up again soon
+    ex.start_style("NO", "black metal"); wait("NO:black metal")
+    assert {t["country"] for t in ex.tracks("NO:black metal")} == {"NO"}
+    ex.start_style("FJ", "black metal")
+    assert wait("FJ:black metal") == "error"                  # not "nothing there": nobody answered
+
+
+def test_a_radio_shows_songs_while_it_still_searches(tmp_path):
+    import threading, time
+    from vibedeck.explore import CountryExplorer
+    gate = threading.Event()
+    class Cat:
+        n = 0
+        def search_tracks(self, q, limit=10):
+            Cat.n += 1
+            if Cat.n > 6: gate.wait(5)
+            return [{"id": q, "title": "S", "artist": q}]
+    ex = CountryExplorer(Cat(), lambda ts: None, tmp_path / "e.json", session=object())
+    ex.start_world("black metal")
+    for _ in range(200):
+        if len(ex.tracks("WW:black metal")) >= 3: break
+        time.sleep(.01)
+    assert ex.status("WW:black metal")["phase"] == "songs" and len(ex.tracks("WW:black metal")) >= 3
+    gate.set()
+
+
+def test_a_radio_of_all_metal_takes_every_kind_of_metal():
+    from vibedeck import server
+    cur = {"family": "Metal", "styles": ["metal"], "picked_style": "metal"}
+    assert server.style_fit(cur, {"family": "Metal", "styles": ["black metal"]}) == 1.0
+    assert server.style_fit(cur, {"family": "Pop", "styles": ["latin pop"]}) == 0.0
+    assert server.style_fit({"family": "Metal", "styles": ["black metal"], "picked_style": "black metal"},
+                            {"family": "Metal", "styles": ["glam metal"]}) < 0.7

@@ -69,15 +69,18 @@ QUERY_STYLE = """SELECT DISTINCT ?a ?aLabel ?links WHERE {
 } ORDER BY DESC(?links) LIMIT 150"""
 
 
-# the best-known artists of the world filed under exact genres ("folk metal", "viking metal"):
-# only artists (they have a MusicBrainz id), most linked first
-QUERY_WORLD = """SELECT DISTINCT ?a ?aLabel ?links ?cc WHERE {
-  VALUES ?gl { %s }
-  ?g rdfs:label ?gl .
-  ?a wdt:P136 ?g ; wdt:P434 ?mb ; wikibase:sitelinks ?links .
+# The artists filed under a style, by any of its names or aliases ("metal" is an alias of heavy
+# metal). Only music artists (they have a MusicBrainz id). The best known are chosen first, in the
+# inner query, and only those get a name and a country: the whole thing stays quick for big genres.
+QUERY_FILED = """SELECT ?a ?aLabel ?links ?cc WHERE {
+  { SELECT DISTINCT ?a ?links WHERE {
+      { SELECT DISTINCT ?g WHERE { VALUES ?gl { %(names)s } ?g rdfs:label|skos:altLabel ?gl . } }
+      ?a wdt:P136 ?g ; wdt:P434 ?mb ; wikibase:sitelinks ?links . %(where)s
+      FILTER(?links >= %(least)d)
+    } ORDER BY DESC(?links) LIMIT 250 }
   OPTIONAL { ?a wdt:P495|wdt:P27 ?c . ?c wdt:P297 ?cc }
   SERVICE wikibase:label { bd:serviceParam wikibase:language "en,es,mul". }
-} ORDER BY DESC(?links) LIMIT 400"""
+} ORDER BY DESC(?links)"""
 WORLD = "WW"      # the key of the world search: "WW:folk metal"
 
 
@@ -99,9 +102,18 @@ def same_artist(wanted: str, found: str) -> bool:
     return a == b or f" {a} " in f" {b} "     # "Mohammed Abdu" in "Mohammed Abdu, Rabeh Saqer"
 
 
+def exact_artist(wanted: str, found: str) -> bool:
+    """The artist itself or one of the credited ones, never a longer name that contains it
+    ("Ghost" isn't "Ghost Town")."""
+    a = norm(wanted)
+    if not a:
+        return same_artist(wanted, found)
+    return a == norm(found) or a in {norm(x) for x in re.split(r",|;|&|/| feat\.? | ft\.? | x ", found or "")}
+
+
 class CountryExplorer:
     def __init__(self, catalog, enrich, cache_path: Path | None = None, session=None,
-                 on_progress=None, artist_source=None, style_source=None):
+                 on_progress=None, artist_source=None, style_source=None, mb=None):
         self.catalog = catalog            # TidalClient / YTMusicClient: search_tracks(query, limit)
         self.enrich = enrich              # adds bpm / key to a list of tracks, in place
         self.cache_path = Path(cache_path) if cache_path else None
@@ -112,7 +124,7 @@ class CountryExplorer:
         self.style_source = style_source or (self._wikidata_style if not artist_source
                                              else (lambda cc, style: self.artist_source(cc)))
         self._wikidata_sources = artist_source is None       # a demo or a test brings its own
-        self._world_cc: dict[str, str] = {}                    # world search: artist → its country
+        self.mb = mb                      # MusicBrainz request (its own pace), for style searches
         self._lock = threading.Lock()
         self._jobs: dict[str, dict] = {}
         self._done: dict[str, dict] = self._load()
@@ -124,7 +136,9 @@ class CountryExplorer:
         try:
             d = json.loads(self.cache_path.read_text(encoding="utf-8"))
             fresh = time.time() - KEEP_DAYS * 86400
-            return {k: v for k, v in d.items() if isinstance(v, dict) and v.get("at", 0) > fresh}
+            # world searches of 0.15.5/6 (no "v") could be empty or off: looked up again
+            return {k: v for k, v in d.items() if isinstance(v, dict) and v.get("at", 0) > fresh
+                    and (v.get("v") or not k.startswith(WORLD + ":"))}
         except Exception:  # noqa: BLE001
             return {}
 
@@ -139,8 +153,20 @@ class CountryExplorer:
             log.info("explore cache not saved: %s", e)
 
     # ------------------------------------------------------------ public
+    def _fresh_done(self, key: str) -> dict | None:
+        """A finished search still worth keeping: two weeks, but only minutes when it came
+        out empty or a source was down (with the lock held)."""
+        d = self._done.get(key)
+        if d and time.time() - d.get("at", 0) < d.get("keep", KEEP_DAYS * 86400):
+            return d
+        return None
+
     def tracks(self, cc: str) -> list[dict]:
+        """What's found for a search: already while it's still going on."""
         with self._lock:
+            job = self._jobs.get(cc) or {}
+            if job.get("_found"):
+                return [dict(t) for t in job["_found"]]
             d = self._done.get(cc)
             return [dict(t) for t in d["tracks"]] if d else []
 
@@ -151,7 +177,7 @@ class CountryExplorer:
         with self._lock:
             job = self._jobs.get(cc)
             if job:
-                return dict(job)
+                return {k: v for k, v in job.items() if not k.startswith("_")}
             d = self._done.get(cc)
             if d:
                 return {"cc": cc, "phase": "done" if d["tracks"] else "empty", "songs": len(d["tracks"]),
@@ -166,7 +192,7 @@ class CountryExplorer:
             return self.status("")
         key = job_key(cc, style)
         with self._lock:
-            if key in self._jobs or (key in self._done and not refresh):
+            if key in self._jobs or (self._fresh_done(key) and not refresh):
                 pass
             else:
                 self._jobs[key] = {"cc": cc, "style": style if key != cc else "", "phase": "artists",
@@ -175,47 +201,55 @@ class CountryExplorer:
         return self.status(key)
 
     def start_world(self, style_key: str) -> dict:
-        """The world's best-known artists of one fine style (and its close styles), in the
-        background: what the song's own radio can't give when the style is rare in it."""
+        """One fine style from the whole world, in the background."""
+        return self.start_style(WORLD, style_key)
+
+    def start_style(self, cc: str, style_key: str) -> dict:
+        """One fine style ("black metal") from a country, or from the whole world (WORLD)."""
         from . import styles as ST
         if style_key not in ST.BY_KEY:
             return self.status("")
-        key = f"{WORLD}:{style_key}"
+        key = f"{cc}:{style_key}"
         with self._lock:
-            if not (key in self._jobs or key in self._done):
-                self._jobs[key] = {"cc": WORLD, "style": style_key, "phase": "artists",
+            if key not in self._jobs and not self._fresh_done(key):
+                self._jobs[key] = {"cc": cc, "style": style_key, "phase": "artists",
                                    "songs": 0, "artists": 0, "done": 0, "started": time.time()}
-                threading.Thread(target=self._run, args=(key,), daemon=True).start()
+                threading.Thread(target=self._run_style, args=(key,), daemon=True).start()
         return self.status(key)
 
-    def _world_style(self, style_key: str) -> list[str]:
+    def _filed(self, style_key: str, cc: str = "") -> list[tuple[str, str]]:
+        """(artist, country) filed under a style on Wikidata, best known first."""
         from . import styles as ST
-        fam, cl = ST.BY_KEY[style_key][1], ST.BY_KEY[style_key][2]
-        # the style itself and its cluster ("folk metal": viking, pagan, symphonic, gothic metal)
-        keys = [d for d in ST.DEFS if d[0] == style_key or (cl and d[1] == fam and d[2] == cl)]
-        labels = sorted({w for d in keys for w in d[5] if len(w) > 3 and w.isascii()} | {style_key})
-        vals = " ".join('"%s"@en' % w.replace('"', "") for w in labels)
-        r = self.http.get(SPARQL, params={"query": QUERY_WORLD % vals, "format": "json"},
+        d = ST.BY_KEY[style_key]
+        words = {style_key, *d[5]}
+        words |= {f"{w} music" for w in words}
+        names = " ".join(f'"{w}"@{l}' for w in sorted(words) for l in ("en", "es") if '"' not in w)
+        where = f'?a wdt:P495|wdt:P27 ?in . ?in wdt:P297 "{cc}" .' if cc else ""
+        r = self.http.get(SPARQL, params={"format": "json", "query": QUERY_FILED % {
+                              "names": names, "where": where, "least": 0 if cc or d[2] else 15}},
                           headers={"User-Agent": UA, "Accept": "application/sparql-results+json"}, timeout=40)
         r.raise_for_status()
-        # the best known of each country in turn (Finland, Germany, Spain, India, Russia…), not
-        # twenty from the one country with the most famous bands
-        by_cc: dict[str, list[str]] = {}
-        seen = set()
+        out, seen = [], set()
         for b in r.json().get("results", {}).get("bindings", []):
             uri, label = b.get("a", {}).get("value"), b.get("aLabel", {}).get("value", "")
             if not label or uri in seen or re.fullmatch(r"Q\d+", label):
                 continue
             seen.add(uri)
-            cc = (b.get("cc") or {}).get("value", "").upper()
-            by_cc.setdefault(cc, []).append(label)
-            self._world_cc[label.lower()] = cc
-        out, rounds = [], max((len(v) for v in by_cc.values()), default=0)
-        for n in range(rounds):
-            for cc in sorted(by_cc, key=lambda c: -len(by_cc[c])):
-                if n < len(by_cc[cc]):
-                    out.append(by_cc[cc][n])
+            out.append((label, cc or (b.get("cc") or {}).get("value", "").upper()))
         return out
+
+    def _tagged(self, style_key: str, cc: str = "") -> list[tuple[str, str]]:
+        """(artist, country) tagged with a style on MusicBrainz, most votes first: one request."""
+        from . import styles as ST
+        q = f'tag:"{style_key}"' + (f" AND country:{cc}" if cc else "")
+        rows = []
+        for a in (self.mb("/artist", {"query": q, "limit": 100}) or {}).get("artists") or []:
+            votes = max((int(t.get("count") or 0) for t in a.get("tags") or []
+                         if ST.key_of(t.get("name", "")) == style_key), default=0)
+            if votes > 0 and a.get("name"):
+                rows.append((votes, a["name"], a.get("country") or ""))
+        rows.sort(key=lambda r: -r[0])
+        return [(n, c) for _, n, c in rows]
 
     # ------------------------------------------------------------ the job
     def _step(self, cc, **kw):
@@ -223,13 +257,128 @@ class CountryExplorer:
             if cc in self._jobs:
                 self._jobs[cc].update(kw)        # the decks read this through /api/state
 
+    @staticmethod
+    def _mixed(rows: list[tuple[str, str]]) -> list[tuple[str, str]]:
+        """Best known first, but taking turns with each country's best known, so a world
+        radio has Finland, Spain or India and not only the two countries with most bands."""
+        by_cc: dict[str, list] = {}
+        for r in rows:
+            by_cc.setdefault(r[1], []).append(r)
+        order = sorted(by_cc, key=lambda c: -len(by_cc[c]))
+        turns = [by_cc[c][n] for n in range(max(map(len, by_cc.values()), default=0))
+                 for c in order if n < len(by_cc[c])]
+        out, seen = [], set()
+        for pair in zip(rows, turns):
+            for r in pair:
+                if r[0].lower() not in seen:
+                    seen.add(r[0].lower())
+                    out.append(r)
+        return out
+
+    def _run_style(self, key: str):
+        """Known artists of the style first (songs on the deck in seconds), then the ones
+        Wikidata files under it, or MusicBrainz if Wikidata brings few or doesn't answer."""
+        from .seeds import seeds
+        cc, _, style = key.partition(":")
+        where = "" if cc == WORLD else cc
+        found: list[dict] = []
+        try:
+            asked: set[str] = set()
+            tries = {"ok": 0, "bad": 0}
+            most = MAX_ARTISTS * 2
+            if self._wikidata_sources:
+                first = seeds(style, where)[:MAX_ARTISTS]
+                self._songs_of(key, first, found, asked, tries, seed=True)
+                more, down = [], 0
+                try:
+                    more = self._filed(style, where)
+                except Exception as e:  # noqa: BLE001
+                    down += 1
+                    log.info("wikidata style %s: %s", key, e)
+                if len(more) < 15 and self.mb:
+                    try:
+                        more += self._tagged(style, where)
+                    except Exception as e:  # noqa: BLE001
+                        down += 1
+                        log.info("musicbrainz style %s: %s", key, e)
+                more = more if where else self._mixed(more)
+            else:
+                more, down = [(a, where) for a in self.artist_source(cc)], 0
+            more = [r for r in more if r[0].lower() not in asked][:max(0, most - len(asked))]
+            self._songs_of(key, more, found, asked, tries)
+            if not found and (tries["bad"] and not tries["ok"]):
+                raise RuntimeError("the music service doesn't answer")
+            if not found and down:
+                raise RuntimeError("the music databases don't answer")
+            self._measure(key, found)
+            keep = [{k: v for k, v in t.items() if not k.startswith("_")} for t in found]
+            entry = {"at": time.time(), "artists": len(asked), "tracks": keep, "v": 2}
+            if not keep or down:
+                entry["keep"] = 600 if not keep else 3600
+            with self._lock:
+                self._done[key] = entry
+                self._jobs.pop(key, None)
+                self._save()
+        except Exception as e:  # noqa: BLE001
+            log.warning("style explore failed for %s: %s", key, e)
+            with self._lock:
+                self._jobs[key] = {"cc": cc, "style": style, "phase": "error", "message": str(e)[:200]}
+            threading.Timer(15, lambda: self._forget_error(key)).start()
+        self.on_progress()
+
+    def _songs_of(self, key, rows, found, asked, tries, seed=False):
+        """Songs of these artists, three searches at a time; the decks see them as they come."""
+        from concurrent.futures import ThreadPoolExecutor
+        cc, _, style = key.partition(":")
+        if not rows:
+            return
+        base = len(asked)
+        asked |= {a.lower() for a, _ in rows}
+        self._step(key, phase="songs", artists=len(asked))
+        have = {t["id"] for t in found}
+
+        def one(row):
+            try:
+                return row, self.catalog.search_tracks(row[0], limit=10) or [], True
+            except Exception as e:  # noqa: BLE001
+                log.info("search failed for %s: %s", row[0], e)
+                return row, [], False
+        with ThreadPoolExecutor(3) as pool:
+            for n, ((name, country), res, ok) in enumerate(pool.map(one, rows), 1):
+                tries["ok" if ok else "bad"] += 1
+                mine = 0
+                for t in res:
+                    if mine >= PER_ARTIST or not t or not t.get("id") or t["id"] in have:
+                        continue
+                    if not exact_artist(name, t.get("artist", "")):
+                        continue
+                    have.add(t["id"])
+                    t["world_style"] = style                # filed under it
+                    if seed:
+                        t["seed"] = True
+                    if country:
+                        t["country"] = country
+                    found.append(t)
+                    mine += 1
+                with self._lock:
+                    if key in self._jobs:
+                        self._jobs[key].update(done=base + n, songs=len(found), _found=list(found))
+                if n in (3, 8) or n % 8 == 0 or n == len(rows):
+                    self.on_progress()
+
+    def _measure(self, key, found):
+        self._step(key, phase="bpm", done=0, total=len(found))
+        for i in range(0, len(found), 6):               # BPM and key, a few at a time
+            try:
+                self.enrich(found[i:i + 6])
+            except Exception as e:  # noqa: BLE001
+                log.info("bpm lookup failed: %s", e)
+            self._step(key, done=min(i + 6, len(found)))
+
     def _run(self, key: str):
         cc, _, style = key.partition(":")
         try:
-            if cc == WORLD:
-                artists = (self._world_style(style) if self._wikidata_sources else self.artist_source(cc))[:MAX_ARTISTS * 2]
-            else:
-                artists = (self.style_source(cc, style) if style else self.artist_source(cc))[:MAX_ARTISTS]
+            artists = (self.style_source(cc, style) if style else self.artist_source(cc))[:MAX_ARTISTS]
             self._step(key, phase="songs", artists=len(artists), done=0)
             found, seen = [], set()
             for n, name in enumerate(artists, 1):
@@ -245,22 +394,11 @@ class CountryExplorer:
                     if not same_artist(name, t.get("artist", "")):
                         continue
                     seen.add(t["id"])
-                    if cc != WORLD:
-                        t["country"] = cc
-                    else:
-                        t["world_style"] = style       # filed under it on Wikidata
-                        if self._world_cc.get(name.lower()):
-                            t["country"] = self._world_cc[name.lower()]
+                    t["country"] = cc
                     found.append(t)
                     mine += 1
                 self._step(key, done=n, songs=len(found))
-            self._step(key, phase="bpm", done=0, total=len(found))
-            for i in range(0, len(found), 6):               # BPM and key, a few at a time
-                try:
-                    self.enrich(found[i:i + 6])
-                except Exception as e:  # noqa: BLE001
-                    log.info("bpm lookup failed: %s", e)
-                self._step(key, done=min(i + 6, len(found)))
+            self._measure(key, found)
             keep = [{k: v for k, v in t.items() if not k.startswith("_")} for t in found]
             with self._lock:
                 self._done[key] = {"at": time.time(), "artists": len(artists), "tracks": keep}
