@@ -127,6 +127,7 @@ class CountryExplorer:
         self.mb = mb                      # MusicBrainz request (its own pace), for style searches
         self._lock = threading.Lock()
         self._jobs: dict[str, dict] = {}
+        self._fails: dict[str, int] = {}
         self._done: dict[str, dict] = self._load()
 
     # ------------------------------------------------------------ cache
@@ -177,7 +178,12 @@ class CountryExplorer:
         with self._lock:
             job = self._jobs.get(cc)
             if job:
-                return {k: v for k, v in job.items() if not k.startswith("_")}
+                out = {k: v for k, v in job.items() if not k.startswith("_")}
+                if job.get("_retry_at"):                # a countdown for the decks
+                    out["retry_in"] = max(0, round(job["_retry_at"] - time.time()))
+                elif job.get("started"):
+                    out["secs"] = round(time.time() - job["started"])
+                return out
             d = self._done.get(cc)
             if d:
                 return {"cc": cc, "phase": "done" if d["tracks"] else "empty", "songs": len(d["tracks"]),
@@ -282,6 +288,7 @@ class CountryExplorer:
         cc, _, style = key.partition(":")
         where = "" if cc == WORLD else cc
         found: list[dict] = []
+        who: list[str] = []                       # the sources that didn't answer
         try:
             asked: set[str] = set()
             tries = {"ok": 0, "bad": 0}
@@ -289,41 +296,46 @@ class CountryExplorer:
             if self._wikidata_sources:
                 first = seeds(style, where)[:MAX_ARTISTS]
                 self._songs_of(key, first, found, asked, tries, seed=True)
-                more, down = [], 0
+                more, answered = [], 0
                 try:
                     more = self._filed(style, where)
+                    answered += 1
                 except Exception as e:  # noqa: BLE001
-                    down += 1
+                    who.append("Wikidata")
                     log.info("wikidata style %s: %s", key, e)
                 if len(more) < 15 and self.mb:
                     try:
                         more += self._tagged(style, where)
+                        answered += 1
                     except Exception as e:  # noqa: BLE001
-                        down += 1
+                        who.append("MusicBrainz")
                         log.info("musicbrainz style %s: %s", key, e)
                 more = more if where else self._mixed(more)
             else:
-                more, down = [(a, where) for a in self.artist_source(cc)], 0
+                more, answered = [(a, where) for a in self.artist_source(cc)], 1
             more = [r for r in more if r[0].lower() not in asked][:max(0, most - len(asked))]
             self._songs_of(key, more, found, asked, tries)
             if not found and (tries["bad"] and not tries["ok"]):
+                who = [getattr(self.catalog, "label", "") or "TIDAL / YouTube Music"]
                 raise RuntimeError("the music service doesn't answer")
-            if not found and down:
+            if not found and not answered:         # one that answered "nothing" is an answer
                 raise RuntimeError("the music databases don't answer")
             self._measure(key, found)
             keep = [{k: v for k, v in t.items() if not k.startswith("_")} for t in found]
             entry = {"at": time.time(), "artists": len(asked), "tracks": keep, "v": 2}
-            if not keep or down:
+            if not keep or who:
                 entry["keep"] = 600 if not keep else 3600
             with self._lock:
+                self._fails.pop(key, None)
                 self._done[key] = entry
                 self._jobs.pop(key, None)
                 self._save()
         except Exception as e:  # noqa: BLE001
             log.warning("style explore failed for %s: %s", key, e)
             with self._lock:
-                self._jobs[key] = {"cc": cc, "style": style, "phase": "error", "message": str(e)[:200]}
-            threading.Timer(15, lambda: self._forget_error(key)).start()
+                self._jobs[key] = {"cc": cc, "style": style, "phase": "error", "message": str(e)[:200],
+                                   "who": who}
+            self._retry_later(key)
         self.on_progress()
 
     def _songs_of(self, key, rows, found, asked, tries, seed=False):
@@ -408,13 +420,25 @@ class CountryExplorer:
             log.warning("country explore failed for %s: %s", key, e)
             with self._lock:
                 self._jobs[key] = {"cc": cc, "phase": "error", "message": str(e)[:200]}
-            threading.Timer(60, lambda: self._forget_error(key)).start()   # let it be tried again
+            self._retry_later(key)
         self.on_progress()
+
+    def _retry_later(self, key):
+        """Tried again by itself: after 15 s, then 30, 60 and 120, so a source that's
+        resting isn't hammered. The decks show the countdown."""
+        with self._lock:
+            n = self._fails[key] = self._fails.get(key, 0) + 1
+            wait = min(120, 15 * 2 ** (n - 1))
+            self._jobs[key].update(_retry_at=time.time() + wait, wait=wait, tries=n)
+        t = threading.Timer(wait, lambda: self._forget_error(key))
+        t.daemon = True
+        t.start()
 
     def _forget_error(self, cc):
         with self._lock:
             if (self._jobs.get(cc) or {}).get("phase") == "error":
                 self._jobs.pop(cc, None)
+        self.on_progress()                # the decks ask again, and that starts the new try
 
     def _wikidata_style(self, cc: str, style: str) -> list[str]:
         words = STYLE_WORDS.get(style, ())

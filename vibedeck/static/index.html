@@ -182,6 +182,8 @@ html[data-tone=dark]:not([data-theme]):not(.night){--tint1:rgba(58,40,150,.36);-
   border:2px solid rgb(var(--a1) / .85);box-shadow:0 0 22px rgb(var(--a1) / .45),inset 0 0 18px rgb(var(--a2) / .25);
   animation:exblink 1.6s ease-in-out infinite}
 #explore[hidden]{display:none}
+/* a countdown is to be read: still and solid */
+#explore.wait,html.lite #explore.wait{animation:none;opacity:1;background:#17121f}
 /* TIDAL or YouTube Music on this device: permission / "open the app" notice */
 #andro{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:12px;
   width:max-content;max-width:min(620px,92vw);box-sizing:border-box;flex-wrap:wrap;padding:10px 14px;border-radius:16px;background:rgba(12,12,18,.88);border:1px solid rgba(var(--a1),.55);
@@ -1520,8 +1522,9 @@ function renderState(){
   if (fresh){
     const st = STYLEF.value ? STYLEF.selectedOptions[0].textContent : "", cn = country ? `${flag(country)} ${regionName(country)}` : st ? (EN ? "🌎 The whole world" : "🌎 Todo el mundo") : "";
     const what = [st, cn].filter(Boolean).join(" · ");
-    $("#freshmsg").textContent = what
-      ? (EN ? `▶ Pick a track to start this radio: ${what}` : `▶ Selecciona un track para iniciar esta radio: ${what}`)
+    $("#freshmsg").textContent = what && !(sugg.items || []).length
+      ? `📻 ${what}`                                        // nothing to pick yet
+      : what ? (EN ? `▶ Pick a track to start this radio: ${what}` : `▶ Selecciona un track para iniciar esta radio: ${what}`)
       : (EN ? "📻 New radio: pick a country and a style" : "📻 Nueva radio: elige un país y un estilo");
     $("#title").textContent = EN ? "From zero" : "De cero";
     $("#sub").textContent = EN ? "Nothing playing · waiting for your pick" : "Nada sonando · esperando tu elección";
@@ -1715,20 +1718,39 @@ function renderCur(){
   };
 }
 // ---- explore a country: the notice while IsmaVibe gathers its music, then a toast when it's ready
-let exShown = "", exPhase = "";
+let exShown = "", exPhase = "", exEnd = 0;
+setInterval(() => { if ($("#explore").classList.contains("wait")) tickExplore(); }, 250);
+function tickExplore(){
+  const left = Math.max(0, Math.ceil((exEnd - Date.now()) / 1000)), EN = window.VDLANG === "en", ex = (S && S.explore) || {};
+  const t = left > 0 ? (EN ? `⏳ Trying again in ${left} s` : `⏳ Vuelvo a intentar en ${left} s`) : (EN ? "⏳ Trying again…" : "⏳ Intentando otra vez…");
+  if ($("#exT").textContent !== t){ $("#exT").textContent = t; $("#exB").style.width = Math.round(100 * (1 - left / Math.max(1, ex.wait || 15))) + "%"; }
+}
 function renderExplore(){
   const ex = (S && S.explore) || {}, box = $("#explore"), EN = window.VDLANG === "en";
   const world = ex.cc === "WW", radio = !!ex.style && !!ex.es, mine = ex.cc && (world ? !country : ex.cc === country);
   const enough = radio && (sugg.items || []).length >= 6;      // the radio's records are there: out of the way
   const busy = mine && ["artists", "songs", "bpm"].includes(ex.phase) && !enough;
+  const waiting = mine && ex.phase === "error" && ex.retry_in != null && !(sugg.items || []).length;
   const nameOf = () => (radio ? (EN ? ex.en : ex.es) + " · " : "") + (world ? (EN ? "🌎 the whole world" : "🌎 todo el mundo") : `${flag(ex.cc)} ${regionName(ex.cc)}`);
-  box.hidden = !busy;
-  $("#msg").style.visibility = busy ? "hidden" : "";     // no "no suggestions yet" under the notice
+  box.hidden = !busy && !waiting; box.classList.toggle("wait", !!waiting);
+  $("#msg").style.visibility = busy || waiting ? "hidden" : "";     // no "no suggestions yet" under the notice
+  if (waiting){                          // a source didn't answer: how long until the next try
+    // ticks by itself between two readings of the state
+    const end = Date.now() + ex.retry_in * 1000;
+    if (Math.abs(end - exEnd) > 1900) exEnd = end;
+    const who = (ex.who || []).join(EN ? " and " : " y ") || (EN ? "The music database" : "La base de datos de música");
+    const many = (ex.who || []).length > 1;
+    tickExplore();
+    $("#exS").textContent = EN ? `${who} ${many ? "aren't" : "isn't"} answering. Nothing to do: it retries by itself, or pick another radio`
+                               : `${who} no ${many ? "responden" : "responde"}. No tienes que hacer nada: reintento solo, o elige otra radio`;
+  }
   if (busy){
     const name = nameOf();
     let t, sub, pct;
     if (ex.phase === "artists"){ t = EN ? `Right now gathering music from ${name}…` : `En este momento recopilando música de ${name}…`;
-      sub = EN ? "Finding its best-known bands and singers" : "Buscando sus bandas y cantantes más conocidos"; pct = 8; }
+      const sec = ex.secs || 0;
+      sub = (EN ? "Finding its best-known bands and singers" : "Buscando sus bandas y cantantes más conocidos") + (sec > 3 ? (EN ? ` · ${sec} s (up to 1 min)` : ` · ${sec} s (hasta 1 min)`) : "");
+      pct = 4 + Math.min(6, sec / 10); }
     else if (ex.phase === "songs"){ t = EN ? `Searching songs from ${name}…` : `Buscando canciones de ${name}…`;
       sub = EN ? `${ex.done || 0} of ${ex.artists || 0} artists · ${ex.songs || 0} songs so far` : `${ex.done || 0} de ${ex.artists || 0} artistas · ${ex.songs || 0} canciones hasta ahora`;
       pct = 10 + 60 * (ex.done || 0) / Math.max(1, ex.artists || 1); }

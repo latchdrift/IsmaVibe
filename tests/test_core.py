@@ -3069,6 +3069,16 @@ def test_every_style_has_a_world_radio_even_with_the_databases_down(tmp_path):
     assert {t["country"] for t in ex.tracks("NO:black metal")} == {"NO"}
     ex.start_style("FJ", "black metal")
     assert wait("FJ:black metal") == "error"                  # not "nothing there": nobody answered
+    st = ex.status("FJ:black metal")
+    assert 13 <= st["retry_in"] <= 15 and st["wait"] == 15 and st["who"] == ["Wikidata"]
+    n = len(told)
+    ex._forget_error("FJ:black metal")
+    assert len(told) == n + 1                                 # the decks ask again: a new try starts
+    ex.start_style("FJ", "black metal"); wait("FJ:black metal")
+    assert ex.status("FJ:black metal")["wait"] == 30          # a source that's resting gets more time
+    ex.mb = lambda path, params: {"artists": []}
+    ex._forget_error("FJ:black metal"); ex.start_style("FJ", "black metal")
+    assert wait("FJ:black metal") == "empty"                  # one answered "none": that's an answer
 
 
 def test_a_radio_shows_songs_while_it_still_searches(tmp_path):
