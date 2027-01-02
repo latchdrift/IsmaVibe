@@ -2020,15 +2020,20 @@ async function loadGenre(){
     loadGenre._t = setTimeout(() => { if (lastKey === k) loadGenre(); }, 3000);
     return;
   }
+  if (loadGenre._k !== k){ loadGenre._k = k; loadGenre._n = 0; }
+  if (g.soon && ++loadGenre._n <= 8){   // the artist's style is still being voted: no guess from one tag meanwhile
+    loadGenre._t = setTimeout(() => { if (lastKey === k) loadGenre(); }, 4000);
+    return;
+  }
   if (!g.main && !(g.subs || []).length){ for (const id of ["#genre", "#lyrgenre"]) $(id).textContent = ""; genreKey = k; return; }
   const parts = [];
   if (g.main) parts.push(`<b>${esc(g.main)}</b>`);
   (g.subs || []).forEach(s => parts.push(esc(s)));
   const html = parts.join("<i>·</i>");
-  const tip = g.from === "gsb" ? "Género del artista (GetSongBPM)" : g.from === "artist" ? "Subgéneros del artista (MusicBrainz)" : g.subs && g.subs.length ? "Género: Deezer · Subgéneros: MusicBrainz" : "Género: Deezer";
+  const tip = g.from === "vote" ? "Estilo del artista: " + (g.src || []).join(", ") : g.from === "gsb" ? "Género del artista (GetSongBPM)" : g.from === "artist" ? "Subgéneros del artista (MusicBrainz)" : g.subs && g.subs.length ? "Género: Deezer · Subgéneros: MusicBrainz" : "Género: Deezer";
   for (const id of ["#genre", "#lyrgenre"]){ $(id).innerHTML = html; $(id).title = tip; }
   genreKey = k;
-  if (g.partial){ loadGenre._t = setTimeout(() => { if (lastKey === k) loadGenre(); }, 90000); }
+  if (g.partial){ loadGenre._t = setTimeout(() => { if (lastKey === k) loadGenre(); }, g.soon ? 5000 : 90000); }
 }
 
 // ---- lyrics panel (LRCLIB): synced lines follow the song, plain lyrics scroll with it

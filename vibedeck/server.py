@@ -33,6 +33,7 @@ from .explore import CountryExplorer, STYLE_WORDS, job_key
 from .favorites import Favorites
 from .vibe import TONES, annotate, camelot, tone
 from .genres import family_label, genre_fit
+from . import styles as ST
 from .artist_info import ArtistInfo, DemoArtistInfo
 from . import tv_audio
 from .narrator import Facts, clean_title, script as narrator_script
@@ -133,10 +134,47 @@ def style_only(items: list, cur: dict) -> list:
     return [i for i in items if (i.get("gfit") or 0) >= 0.7]
 
 
+def style_fit(cur: dict, it: dict) -> float | None:
+    """How well a pick follows the playing song: by fine styles (deathcore →
+    metalcore yes, heavy metal ballad no) when both are known, else by family."""
+    f = ST.profile_fit((cur or {}).get("styles"), it.get("styles"))
+    if f is not None:
+        return f
+    g = genre_fit((cur or {}).get("family"), it.get("family"))
+    if g and (cur or {}).get("styles") and not it.get("styles"):
+        return min(g, 0.6)     # only the family is known ("metal"): not enough for a deathcore listener yet
+    return g
+
+
+def artist_style(g, artist: str) -> tuple[str | None, list | None]:
+    """(family, styles) of an artist from what's known: None while not looked up."""
+    f = g.family_cached(artist) if g and hasattr(g, "family_cached") else None
+    st = g.styles_cached(artist) if f is not None and hasattr(g, "styles_cached") else None
+    return f, st
+
+
+def song_style(g, cur: dict) -> tuple[str | None, list | None]:
+    """The playing song's style: the artist's (what the artist IS) first; the
+    song's own genre tag only when the artist's style can't be found, or
+    without artist lookups (demo)."""
+    f, st = artist_style(g, cur.get("artist", ""))
+    if f:
+        return f, st
+    if f is None and g and hasattr(g, "family_cached"):
+        return None, None                        # being looked up: don't guess from one tag
+    hit = (g.cached(cur.get("isrc") or "", cur.get("title", ""), cur.get("artist", ""))
+           or g.cached("", cur.get("title", ""), cur.get("artist", ""))) if g and hasattr(g, "cached") else None
+    main = (hit or {}).get("main") or ""
+    k = ST.key_of(main)
+    return (family_label(main) or None), ([k] if k else None)
+
+
 def style_honest(t: dict) -> None:
     """The vibe score also counts the style: a song of another style (Marilyn Manson →
     a bachata) can't show 88 just because BPM and key fit. Applied once per song."""
-    if t.get("gfit") == 0.0 and t.get("match") is not None and not t.get("_styled"):
+    g = t.get("gfit")
+    if g is not None and g < 0.7 and t.get("match") is not None and not t.get("_styled"):
+        t.setdefault("_match0", t["match"])
         t["match"] = int(round(t["match"] * 0.55))
         t["_styled"] = True
 
@@ -147,7 +185,10 @@ def genre_first(items: list, cur: dict) -> list:
     song's style isn't known."""
     if not (cur or {}).get("family"):
         return list(items)
-    return sorted(items, key=lambda i: GENRE_TIER.get(i.get("gfit"), 2))
+    def tier(i):
+        g = i.get("gfit")
+        return 2 if g is None else 0 if g >= 0.85 else 1 if g >= 0.7 else 3
+    return sorted(items, key=tier)
 
 
 def _sig(title: str, artist: str) -> tuple[str, str]:
@@ -1036,16 +1077,34 @@ class Engine:
         g = getattr(self, "genres", None)
         if not g or not hasattr(g, "artist_family"):
             return
-        hit = g.cached(current.get("isrc") or "", current.get("title", ""), current.get("artist", ""))
-        current["family"] = (family_label(hit.get("main")) if hit else None) or g.family_cached(current.get("artist", "")) or None
+        current["family"], current["styles"] = song_style(g, current)
+        self._announce_style(current)
         current["country"] = g.country_cached(current.get("artist", ""))
         for it in pool:
-            it["family"] = g.family_cached(it.get("artist", ""))
+            it["family"], it["styles"] = artist_style(g, it.get("artist", ""))
             it["country"] = g.country_cached(it.get("artist", ""))
             if it.get("family") is None and current.get("family") and _first(it.get("artist")) == _first(current.get("artist")):
-                it["family"] = current["family"]          # the same artist: the same style, no lookup
-            it["gfit"] = genre_fit(current.get("family"), it.get("family"))
+                it["family"], it["styles"] = current["family"], current.get("styles")   # same artist, same style
+            it["gfit"] = style_fit(current, it)
             style_honest(it)
+
+    def _announce_style(self, cur: dict):
+        """One console line per song with the playing artist's style and where it came from."""
+        sts, a = cur.get("styles"), cur.get("artist", "")
+        key = (a, cur.get("title", ""))
+        if not sts or getattr(self, "_announced", None) == key:
+            return
+        self._announced = key
+        g = getattr(self, "genres", None)
+        src = []
+        try:
+            with g._lock:
+                src = (g._cache.get(g._fam_key(a)) or {}).get("src") or []
+        except Exception:  # noqa: BLE001
+            pass
+        tail = f" ({', '.join(src)})" if src else ""
+        say(f"🎸 {cur.get('artist', '')}: {' · '.join(ST.label(k) for k in sts)}{tail}",
+            f"🎸 {cur.get('artist', '')}: {' · '.join(ST.label(k, 'en') for k in sts)}{tail}")
 
     def _restyle(self, res: dict):
         """Styles looked up after these suggestions were built (the song's genre, each
@@ -1056,25 +1115,24 @@ class Engine:
             return
         pool = res.get("_pool") or res.get("items") or []
         changed = False
+        fam, sts = song_style(g, cur)
+        if fam and (fam != cur.get("family") or sts != cur.get("styles")):
+            cur["family"], cur["styles"], changed = fam, sts, True
+            self._announce_style(cur)
         if not cur.get("family"):
-            hit = g.cached(cur.get("isrc") or "", cur.get("title", ""), cur.get("artist", "")) \
-                or g.cached("", cur.get("title", ""), cur.get("artist", ""))
-            fam = family_label(hit.get("main")) if hit else ""
-            if not fam:
-                fam = g.family_cached(cur.get("artist", "")) or ""    # the artist's style (MusicBrainz)
-            if fam:
-                cur["family"], changed = fam, True
-        if not cur.get("family"):
+            self._schedule_families(res)          # still looking: make sure the lookup runs
             return
         for it in pool:
             if it.get("family") is None:
-                f = g.family_cached(it.get("artist", ""))
+                f, st = artist_style(g, it.get("artist", ""))
                 if f is None and _first(it.get("artist")) == _first(cur.get("artist")):
-                    f = cur["family"]
+                    f, st = cur["family"], cur.get("styles")
                 if f is not None:
-                    it["family"], changed = f, True
+                    it["family"], it["styles"], changed = f, st, True
             if changed or it.get("gfit") is None:
-                it["gfit"] = genre_fit(cur["family"], it.get("family"))
+                it.pop("_styled", None)
+                it["match"] = it.get("_match0", it.get("match"))
+                it["gfit"] = style_fit(cur, it)
                 style_honest(it)
         if changed:
             self.match_rev += 1
@@ -1108,20 +1166,29 @@ class Engine:
         def run():
             try:
                 if not cur.get("family") and cur.get("title"):
-                    got = g.get(cur.get("isrc") or "", cur.get("title", ""), cur.get("artist", ""))
-                    if not family_label((got or {}).get("main")):
-                        # no usable song genre (Deezer says "Alternative", "Films/Games"…): the artist's
+                    # the artist's style decides (what the artist IS), the song's tag is only a fallback
+                    try:
+                        g.artist_family(cur.get("artist", ""), cur.get("isrc") or "", cur.get("title", ""), announce=True)
+                    except TypeError:     # a source without announcements (demo)
                         g.artist_family(cur.get("artist", ""), cur.get("isrc") or "", cur.get("title", ""))
+                    if g.family_cached(cur.get("artist", "")) == "":
+                        g.get(cur.get("isrc") or "", cur.get("title", ""), cur.get("artist", ""))
                     refresh()
                 seen = set()
-                # the records on screen first, then the reserve Auto-DJ can use
+                from concurrent.futures import ThreadPoolExecutor
+                # the records on screen first, then the reserve Auto-DJ can use; four artists at a
+                # time (MusicBrainz and Gemini keep their own pace inside)
                 for batch in ([i for i in todo if id(i) in shown or i is cur], [i for i in todo if id(i) not in shown and i is not cur]):
+                    one = []
                     for i in batch:
                         a = (i.get("artist") or "").lower()
-                        if a in seen:
-                            continue
-                        seen.add(a)
-                        g.artist_family(i.get("artist", ""), i.get("isrc") or "", i.get("title", ""))
+                        if a not in seen:
+                            seen.add(a)
+                            one.append(i)
+                    if hasattr(g, "prefetch"):
+                        g.prefetch([i.get("artist", "") for i in one])
+                    with ThreadPoolExecutor(4) as pool_:
+                        list(pool_.map(lambda i: g.artist_family(i.get("artist", ""), i.get("isrc") or "", i.get("title", "")), one))
                     refresh()
             except Exception as e:  # noqa: BLE001
                 log.info("genre family lookup failed: %s", e)
@@ -1183,19 +1250,19 @@ class Engine:
         for t in ranked:
             t["country"] = self.country_filter
             t["explored"] = True
-            fam = g.family_cached(t.get("artist", "")) if g and hasattr(g, "family_cached") else None
+            fam, sts = artist_style(g, t.get("artist", ""))
             if fam is None and t.get("id") in styled_ids:
                 fam = style                                     # filed under that style on Wikidata
-            t["family"] = fam
-            t["gfit"] = genre_fit(cur.get("family"), fam)
+            t["family"], t["styles"] = fam, sts
+            t["gfit"] = style_fit(cur, t)
             style_honest(t)
-            if fam is None:
+            if sts is None:
                 unknown.append(t)
         if cur.get("family"):
             # only the same style or a neighbour; a jump (metal → reggaetón) and
             # artists whose style isn't known yet (looked up now) are left out
             ranked = [t for t in ranked if (t["gfit"] or 0) >= 0.7]
-            ranked.sort(key=lambda t: 0 if t["gfit"] == 1.0 else 1 if t["gfit"] else 2)
+            ranked.sort(key=lambda t: -(t["gfit"] or 0))
             self._learn_families(unknown)
         return ranked
 
@@ -1647,6 +1714,16 @@ def make_handler(engine: Engine):
                     except Exception as e:  # noqa: BLE001
                         log.debug("isrc lookup failed: %s", e)
                     res = engine.genres.get(isrc, st.get("title", ""), st.get("artist", ""))
+                    g = engine.genres
+                    if hasattr(g, "styles_cached") and st.get("artist"):
+                        sts = g.styles_cached(st.get("artist", ""))
+                        if sts:     # what the artist IS, by vote of several sources
+                            with g._lock:
+                                src = (g._cache.get(g._fam_key(st["artist"])) or {}).get("src") or []
+                            res = {"main": ST.label(sts[0]), "subs": [ST.label(k) for k in sts[1:]],
+                                   "from": "vote", "src": src, "at": res.get("at")}
+                        elif sts is None:
+                            res = dict(res, partial=True, soon=True)    # still being looked up
                     return self._json(dict(res, key=st.get("tidal_id") or f"{st.get('artist','')}|{st.get('title','')}"))
                 if u.path == "/api/queue":
                     q = engine.bridge.queue_list()

@@ -24,6 +24,7 @@ from . import __version__, deezer_rate
 
 log = logging.getLogger("vibedeck.genres")
 from .console import say, song as _song_name
+from . import styles as ST
 
 DEEZER = "https://api.deezer.com"
 WD_SPARQL = "https://query.wikidata.org/sparql"
@@ -133,22 +134,30 @@ def text_scores(low: str) -> dict[str, float]:
     return {f: v / tot for f, v in score.items()} if tot else {}
 
 
-SOURCE_WEIGHT = {"Wikidata": 3.0, "Wikipedia": 2.5, "MusicBrainz": 2.0, "Gemini": 2.0}
+SOURCE_WEIGHT = {"Wikidata": 3.0, "Wikipedia": 2.5, "MusicBrainz": 2.0, "Gemini": 2.5}
 
 
 def best(shares: dict[str, float]) -> str:
-    order = [fam for _, fam in FAMILIES]
-    return max(shares, key=lambda f: (shares[f], -order.index(f))) if shares else ""
+    t = ST.top(shares, 1)
+    return t[0] if t else ""
 
 
-def vote(votes: dict[str, dict[str, float]]) -> tuple[str, list[str]]:
-    """The family most sources back (weighted), and the sources that back it."""
+def vote(votes: dict[str, dict[str, float]]) -> tuple[list[str], list[str]]:
+    """The artist's styles (most backed first, weighted by source) and the sources that back the main one."""
     total: dict[str, float] = {}
     for src, shares in votes.items():
-        for fam, v in shares.items():
-            total[fam] = total.get(fam, 0) + v * SOURCE_WEIGHT.get(src, 1.0)
-    win = best(total)
-    return win, [s for s, sh in votes.items() if sh and best(sh) == win] or [s for s, sh in votes.items() if win in sh]
+        for k, v in shares.items():
+            total[k] = total.get(k, 0) + v * SOURCE_WEIGHT.get(src, 1.0)
+    styles = ST.top(total)
+    if not styles:
+        return [], []
+    win = styles[0]
+    return styles, [s for s, sh in votes.items() if sh and ST.sim(best(sh), win) >= 0.85] or list(votes)
+
+
+def _disagree(votes: dict[str, dict[str, float]]) -> bool:
+    tops = [best(v) for v in votes.values() if v]
+    return any(ST.sim(a, b) < 0.85 for a in tops for b in tops)
 
 
 # Families that sit next to each other on a dance floor. "Mantener" (keep)
@@ -181,7 +190,7 @@ def family_label(name: str) -> str:
         return DEEZER_FAMILY[low]
     if low in _LATIN_NAMES:
         return "Música latina"
-    return family_of([(low, 1)])
+    return family_of([(low, 1)]) or ST.FAMILY.get(ST.key_of(low), "")
 
 
 def _country(artist: dict) -> str:
@@ -225,6 +234,8 @@ class Genres:
         self._gm_lock = threading.Lock()
         self._gm_last, self._gm_off_until = 0.0, 0.0
         self._gm_search, self._gm_model = True, "gemini-flash-latest"
+        self._wd_memo: dict[str, dict] = {}
+        self._wd_cc: dict[str, str] = {}
         self._mb_off_until = 0.0   # back off after a 503 instead of insisting
         self._mb_backoff = 60.0
         self.cache_file = Path(cache_file) if cache_file else None
@@ -377,9 +388,16 @@ class Genres:
         """Family already known for this artist ('' = looked up, unknown); None = not yet."""
         with self._lock:
             hit = self._cache.get(self._fam_key(artist))
-        if not hit or hit.get("v") != 3 or (not hit.get("fam") and time.time() - hit.get("at", 0) >= MISS_RETRY):
+        if not hit or hit.get("v") != 4 or (not hit.get("fam") and time.time() - hit.get("at", 0) >= MISS_RETRY):
             return None   # v3 votes several sources: older entries are looked up once more
         return hit.get("fam", "")
+
+    def styles_cached(self, artist: str) -> list[str] | None:
+        """The artist's styles, most defining first ([] = looked up, unknown); None = not yet."""
+        if self.family_cached(artist) is None:
+            return None
+        with self._lock:
+            return list((self._cache.get(self._fam_key(artist)) or {}).get("styles") or [])
 
     def country_cached(self, artist: str) -> str | None:
         """Artist's country as a 2-letter code ('CO', 'PR'…), '' if MusicBrainz
@@ -389,7 +407,7 @@ class Genres:
         with self._lock:
             return (self._cache.get(self._fam_key(artist)) or {}).get("cc", "")
 
-    def artist_family(self, artist: str, isrc: str = "", title: str = "") -> str:
+    def artist_family(self, artist: str, isrc: str = "", title: str = "", announce: bool = False) -> str:
         """Broad family of an artist, by vote of several sources that say what
         the artist IS (not what one song was filed under): Wikidata's genres,
         the first lines of the artist's Wikipedia article (es, then en),
@@ -405,21 +423,6 @@ class Genres:
             return ""
         votes: dict[str, dict[str, float]] = {}
         cc, failed = "", 0
-        try:
-            q = name.replace('"', " ").replace("\\", " ")
-            res = self._mb("/artist", {"query": f'artist:"{q}"', "limit": 3}) or {}
-            want = _norm(name)
-            for a in res.get("artists") or []:
-                got = _norm(a.get("name", ""))
-                if int(a.get("score") or 0) < 90 or not got or not (want == got or want in got or got in want):
-                    continue
-                votes["MusicBrainz"] = family_scores([(t.get("name", ""), int(t.get("count") or 1))
-                                                      for t in a.get("tags") or []])
-                cc = _country(a)
-                break
-        except (requests.RequestException, RuntimeError, ValueError) as e:
-            failed += 1
-            log.info("musicbrainz artist %s: %s", name, e)
         for src, fn in (("Wikidata", self._wikidata_genres), ("Wikipedia", self._wikipedia_genres)):
             try:
                 got = fn(name, cc)
@@ -428,53 +431,97 @@ class Genres:
             except (requests.RequestException, RuntimeError, ValueError, KeyError, AttributeError, TypeError) as e:
                 failed += 1
                 log.info("%s genres for %s: %s", src, name, e)
-        fam, srcs = vote(votes)
-        if self.gemini_key and (not fam or len({best(v) for v in votes.values() if v}) > 1):
+        if len(votes) < 2 or _disagree(votes):     # Wikidata and Wikipedia agree: no need to ask more
+            try:
+                q = name.replace('"', " ").replace("\\", " ")
+                res = self._mb("/artist", {"query": f'artist:"{q}"', "limit": 3}) or {}
+                want = _norm(name)
+                for a in res.get("artists") or []:
+                    got = _norm(a.get("name", ""))
+                    if int(a.get("score") or 0) < 90 or not got or not (want == got or want in got or got in want):
+                        continue
+                    votes["MusicBrainz"] = ST.from_names([(t.get("name", ""), int(t.get("count") or 1))
+                                                          for t in (a.get("tags") or []) + (a.get("genres") or [])])
+                    cc = _country(a)
+                    break
+            except (requests.RequestException, RuntimeError, ValueError) as e:
+                failed += 1
+                log.info("musicbrainz artist %s: %s", name, e)
+        cc = cc or self._wd_cc.pop(name.lower(), "")
+        styles, srcs = vote(votes)
+        if self.gemini_key and (not styles or _disagree(votes)):
             try:                                  # they disagree, or nobody knows: ask Gemini (+ Google)
-                g = self._gemini_family(name, title, cc)
+                g = self._gemini_styles(name, title, cc)
                 if g:
-                    votes["Gemini"] = {g: 1.0}
-                    fam, srcs = vote(votes)
+                    votes["Gemini"] = g
+                    styles, srcs = vote(votes)
             except (requests.RequestException, RuntimeError, ValueError, KeyError) as e:
                 log.info("gemini genre for %s: %s", name, e)
-        if not fam:
+        if not styles:
             try:
-                d = family_label(self.deezer_genre(isrc, title, artist))
+                d = ST.from_names([(self.deezer_genre(isrc, title, artist) or "", 1)])
                 if d:
-                    fam, srcs = d, ["Deezer"]
+                    styles, srcs = ST.top(d), ["Deezer"]
             except (requests.RequestException, RuntimeError, ValueError) as e:
                 log.info("deezer genre for family failed for %s: %s", name, e)
                 return ""   # not cached: try again later
-        if not fam and failed >= 2:
+        if not styles and failed >= 2:
             return ""       # the sources were down, not silent: not cached, try again later
+        fam = ST.FAMILY[styles[0]] if styles else ""
         with self._lock:
-            self._cache[self._fam_key(artist)] = {"fam": fam, "cc": cc, "src": srcs, "at": int(time.time()), "v": 3}
+            self._cache[self._fam_key(artist)] = {"fam": fam, "styles": styles, "cc": cc, "src": srcs,
+                                                  "at": int(time.time()), "v": 4}
             self._save()
-        if fam:
-            say(f"🎸 {name}: {fam} ({', '.join(srcs)})", f"🎸 {name}: {fam} ({', '.join(srcs)})")
         return fam
 
     # Wikidata: the artist's own "genre" statements. Only entities that have a
     # genre match, so "masacre" the word never counts; with two bands of the
     # same name, the one from the artist's country wins.
-    def _wikidata_genres(self, name: str, cc: str = "") -> dict[str, float]:
-        lit = name.replace("\\", " ").replace('"', " ")
-        labels = " ".join(f'"{v}"@{l}' for v in dict.fromkeys([lit, lit.title()]) for l in ("es", "en", "mul"))
-        query = ("SELECT ?a ?g ?cc WHERE { VALUES ?l { %s } ?a rdfs:label ?l ; wdt:P136 ?gen . "
+    def prefetch(self, artists: list[str]) -> None:
+        """One Wikidata query for many artists at once (the deck's records): their
+        genres are then ready, no query per artist."""
+        from .audio_features import _first_artist
+        names = [n for n in dict.fromkeys(_first_artist(a or "").strip() for a in artists)
+                 if n and n.lower() not in self._wd_memo and self.family_cached(n) is None][:40]
+        if not names:
+            return
+        try:
+            got = self._wikidata_query(names)
+        except (requests.RequestException, RuntimeError, ValueError, KeyError) as e:
+            log.info("wikidata prefetch: %s", e)
+            return
+        for n in names:
+            self._wd_memo[n.lower()] = got.get(n.lower(), {})
+
+    def _wikidata_query(self, names: list[str]) -> dict[str, dict]:
+        """name (lower case) → {entity: {"g": genres, "cc": countries}}"""
+        vals = []
+        for n in names:
+            lit = n.replace("\\", " ").replace('"', " ")
+            vals += [f'"{v}"@{l}' for v in dict.fromkeys([lit, lit.title()]) for l in ("es", "en", "mul")]
+        query = ("SELECT ?l ?a ?g ?cc WHERE { VALUES ?l { %s } ?a rdfs:label ?l ; wdt:P136 ?gen . "
                  "?gen rdfs:label ?g . FILTER(LANG(?g) = \"en\") "
-                 "OPTIONAL { ?a wdt:P495|wdt:P27 ?c . ?c wdt:P297 ?cc } } LIMIT 60") % labels
+                 "OPTIONAL { ?a wdt:P495|wdt:P27 ?c . ?c wdt:P297 ?cc } } LIMIT 2000") % " ".join(vals)
         rows = ((self._get(WD_SPARQL, {"query": query, "format": "json"}) or {}).get("results") or {}).get("bindings") or []
-        by: dict[str, dict] = {}
+        out: dict[str, dict] = {}
         for row in rows:
-            ent = by.setdefault(row["a"]["value"], {"g": set(), "cc": set()})
+            ent = out.setdefault(row["l"]["value"].lower(), {}).setdefault(row["a"]["value"], {"g": set(), "cc": set()})
             ent["g"].add(row["g"]["value"])
             if row.get("cc"):
                 ent["cc"].add(row["cc"]["value"].upper())
+        return out
+
+    def _wikidata_genres(self, name: str, cc: str = "") -> dict[str, float]:
+        by = self._wd_memo.pop(name.lower(), None)
+        if by is None:
+            by = self._wikidata_query([name]).get(name.lower(), {})
         if not by:
             return {}
         pick = next((e for e in by.values() if cc and cc.upper() in e["cc"]), None) \
             or max(by.values(), key=lambda e: len(e["g"]))
-        return family_scores([(g, 1) for g in pick["g"]])
+        if len(pick["cc"]) == 1:
+            self._wd_cc[name.lower()] = next(iter(pick["cc"]))
+        return ST.from_names([(g, 1) for g in pick["g"]])
 
     # Wikipedia: the article's first sentences ("Masacre es una banda colombiana
     # de death metal…"), read for style words. The article must be about a
@@ -497,22 +544,23 @@ class Genres:
                 low = text.lower()
                 if not any(w in low for w in MUSIC_WORDS):
                     continue
-                got = text_scores(low)
+                got = ST.from_text(low)
                 if got:
                     return got
         return {}
 
-    def _gemini_family(self, name: str, title: str = "", cc: str = "") -> str:
+    def _gemini_styles(self, name: str, title: str = "", cc: str = "") -> dict[str, float]:
         """One short question to Gemini, with Google Search when the key allows it
-        (the free tier may not), else from what the model knows. Answers only
-        with a family name or Unknown. At most one question every 4 s; after a
+        (the free tier may not), else from what the model knows: the artist's
+        styles, most defining first. At most one question every 4 s; after a
         quota error it rests 10 minutes."""
         if time.time() < self._gm_off_until:
-            return ""
-        fams = ", ".join(dict.fromkeys(f for _, f in FAMILIES))
-        ask = (f'Which music genre is the artist "{name}"'
+            return {}
+        ask = (f'List the music genres of the artist "{name}"'
                + (f' (country code {cc})' if cc else "") + (f', who recorded "{title}"' if title else "")
-               + f" best known for? Answer with exactly one of: {fams}, Unknown. One word or name, nothing else.")
+               + ", most defining first, as specific as music critics use (e.g. symphonic deathcore, pop punk, "
+                 "salsa romántica, latin pop). At most 3, lower case, separated by commas, nothing else. "
+                 "If you don't know the artist, answer: unknown")
         with self._gm_lock:
             wait = self._gm_last + 4 - time.time()
             if wait > 0:
@@ -536,7 +584,10 @@ class Genres:
             r.raise_for_status()
         parts = ((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or []
         said = " ".join(p.get("text", "") for p in parts if not p.get("thought")).strip().strip(".").lower()
-        return next((f for f in dict.fromkeys(f for _, f in FAMILIES) if f.lower() == said), "")
+        if not said or "unknown" in said:
+            return {}
+        names = [x.strip() for x in said.split(",") if x.strip()][:3]
+        return ST.from_names([(n, 3 - i) for i, n in enumerate(names)])
 
     def cached(self, isrc: str = "", title: str = "", artist: str = "") -> dict | None:
         """This song's genre if it was already looked up (no network)."""

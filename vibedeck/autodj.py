@@ -24,6 +24,11 @@ from .console import say, dj_chose  # noqa: F401
 MODES = ("off", "end", "always")
 
 
+def _first_name(a) -> str:
+    import re
+    return re.split(r"\s*(?:,|&| feat\.? | ft\.? | x | y )\s*", (a or "").strip().lower())[0]
+
+
 class AutoDJ:
     def __init__(self, engine, mode: str = "end", lead_seconds: int = 25,
                  interval: float = 3.0):
@@ -226,15 +231,16 @@ class AutoDJ:
             # neighbour first, then songs whose genre isn't known yet, and only
             # as a last resort the same artist again (same genre for sure).
             fits = [i for i in items if (i.get("gfit") or 0) >= 0.7]
-            unknown = [i for i in items if i.get("gfit") is None]
+            cur_a = _first_name((res.get("current") or {}).get("artist"))
+            own = [i for i in items if i.get("gfit") is None and _first_name(i.get("artist")) == cur_a]
+            # a song of unknown style is never picked in "Keep": only the playing artist's own
             pools = ([i for i in fits if ok(i) and same(i)], [i for i in fits if ok(i)],
-                     [i for i in unknown if ok(i) and same(i)], [i for i in unknown if ok(i)],
-                     [i for i in fits if same(i)], fits)
+                     [i for i in fits if same(i)], fits, own)
         elif (res.get("current") or {}).get("family"):
             # the playing song's style comes first, always: same style, then a
             # neighbour, then unknown; another style only when nothing else is left
-            exact = [i for i in items if i.get("gfit") == 1.0]
-            near = [i for i in items if i.get("gfit") == 0.7]
+            exact = [i for i in items if (i.get("gfit") or 0) >= 0.85]
+            near = [i for i in items if 0.7 <= (i.get("gfit") or 0) < 0.85]
             unknown = [i for i in items if i.get("gfit") is None]
             pools = ([i for i in exact if ok(i) and same(i)], [i for i in exact if ok(i)],
                      [i for i in near if ok(i) and same(i)], [i for i in near if ok(i)],

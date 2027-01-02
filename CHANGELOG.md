@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.14.10
+
+- **Exact styles, not broad families.** The genre module was rebuilt around ~90 real styles (symphonic deathcore, deathcore, metalcore, death metal, pop punk, hardcore punk, post-hardcore, rock en español, salsa, latin pop, Christian music…), each in a cluster of close styles. "Keep" only follows the same style, its cluster or a neighbour cluster: Lorna Shore → Whitechapel, Masacre, Bring Me The Horizon yes; Kraken's heavy metal, Shakira or Alex Campos never.
+- **Why it failed before:** "deathcore", "metalcore" and the like weren't recognised at all, so the three sources found nothing and Deezer's song tag ("Rock") won.
+- **The artist decides, not one song's tag.** The song's genre line now shows the artist's styles by vote (e.g. DEATHCORE), with the sources in the tooltip; it waits a few seconds for the vote instead of showing a guess.
+- **Faster and kinder to the sources:** the deck's artists are asked to Wikidata in one query; MusicBrainz is only asked when Wikidata and Wikipedia don't agree; four artists are looked up at a time.
+- Artists looked up by older versions are looked up once more.
+- Performance: none on screen. One Wikidata query per deck plus up to four small Wikipedia requests per new artist, once, in the background.
+
 ## 0.14.9
 
 - **The style is respected from the first second of each song.** The real cause of KAROL G after Masacre: the suggestions for a song are built in a second, before the song's style is known, and they were kept like that for the whole song, so the style rules had nothing to go on and a country's famous names (any style) filled the screen. Now everything learned later (the song's genre, each artist's style) is applied right away, on the next refresh of the deck and before every Auto-DJ pick.

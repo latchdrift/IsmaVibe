@@ -928,7 +928,7 @@ def test_engine_marks_families_without_network():
 
     class G:
         def cached(self, isrc, title, artist): return {"main": "Rock alternativo"}
-        def family_cached(self, artist): return {"Metallica": "Metal", "Grupo Niche": "Salsa"}.get(artist)
+        def family_cached(self, artist): return {"Metallica": "Metal", "Grupo Niche": "Salsa", "Soda Stereo": ""}.get(artist)
         def country_cached(self, artist): return {"Metallica": "US", "Grupo Niche": "CO", "Soda Stereo": "AR"}.get(artist)
         def artist_family(self, *a, **k): raise AssertionError("no network while building")
 
@@ -937,7 +937,7 @@ def test_engine_marks_families_without_network():
     cur = {"title": "De música ligera", "artist": "Soda Stereo"}
     pool = [{"artist": "Metallica"}, {"artist": "Grupo Niche"}, {"artist": "Nuevo"}]
     eng._mark_families(cur, pool)
-    assert cur["family"] == "Rock" and [p["gfit"] for p in pool] == [0.7, 0.0, None]
+    assert cur["family"] == "Rock" and [p["gfit"] for p in pool] == [0.6, 0.0, None]
     assert cur["country"] == "AR" and [p["country"] for p in pool] == ["US", "CO", None]
 
 
@@ -2754,14 +2754,16 @@ def test_artist_style_is_voted_by_several_sources():
     g = G.Genres()
     g._mb = lambda *a, **k: {"artists": [{"name": "Masacre", "score": 100, "tags": [{"name": "alternative", "count": 1}],
                                           "area": {"iso-3166-1-codes": ["CO"]}}]}
-    g._wikidata_genres = lambda n, cc: G.family_scores([("death metal", 1), ("thrash metal", 1)])
-    g._wikipedia_genres = lambda n, cc: G.text_scores("masacre es una banda colombiana de death metal. su primer disco salió en 1991.")
+    from vibedeck import styles as ST
+    g._wikidata_genres = lambda n, cc: ST.from_names([("death metal", 1), ("thrash metal", 1)])
+    g._wikipedia_genres = lambda n, cc: ST.from_text("masacre es una banda colombiana de death metal. su primer disco salió en 1991.")
     g.deezer_genre = lambda *a: "Alternative"
     assert g.artist_family("Masacre", "", "Éxodo") == "Metal"
     assert g.family_cached("Masacre") == "Metal"
     # the words that don't say style don't count
-    assert G.text_scores("an american band from the country's south. their first disco") == {}
-    assert G.best(G.text_scores("karol g es una cantante colombiana de reguetón y pop latino.")) == "Reggaetón"
+    assert g.styles_cached("Masacre")[0] == "death metal"
+    assert ST.from_text("an american band from the country's south. their first disco") == {}
+    assert G.best(ST.from_text("karol g es una cantante colombiana de reguetón y pop latino.")) == "reggaeton"
 
 
 def test_gemini_breaks_ties_only_with_a_key():
@@ -2771,10 +2773,75 @@ def test_gemini_breaks_ties_only_with_a_key():
     g._wikidata_genres = lambda n, cc: {}
     g._wikipedia_genres = lambda n, cc: {}
     asked = []
-    g._gemini_family = lambda n, t, cc: asked.append(n) or "Metal"
+    g._gemini_styles = lambda n, t, cc: asked.append(n) or {"metalcore": 1.0}
     g.deezer_genre = lambda *a: "Pop"
     assert g.artist_family("Banda Rara", "", "x") == "Metal" and asked == ["Banda Rara"]
     g2 = G.Genres()
     for k in ("_mb", "_wikidata_genres", "_wikipedia_genres", "deezer_genre"):
         setattr(g2, k, getattr(g, k))
     assert g2.artist_family("Banda Rara", "", "x") == "Pop"          # no key: no question, Deezer as before
+
+
+
+def test_fine_styles_keep_the_vibe():
+    from vibedeck import styles as ST
+    from vibedeck import genres as G
+    # Lorna Shore as the sources file it
+    wd = ST.from_names([("deathcore", 1), ("symphonic deathcore", 1), ("blackened deathcore", 1)])
+    wp = ST.from_text("lorna shore is an american deathcore band from warren county, new jersey. "
+                      "their sound mixes symphonic deathcore with black metal.")
+    mb = ST.from_names([("deathcore", 5), ("symphonic deathcore", 3), ("metal", 1)])
+    styles, srcs = G.vote({"Wikidata": wd, "Wikipedia": wp, "MusicBrainz": mb})
+    assert styles[0] in ("deathcore", "symphonic deathcore") and ST.FAMILY[styles[0]] == "Metal"
+    assert set(srcs) == {"Wikidata", "Wikipedia", "MusicBrainz"}
+    assert ST.key_of("Symphonic Deathcore") == "symphonic deathcore"
+    assert ST.key_of("popular music") == "" and ST.key_of("emotional") == ""
+    lorna = ["symphonic deathcore", "deathcore"]
+    fit = lambda other: ST.profile_fit(lorna, other)
+    assert fit(["deathcore"]) >= 0.85                       # Whitechapel, Thy Art Is Murder
+    assert fit(["death metal"]) >= 0.85                     # Masacre
+    assert fit(["metalcore"]) >= 0.7                        # close enough for Keep
+    assert fit(["heavy metal"]) < 0.7                       # Kraken: another world for this listener
+    assert fit(["christian", "latin pop"]) == 0             # Alex Campos
+    assert fit(["reggaeton"]) == 0 and fit(["latin pop"]) == 0
+    assert ST.profile_fit(["pop punk"], ["skate punk"]) >= 0.85
+    assert ST.profile_fit(["pop punk"], ["hardcore punk"]) < 0.7
+    assert ST.profile_fit(["metalcore"], ["post-hardcore"]) >= 0.7
+    assert ST.profile_fit(["salsa"], ["merengue"]) >= 0.7 and ST.profile_fit(["salsa"], ["vallenato"]) < 0.7
+
+
+def test_real_wikipedia_leads_read_right():
+    from vibedeck import styles as ST
+    lorna = ST.top(ST.from_text("lorna shore is an american deathcore band formed in new jersey in 2009."))
+    kraken = ST.top(ST.from_text("kraken es una banda de hard rock y heavy metal colombiana fundada en medellín en junio de 1984."))
+    campos = ST.top(ST.from_text("álex campos es un cantante, compositor y productor colombiano de música cristiana evangélica."))
+    assert lorna == ["deathcore"] and set(kraken) == {"hard rock", "heavy metal"} and campos == ["christian"]
+    assert ST.profile_fit(lorna, kraken) < 0.7 and ST.profile_fit(lorna, campos) == 0
+    assert ST.profile_fit(lorna, ["symphonic metal"]) < 0.7                   # Nightwish
+    assert ST.profile_fit(kraken, ["heavy metal"]) >= 0.85                    # Kraken → Iron Maiden: yes
+
+
+def test_lorna_shore_deck_only_shows_deathcore_and_kin():
+    from vibedeck import server
+    eng, srv = server.build(server.load_config(__import__("pathlib").Path("/nonexistent.json")) | {"port": 0, "host": "127.0.0.1"}, demo=True)
+    try:
+        sty = {"Lorna Shore": ["deathcore"], "Alex Campos": ["christian"], "Shakira": ["latin pop", "dance pop"],
+               "Kraken": ["heavy metal", "hard rock"], "Whitechapel": ["deathcore"], "Masacre": ["death metal"],
+               "Bring Me The Horizon": ["metalcore", "post-hardcore"]}
+        from vibedeck import styles as ST
+        eng.genres.family_cached = lambda a: ST.FAMILY[sty[a][0]] if a in sty else None
+        eng.genres.styles_cached = lambda a: sty.get(a)
+        eng.genres.cached = lambda *a: {"main": "Rock"}
+        eng.genres.artist_family = lambda *a, **k: ""
+        eng.genres.country_cached = lambda a: None
+        items = [{"id": str(n), "title": f"t{n}", "artist": a, "match": 95 - n}
+                 for n, a in enumerate(["Alex Campos", "Shakira", "Kraken", "Whitechapel", "Nuevo", "Masacre", "Bring Me The Horizon"])]
+        res = {"source": "tidal", "items": list(items), "_pool": items, "current": {"title": "Unbreakable", "artist": "Lorna Shore"}}
+        eng._mark_families(res["current"], items)
+        assert res["current"]["styles"] == ["deathcore"]            # the artist, not Deezer's "Rock"
+        eng.filter = "keep"
+        shown = [i["artist"] for i in eng.view(res)["items"]]
+        assert shown == ["Whitechapel", "Masacre", "Bring Me The Horizon"]
+        assert all(i["match"] < 60 for i in items if i["artist"] in ("Alex Campos", "Shakira", "Kraken"))
+    finally:
+        srv.server_close()
