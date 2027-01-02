@@ -172,7 +172,9 @@ def song_style(g, cur: dict) -> tuple[str | None, list | None]:
     if f and st and hasattr(g, "song_identified") and hasattr(g, "cached"):
         # a name shared by two artists and the song not identified: if the song's own tag
         # says a wholly different kind of music (electronic vs thrash), the song wins
-        if not g.song_identified(cur.get("artist", ""), cur.get("title", "")):
+        weak = hasattr(g, "sources_cached") and len(g.sources_cached(cur.get("artist", ""), cur.get("title", ""))) <= 1
+        if weak or not g.song_identified(cur.get("artist", ""), cur.get("title", "")):
+            # a namesake, or the artist's style rests on one source only: the song's own tag can overrule it
             hit = g.cached(cur.get("isrc") or "", cur.get("title", ""), cur.get("artist", "")) \
                 or g.cached("", cur.get("title", ""), cur.get("artist", ""))
             k = ST.key_of((hit or {}).get("main") or "")
@@ -1193,8 +1195,8 @@ class Engine:
                     mb = g.song_artist_id(cur.get("artist", ""), cur.get("isrc") or "", cur.get("title", ""))
                     if mb:
                         g.artist_family_by_id(mb, cur.get("artist", ""), cur.get("isrc") or "", cur.get("title", ""))
-                    elif hasattr(g, "get"):
-                        # not identified: the song's own tag, to catch a namesake of another kind of music
+                    if hasattr(g, "get"):
+                        # the song's own tag, to catch a namesake or a style resting on one source
                         g.get(cur.get("isrc") or "", cur.get("title", ""), cur.get("artist", ""))
                     refresh()
                 if not cur.get("family") and cur.get("title"):

@@ -2864,7 +2864,7 @@ def test_two_artists_with_one_name_are_told_apart_by_the_song():
     g = G.Genres()
     # what the name alone gives: the thrash guitarist
     g._cache[g._fam_key("ANTONIO ROMANO")] = {"fam": "Metal", "styles": ["thrash metal"], "cc": "AR", "src": ["Wikidata"],
-                                              "mb": "thrash-id", "at": int(__import__("time").time()), "v": 6}
+                                              "mb": "thrash-id", "at": int(__import__("time").time()), "v": 7}
     assert g.styles_cached("ANTONIO ROMANO") == ["thrash metal"]
     # the song "Private Jet" was recorded by another Antonio Romano
     g._mb = lambda path, params: {"recordings": [{"score": 100, "artist-credit": [{"artist": {"id": "dj-id", "name": "Antonio Romano"}}]}]} \
@@ -2898,3 +2898,25 @@ def test_the_articles_first_line_leads_over_a_long_genre_list():
     wp = ST.from_text("yaksa is a chinese metalcore band that became active in beijing's rock scene in 1997.")
     mb = ST.from_names([("death metal", 2), ("rock", 1)])
     assert G.vote({"Wikidata": wd, "Wikipedia": wp, "MusicBrainz": mb})[0][0] == "metalcore"
+
+
+def test_prose_words_and_partial_names_dont_make_a_style():
+    from vibedeck import styles as ST, genres as G
+    # "rock scene" isn't the band's style; the first sentence decides
+    assert ST.top(ST.from_text("yaksa is a chinese metalcore band that became active in beijing's rock scene in 1997. "
+                               "they toured with death metal bands.")) == ["metalcore"]
+    # an actress who sings: no style words at all, and "grand slam" isn't slam death metal
+    assert ST.from_text("zhou xun is a chinese actress and singer. she won a grand slam of awards.") == {}
+    assert ST.key_of("mandopop") == "asian pop" and ST.FAMILY["asian pop"] == "Pop"
+    yaksa = G.vote({"Wikipedia": ST.from_text("yaksa is a chinese metalcore band that became active in beijing's rock scene in 1997."),
+                    "Wikidata": ST.from_names([("nu metal", 1), ("metalcore", 1), ("death metal", 1)]),
+                    "MusicBrainz": ST.from_names([("death metal", 3)])})
+    assert yaksa[0][0] == "metalcore"
+    g = G.Genres()
+    g._mb = lambda path, params: {"artists": [{"name": "Xun", "score": 100, "tags": [{"name": "technical death metal", "count": 5}]}]}
+    g._wikidata_genres = lambda n, cc: {}
+    g._wikipedia_genres = lambda n, cc: {}
+    g.deezer_genre = lambda *a: "Pop"
+    assert g.styles_cached("Zhou Xun") is None
+    g.artist_family("Zhou Xun", "", "Ou Yu")
+    assert g.styles_cached("Zhou Xun") == ["pop"]            # the band "Xun" is someone else

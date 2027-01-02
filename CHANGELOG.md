@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.14.14 — Minor adjustments
+
+- **Only the exact name counts.** MusicBrainz also brought artists whose name is *part* of the one playing: Zhou Xun (Chinese actress and singer) took the styles of a band called "Xun" (technical death metal). Names must now match exactly.
+- **The first sentence of the artist's article decides,** and words that only describe the surroundings no longer count: "…a Chinese metalcore band active in Beijing's rock scene" is metalcore, not rock. Words that also mean other things in prose (slam, drill, trap, house, swing…) are only read from genre lists, not from articles. MusicBrainz tags weigh a bit less.
+- **The song's own tag can overrule a style that rests on one source only,** not only for namesakes.
+- Asian pop (Mandopop, Cantopop, C-pop, J-pop) is now recognised.
+- Artists are looked up once more with these rules.
+- Performance: none on screen.
+
 ## 0.14.13 — Minor adjustments
 
 - The country search says clearly what it's doing: "Looking for this country's music in this style…" (blinking) while it explores, "Checking the style of this country's songs…" (blinking) while their styles are looked up, and "I searched this country: nothing in this style. Try another country or clear the filter." when it's done.

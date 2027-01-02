@@ -134,7 +134,7 @@ def text_scores(low: str) -> dict[str, float]:
     return {f: v / tot for f, v in score.items()} if tot else {}
 
 
-SOURCE_WEIGHT = {"Wikipedia": 3.5, "Wikidata": 2.5, "MusicBrainz": 2.0, "Gemini": 2.5}   # the article's first line says what the artist IS; infobox lists are long
+SOURCE_WEIGHT = {"Wikipedia": 3.5, "Wikidata": 2.5, "MusicBrainz": 1.5, "Gemini": 2.5}   # the article's first line says what the artist IS; infobox lists are long
 
 
 def best(shares: dict[str, float]) -> str:
@@ -387,7 +387,7 @@ class Genres:
 
     @staticmethod
     def _valid(hit) -> bool:
-        return bool(hit) and hit.get("v") == 6 and not (not hit.get("fam") and time.time() - hit.get("at", 0) >= MISS_RETRY)
+        return bool(hit) and hit.get("v") == 7 and not (not hit.get("fam") and time.time() - hit.get("at", 0) >= MISS_RETRY)
 
     @staticmethod
     def _rec_key(artist: str, title: str) -> str:
@@ -460,7 +460,7 @@ class Genres:
                 for c in r.get("artist-credit") or []:
                     a = (c.get("artist") or {}) if isinstance(c, dict) else {}
                     got = _norm(a.get("name", ""))
-                    if got and (got == want or want in got or got in want):
+                    if got and got == want:     # exactly that name ("Xun" is not "Zhou Xun")
                         found = a.get("id", "")
                         break
                 if found:
@@ -547,7 +547,7 @@ class Genres:
         fam = ST.FAMILY[styles[0]] if styles else ""
         with self._lock:
             self._cache[key] = {"fam": fam, "styles": styles, "cc": cc, "src": srcs, "mb": mb,
-                                "at": int(time.time()), "v": 6}
+                                "at": int(time.time()), "v": 7}
             self._save()
         return fam
 
@@ -582,7 +582,7 @@ class Genres:
                 want = _norm(name)
                 for a in res.get("artists") or []:
                     got = _norm(a.get("name", ""))
-                    if int(a.get("score") or 0) < 90 or not got or not (want == got or want in got or got in want):
+                    if int(a.get("score") or 0) < 90 or not got or got != want:   # exact: "Xun" is not "Zhou Xun"
                         continue
                     votes["MusicBrainz"] = ST.from_names([(t.get("name", ""), int(t.get("count") or 1))
                                                           for t in (a.get("tags") or []) + (a.get("genres") or [])])
@@ -617,7 +617,7 @@ class Genres:
         fam = ST.FAMILY[styles[0]] if styles else ""
         with self._lock:
             self._cache[self._fam_key(artist)] = {"fam": fam, "styles": styles, "cc": cc, "src": srcs, "mb": mb_id,
-                                                  "at": int(time.time()), "v": 6}
+                                                  "at": int(time.time()), "v": 7}
             self._save()
         return fam
 

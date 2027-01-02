@@ -124,6 +124,8 @@ DEFS = [
     ("k-pop", "Pop", "kpop", "K-pop", "K-pop", ["k-pop", "kpop"]),
     ("dance pop", "Pop", "dance", "Dance pop", "Dance pop", ["dance-pop", "dance pop", "electropop"]),
     ("indie pop", "Pop", "indie", "Indie pop", "Indie pop", ["indie pop", "dream pop", "bedroom pop"]),
+    ("asian pop", "Pop", "asia", "Pop asiático", "Asian pop",
+     ["mandopop", "cantopop", "c-pop", "j-pop", "chinese pop", "taiwanese pop", "hong kong pop"]),
     ("pop", "Pop", "", "Pop", "Pop", ["pop"]),
     ("r&b", "R&B", "rnb", "R&B", "R&B", ["contemporary r&b", "rhythm and blues", "r&b", "rnb", "neo soul"]),
     ("soul", "Soul & Funk", "soul", "Soul", "Soul", ["soul", "motown"]),
@@ -218,16 +220,27 @@ def from_names(names_counts) -> dict[str, float]:
     return _share(score)
 
 
-_SKIP_TEXT = {"disco", "country", "alternative", "tropical", "soundtrack", "classical", "opera", "latin"}
+_SKIP_TEXT = {"disco", "country", "alternative", "tropical", "soundtrack", "classical", "opera", "latin",
+              # short words that also mean other things in prose
+              "slam", "grind", "drill", "trap", "house", "swing", "dub", "ambient", "crust", "electro", "hardcore"}
+_SCENE = re.compile(r"\b(rock|metal|punk|pop|music|musical|underground)\s+(scene|circuit|festival|festivals|magazine|critic|critics)\b"
+                    r"|\bescena\s+(del\s+)?(rock|metal|punk|musical|underground)\b")
 
 
 def from_text(low: str) -> dict[str, float]:
     """Style words in an article's first lines ("…es una banda de deathcore sinfónico").
     Longest words first, each stretch of text counted once; the first sentence counts double.
     Words that also mean other things in prose ("su primer disco", "the country") are skipped."""
-    low = (low or "").lower()
+    low = _SCENE.sub(" ", (low or "").lower())          # "Beijing's rock scene" says nothing of the band's style
     first_end = low.find(". ")
     first_end = len(low) if first_end < 0 else first_end
+    # the first sentence says what the artist IS; the rest only when it names no style
+    head = _from_text(low[:first_end])
+    return head if head else _from_text(low)
+
+
+def _from_text(low: str) -> dict[str, float]:
+    first_end = len(low)
     score: dict[str, float] = {}
     taken = [False] * len(low)
     for (w, k), (rx, _) in zip(_WORDS, _RX):
