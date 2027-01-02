@@ -4,6 +4,7 @@
 
 - **Two artists with the same name are told apart.** The playing song's real artist is now identified on MusicBrainz by the recording itself (its ISRC, or title + artist), and that exact artist's styles and country are looked up by its id (Wikidata entry, its own Wikipedia article, its MusicBrainz tags; Gemini with the song's title when they disagree). "Private Jet" is by Antonio Romano the electronic producer, not by the Argentine thrash guitarist of the same name.
 - When the recording can't be found, and the song's own tag is a wholly different kind of music from the name's styles (electronic vs thrash), the song's tag wins for that song.
+- **No Sonos on this Wi-Fi? The mode switch is always there.** In Sonos Mode with no speaker found, the menu at the top stayed empty, so there was no way to switch to YouTube Music, TIDAL or Pear. Now the menu always lists the other modes, and the yellow notice says "No Sonos on this Wi-Fi · tap to switch mode" and opens the mode chooser.
 - Performance: one more MusicBrainz request per song that plays (cached), plus a lookup of the exact artist only when it differs from the name's.
 
 ## 0.14.11 — Minor adjustments

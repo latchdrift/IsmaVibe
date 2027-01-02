@@ -1812,6 +1812,7 @@ function setOnline(ok, err){
   if (!navigator.onLine) msg = "Sin WiFi · acércate a la red de la casa";
   else if (err && /Allow|permission/i.test(err.message || "")) msg = "Dale «Permitir» en la ventana de Pear Desktop";
   else if (err && /denied/i.test(err.message || "")) msg = "Pear no dio permiso · se volverá a pedir";
+  else if (err && MODE === "sonos" && /No Sonos speaker/i.test(err.message || "")) msg = "No hay Sonos en este Wi-Fi · toca para cambiar de modo";
   else if (err && err.server) msg = MODE === "pear" ? "Reconectando con Pear Desktop…" : MODE === "sonos" ? "Reconectando con tu Sonos…" : "Reconectando con IsmaVibe…";
   else msg = "Reconectando con IsmaVibe…";
   $("#conntxt").textContent = msg;
@@ -1820,7 +1821,10 @@ function setOnline(ok, err){
   $("#dot").className = "dot warn";
   $("#app").classList.add("offline");
 }
-$("#conn").onclick = () => $("#conndetail").classList.toggle("on");
+$("#conn").onclick = () => {
+  if (MODE === "sonos" && /No Sonos speaker/i.test($("#conndetail").textContent || "")) { openWhere(false); return; }
+  $("#conndetail").classList.toggle("on");
+};
 addEventListener("online", () => poll());
 
 // ---------------------------------------------------------- queue panel
@@ -2288,7 +2292,9 @@ async function control(action, value){
 // the menu at the top: the mode (and, with Sonos, its zones), plus the other modes to switch to
 async function loadRooms(){
   try{
-    const r = await api("/api/rooms");
+    let r;
+    try { r = await api("/api/rooms"); }
+    catch(e){ r = {rooms: [], current: ""}; setTimeout(loadRooms, 8000); }   // no speaker yet: the mode switch must still be there
     const EN = window.VDLANG === "en";
     let html = MODE === "sonos"
       ? r.rooms.map(x => `<option value="${esc(x.name)}" ${x.name === r.current ? "selected" : ""}>${MODE_ICON.sonos} ${MODE_NAME.sonos} · ${esc(x.label)}</option>`).join("")

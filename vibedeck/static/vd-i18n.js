@@ -156,7 +156,7 @@
     "Cargando género…": "Loading genre…", "Nada en esa dirección para esta canción.": "Nothing that way for this song.",
     "Sin sugerencias para esta canción todavía.": "No suggestions for this song yet.", "Reintentando sugerencias…": "Retrying suggestions…",
     "Nada de ese país en la radio de esta canción (todavía).": "Nothing from that country in this song's radio (yet).",
-    "Reconectando con Pear Desktop…": "Reconnecting to Pear Desktop…", "Reconectando con IsmaVibe…": "Reconnecting to IsmaVibe…", "Reconectando con tu Sonos…": "Reconnecting to your Sonos…",
+    "Reconectando con Pear Desktop…": "Reconnecting to Pear Desktop…", "Reconectando con IsmaVibe…": "Reconnecting to IsmaVibe…", "Reconectando con tu Sonos…": "Reconnecting to your Sonos…", "No hay Sonos en este Wi-Fi · toca para cambiar de modo": "No Sonos on this Wi-Fi · tap to switch mode",
     "Dale «Permitir» en la ventana de Pear Desktop": "Press «Allow» in the Pear Desktop window", "Pear no dio permiso · se volverá a pedir": "Pear didn't allow it · it will ask again",
     "Sin WiFi · acércate a la red de la casa": "No Wi-Fi · get close to the home network", "✓ Conectado de nuevo": "✓ Connected again",
     "No se pudo mover la canción": "Couldn't move the song", "No hay más canciones en la cola.": "No more songs in the queue.",
