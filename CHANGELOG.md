@@ -3,6 +3,7 @@
 ## 0.14.11 — Minor adjustments
 
 - The ♥ next to the playing song now also shows for songs playing on the speaker without a catalog match ("manual matching"): when you save one, IsmaVibe finds it in the catalog so it can be played again from Favorites. If it can't be found, it says so.
+- The artist's country no longer comes from something else with the same name: Satyricon showed 🇮🇹 because of Fellini's film "Satyricon". Only musicians and bands (those with a MusicBrainz id on Wikidata) count now, so Satyricon is 🇳🇴 again. Artists are looked up once more.
 - Performance: none; one catalog search only when you tap ♥ on such a song.
 
 ## 0.14.10

@@ -388,7 +388,7 @@ class Genres:
         """Family already known for this artist ('' = looked up, unknown); None = not yet."""
         with self._lock:
             hit = self._cache.get(self._fam_key(artist))
-        if not hit or hit.get("v") != 4 or (not hit.get("fam") and time.time() - hit.get("at", 0) >= MISS_RETRY):
+        if not hit or hit.get("v") != 5 or (not hit.get("fam") and time.time() - hit.get("at", 0) >= MISS_RETRY):
             return None   # v3 votes several sources: older entries are looked up once more
         return hit.get("fam", "")
 
@@ -470,7 +470,7 @@ class Genres:
         fam = ST.FAMILY[styles[0]] if styles else ""
         with self._lock:
             self._cache[self._fam_key(artist)] = {"fam": fam, "styles": styles, "cc": cc, "src": srcs,
-                                                  "at": int(time.time()), "v": 4}
+                                                  "at": int(time.time()), "v": 5}
             self._save()
         return fam
 
@@ -499,7 +499,9 @@ class Genres:
         for n in names:
             lit = n.replace("\\", " ").replace('"', " ")
             vals += [f'"{v}"@{l}' for v in dict.fromkeys([lit, lit.title()]) for l in ("es", "en", "mul")]
-        query = ("SELECT ?l ?a ?g ?cc WHERE { VALUES ?l { %s } ?a rdfs:label ?l ; wdt:P136 ?gen . "
+        # wdt:P434 (a MusicBrainz artist id): only musicians and bands, never Fellini's
+        # film "Satyricon" (Italy) or a novel that happens to share the name
+        query = ("SELECT ?l ?a ?g ?cc WHERE { VALUES ?l { %s } ?a rdfs:label ?l ; wdt:P136 ?gen ; wdt:P434 ?mb . "
                  "?gen rdfs:label ?g . FILTER(LANG(?g) = \"en\") "
                  "OPTIONAL { ?a wdt:P495|wdt:P27 ?c . ?c wdt:P297 ?cc } } LIMIT 2000") % " ".join(vals)
         rows = ((self._get(WD_SPARQL, {"query": query, "format": "json"}) or {}).get("results") or {}).get("bindings") or []
@@ -517,8 +519,11 @@ class Genres:
             by = self._wikidata_query([name]).get(name.lower(), {})
         if not by:
             return {}
-        pick = next((e for e in by.values() if cc and cc.upper() in e["cc"]), None) \
-            or max(by.values(), key=lambda e: len(e["g"]))
+        music = {k: e for k, e in by.items() if ST.from_names([(g, 1) for g in e["g"]])}
+        if not music:
+            return {}
+        pick = next((e for e in music.values() if cc and cc.upper() in e["cc"]), None) \
+            or max(music.values(), key=lambda e: len(ST.from_names([(g, 1) for g in e["g"]])))
         if len(pick["cc"]) == 1:
             self._wd_cc[name.lower()] = next(iter(pick["cc"]))
         return ST.from_names([(g, 1) for g in pick["g"]])

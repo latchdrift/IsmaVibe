@@ -2845,3 +2845,15 @@ def test_lorna_shore_deck_only_shows_deathcore_and_kin():
         assert all(i["match"] < 60 for i in items if i["artist"] in ("Alex Campos", "Shakira", "Kraken"))
     finally:
         srv.server_close()
+
+
+def test_a_film_with_the_bands_name_never_gives_its_country():
+    from vibedeck import genres as G
+    g = G.Genres()
+    g._get = lambda url, params=None: {"results": {"bindings": [
+        {"l": {"value": "Satyricon"}, "a": {"value": "film"}, "g": {"value": "drama film"}, "cc": {"value": "IT"}},
+        {"l": {"value": "Satyricon"}, "a": {"value": "film"}, "g": {"value": "fantasy film"}, "cc": {"value": "IT"}},
+        {"l": {"value": "Satyricon"}, "a": {"value": "band"}, "g": {"value": "black metal"}, "cc": {"value": "NO"}},
+    ]}} if "wikidata" in url else None
+    assert g._wikidata_genres("Satyricon") == {"black metal": 1.0}
+    assert g._wd_cc["satyricon"] == "NO"
