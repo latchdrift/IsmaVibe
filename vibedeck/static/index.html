@@ -661,7 +661,7 @@ html.night #console{color:#ddd;text-shadow:none} html.night #console b{color:#ff
   #pp{width:46px;height:46px}
   .vol .vc > svg{display:none}               /* the speaker icon: the − + already say "volume" */
   #narr{padding:0 8px 0 7px;gap:4px;letter-spacing:.5px}
-  #narr .rl{display:none}                    /* 📻 ON / OFF */
+  #narr .rl{display:none}                    /* 🎙 ON / OFF */
   #stylef{min-width:max(100%,84px)}          /* room for "🎸 Estilo" on a phone */
   .vb{width:30px;height:30px}
   .vol #volv{width:24px!important}
@@ -836,7 +836,7 @@ html.djon #djbtn,html.djon #djbtn::after{animation:none}
       <button data-t="dark" title="Solo tonos oscuros (menores)">🌑<span>Sombra</span></button>
     </div>
     <button id="epic" class="vibe" type="button" aria-pressed="false" title="Solo himnos: canciones épicas que se cantan entre todos">🏟️<span>Épica</span></button>
-    <button id="radiobtn" class="vibe selbtn" type="button" title="Nueva radio: elige un país (o todo el mundo) y un estilo, y empieza una radio nueva desde cero" aria-haspopup="dialog"><span class="ri">📻</span><span class="st">Nueva radio</span><span class="chev" aria-hidden="true">▾</span></button>
+    <button id="radiobtn" class="vibe selbtn" type="button" title="Nueva radio: elige un país (o todo el mundo) y un estilo, y empieza una radio nueva desde cero" aria-haspopup="dialog"><span class="ri">📻</span><span class="st">Radio</span><span class="chev" aria-hidden="true">▾</span></button>
     <select id="stylef" hidden aria-label="Estilo" title="Estilo de las sugerencias: el de la canción que suena, u otro que elijas (con un país, ese estilo de ese país)"><option value="">🎸 Estilo</option></select>
     <select id="ctry" hidden class="vibe" title="Elige un país: IsmaVibe busca su música y pone primero la que más se parece a lo que suena" aria-label="País"><option value="">🌎 Todos</option></select>
     <div id="qbtn" role="button" tabindex="0" title="Ver la cola completa"><h3>En cola</h3><span id="qcount" hidden></span></div><span id="adjlast"></span>
@@ -863,7 +863,7 @@ html.djon #djbtn,html.djon #djbtn::after{animation:none}
       </div>
       <div class="prog"><span id="tpos">0:00</span><div class="seek" id="seek" tabindex="0" title="Arrastra o toca para mover la canción"><div class="bar"><i id="barfill"></i></div><b class="knob" id="knob"></b><span class="tip" id="seektip">0:00</span></div><span id="tdur">0:00</span></div>
     </div>
-    <div class="vol"><button id="narr" title="Radio: el narrador, como un DJ de radio, anuncia la siguiente canción en este dispositivo. Tócalo para encenderlo o apagarlo" aria-label="Narrador de radio" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9 17 4"/><rect x="3" y="9" width="18" height="12" rx="2.5"/><circle cx="8.5" cy="15" r="2.6"/><path d="M14 13.5h4M14 16.5h4"/></svg><span class="rl">RADIO</span><span class="rs">ON</span></button><button id="fav" title="Guardar en favoritas" aria-label="Guardar en favoritas" aria-pressed="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-9.3-9.1C1.4 8 3.5 4.5 7.1 4.5c2 0 3.6 1.1 4.9 2.9 1.3-1.8 2.9-2.9 4.9-2.9 3.6 0 5.7 3.5 4.4 6.9-1.8 4.5-9.3 9.1-9.3 9.1z"/></svg></button><span class="vc"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9v6h4l5 4V5L8 9z"/></svg>
+    <div class="vol"><button id="narr" title="Locutor: como un locutor de radio, anuncia la siguiente canción en este dispositivo. Tócalo para encenderlo o apagarlo" aria-label="Locutor" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8.5 21h7"/></svg><span class="rl">LOCUTOR</span><span class="rs">ON</span></button><button id="fav" title="Guardar en favoritas" aria-label="Guardar en favoritas" aria-pressed="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-9.3-9.1C1.4 8 3.5 4.5 7.1 4.5c2 0 3.6 1.1 4.9 2.9 1.3-1.8 2.9-2.9 4.9-2.9 3.6 0 5.7 3.5 4.4 6.9-1.8 4.5-9.3 9.1-9.3 9.1z"/></svg></button><span class="vc"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9v6h4l5 4V5L8 9z"/></svg>
       <button class="vb" id="vdn" aria-label="Bajar volumen">−</button>
       <input type="range" id="vol" min="0" max="100" value="0" aria-label="Volumen">
       <span id="volv" style="width:28px;text-align:right;font-size:13px">0</span>
@@ -951,7 +951,7 @@ html.djon #djbtn,html.djon #djbtn::after{animation:none}
     <div class="gi"><div class="sym"><span class="chip">⚡</span></div>
       <p><b>Modo DJ</b>: un DJ en pixeles llena la pantalla y pone la música por ti. Pon una canción y él sigue con esa vibra (Auto-DJ <b>siempre</b> + <b>Mantener</b>); se mueve al ritmo de cada canción y se queda quieto cuando la música para. Abajo a la derecha: BPM, tonalidad, la hora y tu ciudad. Al salir, todo vuelve como estaba.</p></div>
     <div class="gi"><div class="sym"><span class="chip">📻</span></div>
-      <p><b>Radio (narrador)</b>: el botón RADIO, junto al volumen, viene encendido (ON); tócalo para apagarlo (OFF). Como un DJ de radio, al final de cada canción anuncia la siguiente: quién la canta, quién toca la batería y el bajo, el año y una reseña corta, y termina unos 10 segundos antes de que acabe la canción. Al encenderlo presenta la que está sonando. Habla en inglés (o en español, si lo eliges en la configuración) en el dispositivo que lo tenga encendido, mientras la música baja un poco.</p></div>
+      <p><b>Locutor (narrador)</b>: el botón LOCUTOR, junto al volumen, viene encendido (ON); tócalo para apagarlo (OFF). Como un DJ de radio, al final de cada canción anuncia la siguiente: quién la canta, quién toca la batería y el bajo, el año y una reseña corta, y termina unos 10 segundos antes de que acabe la canción. Al encenderlo presenta la que está sonando. Habla en inglés (o en español, si lo eliges en la configuración) en el dispositivo que lo tenga encendido, mientras la música baja un poco.</p></div>
     <div class="gi"><div class="sym"><span class="chip">☾</span></div>
       <p><b>Modo noche</b>: todo en escala de grises, sin colores. Se recuerda en cada pantalla.</p></div>
     <div class="gi"><div class="sym"><span class="chip">⚙ ⛶</span></div>
@@ -1276,7 +1276,7 @@ const NARR_TAIL = 10;          // seconds of song left when the narrator stops t
 // talking with the app in the background or the screen off): the deck only
 // turns it on and off and shows when it talks
 const NATIVE_NARR = () => !!(window.VD && VD.nativeNarrator && VD.nativeNarrator());
-// on by default: "RADIO ON" until someone turns it off on this device
+// on by default: "LOCUTOR ON" until someone turns it off on this device
 narrOn = true;
 try { narrOn = NATIVE_NARR() ? VD.narratorOn() : localStorage.getItem("vdNarr") !== "0"; } catch(e){}
 setInterval(() => {
@@ -1300,8 +1300,8 @@ $("#narr").onclick = () => {
   const native = NATIVE_NARR();
   if (native) try { VD.setNarrator(narrOn); } catch(e){}
   const EN = window.VDLANG === "en";
-  toast(narrOn ? (EN ? "📻 Radio ON: the narrator announces each next song on this device" : "📻 Radio ON: el narrador anuncia cada siguiente canción en este dispositivo")
-               : (EN ? "📻 Radio OFF: the narrator is quiet" : "📻 Radio OFF: el narrador queda en silencio"), 3500);
+  toast(narrOn ? (EN ? "🎙️ Host ON: announces each next song on this device" : "🎙️ Locutor ON: anuncia cada siguiente canción en este dispositivo")
+               : (EN ? "🎙️ Host OFF: quiet" : "🎙️ Locutor OFF: en silencio"), 3500);
   if (narrOn && "speechSynthesis" in window) try { speechSynthesis.getVoices(); } catch(e){}   // wake the voices up
   if (native) return;
   if (narrOn){ narrPlan = null; narrPrepFor = null; narrSaidFor = null; narrAnnounced = null; sayNow(); }   // the first song
@@ -1850,7 +1850,7 @@ const NRC = document.getElementById("nrC"), NRS = document.getElementById("nrS")
 function paintRadio(){
   const EN = window.VDLANG === "en", b = $("#radiobtn");
   const parts = [country ? `${flag(country)} ${regionName(country)}` : "", STYLEF.value && STYLEF.selectedOptions[0] ? STYLEF.selectedOptions[0].textContent : ""].filter(Boolean);
-  b.querySelector(".st").textContent = parts.length ? parts.join(" · ") : (EN ? "New radio" : "Nueva radio");
+  b.querySelector(".st").textContent = parts.length ? parts.join(" · ") : "Radio";
   b.classList.toggle("on", parts.length > 0);
 }
 function nrLabels(){
