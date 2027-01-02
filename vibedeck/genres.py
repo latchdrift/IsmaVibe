@@ -236,6 +236,7 @@ class Genres:
         self._gm_search, self._gm_model = True, "gemini-flash-latest"
         self._wd_memo: dict[str, dict] = {}
         self._wd_cc: dict[str, str] = {}
+        self._wd_mb: dict[str, str] = {}
         self._mb_off_until = 0.0   # back off after a 503 instead of insisting
         self._mb_backoff = 60.0
         self.cache_file = Path(cache_file) if cache_file else None
@@ -384,28 +385,171 @@ class Genres:
         from .audio_features import _first_artist
         return "fam:" + _first_artist(artist or "").strip().lower()
 
-    def family_cached(self, artist: str) -> str | None:
+    @staticmethod
+    def _valid(hit) -> bool:
+        return bool(hit) and hit.get("v") == 5 and not (not hit.get("fam") and time.time() - hit.get("at", 0) >= MISS_RETRY)
+
+    @staticmethod
+    def _rec_key(artist: str, title: str) -> str:
+        from .audio_features import _clean_title, _first_artist, _norm
+        return "rec:" + _norm(_first_artist(artist or "")) + "|" + _norm(_clean_title(title or ""))
+
+    def _entry(self, artist: str, title: str = "") -> dict | None:
+        """The style entry for this artist — for this song, when the song's own
+        artist was identified (MusicBrainz recording): two artists with the same
+        name (Antonio Romano the thrash guitarist, Antonio Romano the DJ) each get
+        their own. None while not known."""
+        with self._lock:
+            by_name = self._cache.get(self._fam_key(artist))
+            rec = self._cache.get(self._rec_key(artist, title)) if title else None
+            mb = (rec or {}).get("mb") or ""
+            if mb and not (by_name and by_name.get("mb") == mb):
+                own = self._cache.get("mb:" + mb)
+                return own if self._valid(own) else None      # this song's artist: looked up on its own
+        return by_name if self._valid(by_name) else None
+
+    def family_cached(self, artist: str, title: str = "") -> str | None:
         """Family already known for this artist ('' = looked up, unknown); None = not yet."""
-        with self._lock:
-            hit = self._cache.get(self._fam_key(artist))
-        if not hit or hit.get("v") != 5 or (not hit.get("fam") and time.time() - hit.get("at", 0) >= MISS_RETRY):
-            return None   # v3 votes several sources: older entries are looked up once more
-        return hit.get("fam", "")
+        e = self._entry(artist, title)
+        return None if e is None else e.get("fam", "")
 
-    def styles_cached(self, artist: str) -> list[str] | None:
+    def styles_cached(self, artist: str, title: str = "") -> list[str] | None:
         """The artist's styles, most defining first ([] = looked up, unknown); None = not yet."""
-        if self.family_cached(artist) is None:
-            return None
-        with self._lock:
-            return list((self._cache.get(self._fam_key(artist)) or {}).get("styles") or [])
+        e = self._entry(artist, title)
+        return None if e is None else list(e.get("styles") or [])
 
-    def country_cached(self, artist: str) -> str | None:
-        """Artist's country as a 2-letter code ('CO', 'PR'…), '' if MusicBrainz
-        doesn't say, None if not looked up yet."""
-        if self.family_cached(artist) is None:
+    def country_cached(self, artist: str, title: str = "") -> str | None:
+        """Artist's country as a 2-letter code ('CO', 'PR'…), '' if not known, None if not looked up yet."""
+        e = self._entry(artist, title)
+        return None if e is None else e.get("cc", "")
+
+    def sources_cached(self, artist: str, title: str = "") -> list[str]:
+        e = self._entry(artist, title) or {}
+        return list(e.get("src") or [])
+
+    def song_identified(self, artist: str, title: str) -> bool:
+        """The song's own artist was found on MusicBrainz (homonyms can't be mixed up)."""
+        with self._lock:
+            return bool((self._cache.get(self._rec_key(artist, title)) or {}).get("mb"))
+
+    def song_checked(self, artist: str, title: str) -> bool:
+        with self._lock:
+            return self._rec_key(artist, title) in self._cache
+
+    def song_artist_id(self, artist: str, isrc: str = "", title: str = "") -> str | None:
+        """MusicBrainz id of the artist who actually recorded this song (by its ISRC,
+        else by title + artist). '' = not found; None = MusicBrainz unavailable (retry later)."""
+        from .audio_features import _clean_title, _first_artist, _norm
+        key = self._rec_key(artist, title)
+        with self._lock:
+            if key in self._cache:
+                return self._cache[key].get("mb", "")
+        name = _first_artist(artist or "").strip()
+        want = _norm(name)
+        found = ""
+        try:
+            recs = []
+            if isrc:
+                recs = (self._mb(f"/isrc/{isrc}", {"inc": "artist-credits"}) or {}).get("recordings") or []
+            if not recs and title:
+                t = _clean_title(title).replace('"', " ").replace("\\", " ")
+                q = name.replace('"', " ").replace("\\", " ")
+                recs = [r for r in (self._mb("/recording", {"query": f'recording:"{t}" AND artist:"{q}"', "limit": 5})
+                                    or {}).get("recordings") or [] if int(r.get("score") or 0) >= 90]
+            for r in recs:
+                for c in r.get("artist-credit") or []:
+                    a = (c.get("artist") or {}) if isinstance(c, dict) else {}
+                    got = _norm(a.get("name", ""))
+                    if got and (got == want or want in got or got in want):
+                        found = a.get("id", "")
+                        break
+                if found:
+                    break
+        except (requests.RequestException, RuntimeError, ValueError) as e:
+            log.info("musicbrainz recording %s - %s: %s", name, title, e)
             return None
         with self._lock:
-            return (self._cache.get(self._fam_key(artist)) or {}).get("cc", "")
+            self._cache[key] = {"mb": found, "at": int(time.time())}
+            self._save()
+        return found
+
+    def artist_family_by_id(self, mb: str, artist: str, isrc: str = "", title: str = "") -> str:
+        """Styles of one exact artist (its MusicBrainz id): Wikidata's entry with that
+        id, its own Wikipedia article, its MusicBrainz tags, Gemini (with the song's
+        title, which tells homonyms apart) when they disagree or say nothing."""
+        key = "mb:" + mb
+        with self._lock:
+            hit = self._cache.get(key)
+        if self._valid(hit):
+            return hit.get("fam", "")
+        from .audio_features import _first_artist
+        name = _first_artist(artist or "").strip()
+        votes: dict[str, dict[str, float]] = {}
+        cc, failed = "", 0
+        try:
+            q = ('SELECT ?g ?cc ?es ?en WHERE { ?a wdt:P434 "%s" . OPTIONAL { ?a wdt:P136 ?gen . ?gen rdfs:label ?g . '
+                 'FILTER(LANG(?g) = "en") } OPTIONAL { ?a wdt:P495|wdt:P27 ?c . ?c wdt:P297 ?cc } '
+                 'OPTIONAL { ?es schema:about ?a ; schema:isPartOf <https://es.wikipedia.org/> } '
+                 'OPTIONAL { ?en schema:about ?a ; schema:isPartOf <https://en.wikipedia.org/> } } LIMIT 200') % mb.replace('"', "")
+            rows = ((self._get(WD_SPARQL, {"query": q, "format": "json"}) or {}).get("results") or {}).get("bindings") or []
+            gs = {r["g"]["value"] for r in rows if r.get("g")}
+            ccs = {r["cc"]["value"].upper() for r in rows if r.get("cc")}
+            if gs:
+                votes["Wikidata"] = ST.from_names([(g, 1) for g in gs])
+            if len(ccs) == 1:
+                cc = next(iter(ccs))
+            for lang in ("es", "en"):
+                url = next((r[lang]["value"] for r in rows if r.get(lang)), "")
+                if not url:
+                    continue
+                from urllib.parse import unquote
+                title_ = unquote(url.rsplit("/", 1)[-1]).replace("_", " ")
+                page = self._get(f"https://{lang}.wikipedia.org/w/api.php",
+                                 {"action": "query", "prop": "extracts", "exintro": 1, "explaintext": 1,
+                                  "exsentences": 3, "titles": title_, "format": "json"}) or {}
+                low = " ".join(p.get("extract", "") for p in ((page.get("query") or {}).get("pages") or {}).values()).lower()
+                got = ST.from_text(low)
+                if got:
+                    votes["Wikipedia"] = got
+                    break
+        except (requests.RequestException, RuntimeError, ValueError, KeyError) as e:
+            failed += 1
+            log.info("wikidata by id %s: %s", mb, e)
+        try:
+            a = self._mb(f"/artist/{mb}", {"inc": "tags+genres"}) or {}
+            got = ST.from_names([(t.get("name", ""), int(t.get("count") or 1))
+                                 for t in (a.get("tags") or []) + (a.get("genres") or [])])
+            if got:
+                votes["MusicBrainz"] = got
+            cc = cc or _country(a)
+        except (requests.RequestException, RuntimeError, ValueError) as e:
+            failed += 1
+            log.info("musicbrainz artist %s: %s", mb, e)
+        styles, srcs = vote(votes)
+        if self.gemini_key and (not styles or _disagree(votes)):
+            try:
+                g = self._gemini_styles(name, title, cc)
+                if g:
+                    votes["Gemini"] = g
+                    styles, srcs = vote(votes)
+            except (requests.RequestException, RuntimeError, ValueError, KeyError) as e:
+                log.info("gemini genre for %s: %s", name, e)
+        if not styles:
+            try:
+                d = ST.from_names([(self.deezer_genre(isrc, title, artist) or "", 1)])
+                if d:
+                    styles, srcs = ST.top(d), ["Deezer"]
+            except (requests.RequestException, RuntimeError, ValueError) as e:
+                log.info("deezer genre for %s: %s", name, e)
+                return ""
+        if not styles and failed >= 2:
+            return ""
+        fam = ST.FAMILY[styles[0]] if styles else ""
+        with self._lock:
+            self._cache[key] = {"fam": fam, "styles": styles, "cc": cc, "src": srcs, "mb": mb,
+                                "at": int(time.time()), "v": 5}
+            self._save()
+        return fam
 
     def artist_family(self, artist: str, isrc: str = "", title: str = "", announce: bool = False) -> str:
         """Broad family of an artist, by vote of several sources that say what
@@ -422,7 +566,7 @@ class Genres:
         if not name:
             return ""
         votes: dict[str, dict[str, float]] = {}
-        cc, failed = "", 0
+        cc, failed, mb_id = "", 0, ""
         for src, fn in (("Wikidata", self._wikidata_genres), ("Wikipedia", self._wikipedia_genres)):
             try:
                 got = fn(name, cc)
@@ -443,11 +587,14 @@ class Genres:
                     votes["MusicBrainz"] = ST.from_names([(t.get("name", ""), int(t.get("count") or 1))
                                                           for t in (a.get("tags") or []) + (a.get("genres") or [])])
                     cc = _country(a)
+                    mb_id = a.get("id", "")
                     break
             except (requests.RequestException, RuntimeError, ValueError) as e:
                 failed += 1
                 log.info("musicbrainz artist %s: %s", name, e)
         cc = cc or self._wd_cc.pop(name.lower(), "")
+        wd_mb = self._wd_mb.pop(name.lower(), "")
+        mb_id = wd_mb or mb_id
         styles, srcs = vote(votes)
         if self.gemini_key and (not styles or _disagree(votes)):
             try:                                  # they disagree, or nobody knows: ask Gemini (+ Google)
@@ -469,7 +616,7 @@ class Genres:
             return ""       # the sources were down, not silent: not cached, try again later
         fam = ST.FAMILY[styles[0]] if styles else ""
         with self._lock:
-            self._cache[self._fam_key(artist)] = {"fam": fam, "styles": styles, "cc": cc, "src": srcs,
+            self._cache[self._fam_key(artist)] = {"fam": fam, "styles": styles, "cc": cc, "src": srcs, "mb": mb_id,
                                                   "at": int(time.time()), "v": 5}
             self._save()
         return fam
@@ -501,13 +648,14 @@ class Genres:
             vals += [f'"{v}"@{l}' for v in dict.fromkeys([lit, lit.title()]) for l in ("es", "en", "mul")]
         # wdt:P434 (a MusicBrainz artist id): only musicians and bands, never Fellini's
         # film "Satyricon" (Italy) or a novel that happens to share the name
-        query = ("SELECT ?l ?a ?g ?cc WHERE { VALUES ?l { %s } ?a rdfs:label ?l ; wdt:P136 ?gen ; wdt:P434 ?mb . "
+        query = ("SELECT ?l ?a ?g ?cc ?mb WHERE { VALUES ?l { %s } ?a rdfs:label ?l ; wdt:P136 ?gen ; wdt:P434 ?mb . "
                  "?gen rdfs:label ?g . FILTER(LANG(?g) = \"en\") "
                  "OPTIONAL { ?a wdt:P495|wdt:P27 ?c . ?c wdt:P297 ?cc } } LIMIT 2000") % " ".join(vals)
         rows = ((self._get(WD_SPARQL, {"query": query, "format": "json"}) or {}).get("results") or {}).get("bindings") or []
         out: dict[str, dict] = {}
         for row in rows:
-            ent = out.setdefault(row["l"]["value"].lower(), {}).setdefault(row["a"]["value"], {"g": set(), "cc": set()})
+            ent = out.setdefault(row["l"]["value"].lower(), {}).setdefault(row["a"]["value"], {"g": set(), "cc": set(), "mb": ""})
+            ent["mb"] = ent["mb"] or (row.get("mb") or {}).get("value", "")
             ent["g"].add(row["g"]["value"])
             if row.get("cc"):
                 ent["cc"].add(row["cc"]["value"].upper())
@@ -526,6 +674,7 @@ class Genres:
             or max(music.values(), key=lambda e: len(ST.from_names([(g, 1) for g in e["g"]])))
         if len(pick["cc"]) == 1:
             self._wd_cc[name.lower()] = next(iter(pick["cc"]))
+        self._wd_mb[name.lower()] = pick.get("mb", "")
         return ST.from_names([(g, 1) for g in pick["g"]])
 
     # Wikipedia: the article's first sentences ("Masacre es una banda colombiana

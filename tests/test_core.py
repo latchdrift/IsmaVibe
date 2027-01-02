@@ -2857,3 +2857,22 @@ def test_a_film_with_the_bands_name_never_gives_its_country():
     ]}} if "wikidata" in url else None
     assert g._wikidata_genres("Satyricon") == {"black metal": 1.0}
     assert g._wd_cc["satyricon"] == "NO"
+
+
+def test_two_artists_with_one_name_are_told_apart_by_the_song():
+    from vibedeck import genres as G
+    g = G.Genres()
+    # what the name alone gives: the thrash guitarist
+    g._cache[g._fam_key("ANTONIO ROMANO")] = {"fam": "Metal", "styles": ["thrash metal"], "cc": "AR", "src": ["Wikidata"],
+                                              "mb": "thrash-id", "at": int(__import__("time").time()), "v": 5}
+    assert g.styles_cached("ANTONIO ROMANO") == ["thrash metal"]
+    # the song "Private Jet" was recorded by another Antonio Romano
+    g._mb = lambda path, params: {"recordings": [{"score": 100, "artist-credit": [{"artist": {"id": "dj-id", "name": "Antonio Romano"}}]}]} \
+        if path == "/recording" else {"tags": [{"name": "tech house", "count": 3}], "area": {"iso-3166-1-codes": ["IT"]}}
+    g._get = lambda url, params=None: {"results": {"bindings": []}}
+    assert g.song_artist_id("ANTONIO ROMANO", "", "Private Jet") == "dj-id"
+    assert g.styles_cached("ANTONIO ROMANO", "Private Jet") is None          # not the guitarist's styles
+    assert g.artist_family_by_id("dj-id", "ANTONIO ROMANO", "", "Private Jet") == "Electrónica"
+    assert g.styles_cached("ANTONIO ROMANO", "Private Jet") == ["house"]
+    assert g.country_cached("ANTONIO ROMANO", "Private Jet") == "IT"
+    assert g.styles_cached("ANTONIO ROMANO") == ["thrash metal"]              # the guitarist keeps his own

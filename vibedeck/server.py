@@ -146,10 +146,21 @@ def style_fit(cur: dict, it: dict) -> float | None:
     return g
 
 
-def artist_style(g, artist: str) -> tuple[str | None, list | None]:
-    """(family, styles) of an artist from what's known: None while not looked up."""
-    f = g.family_cached(artist) if g and hasattr(g, "family_cached") else None
-    st = g.styles_cached(artist) if f is not None and hasattr(g, "styles_cached") else None
+def _cached(g, name: str, artist: str, title: str = ""):
+    fn = getattr(g, name, None) if g else None
+    if fn is None:
+        return None
+    try:
+        return fn(artist, title)
+    except TypeError:            # sources that only know artists (demo, tests)
+        return fn(artist)
+
+
+def artist_style(g, artist: str, title: str = "") -> tuple[str | None, list | None]:
+    """(family, styles) of an artist from what's known: None while not looked up.
+    With the song's title, the artist who really recorded it (homonyms apart)."""
+    f = _cached(g, "family_cached", artist, title)
+    st = _cached(g, "styles_cached", artist, title) if f is not None else None
     return f, st
 
 
@@ -157,7 +168,16 @@ def song_style(g, cur: dict) -> tuple[str | None, list | None]:
     """The playing song's style: the artist's (what the artist IS) first; the
     song's own genre tag only when the artist's style can't be found, or
     without artist lookups (demo)."""
-    f, st = artist_style(g, cur.get("artist", ""))
+    f, st = artist_style(g, cur.get("artist", ""), cur.get("title", ""))
+    if f and st and hasattr(g, "song_identified") and hasattr(g, "cached"):
+        # a name shared by two artists and the song not identified: if the song's own tag
+        # says a wholly different kind of music (electronic vs thrash), the song wins
+        if not g.song_identified(cur.get("artist", ""), cur.get("title", "")):
+            hit = g.cached(cur.get("isrc") or "", cur.get("title", ""), cur.get("artist", "")) \
+                or g.cached("", cur.get("title", ""), cur.get("artist", ""))
+            k = ST.key_of((hit or {}).get("main") or "")
+            if k and ST.FAMILY.get(k) not in ("Pop", "Música latina") and ST.profile_fit(st, [k]) == 0:
+                return ST.FAMILY[k], [k]
     if f:
         return f, st
     if f is None and g and hasattr(g, "family_cached"):
@@ -1079,10 +1099,10 @@ class Engine:
             return
         current["family"], current["styles"] = song_style(g, current)
         self._announce_style(current)
-        current["country"] = g.country_cached(current.get("artist", ""))
+        current["country"] = _cached(g, "country_cached", current.get("artist", ""), current.get("title", ""))
         for it in pool:
-            it["family"], it["styles"] = artist_style(g, it.get("artist", ""))
-            it["country"] = g.country_cached(it.get("artist", ""))
+            it["family"], it["styles"] = artist_style(g, it.get("artist", ""), it.get("title", ""))
+            it["country"] = _cached(g, "country_cached", it.get("artist", ""), it.get("title", ""))
             if it.get("family") is None and current.get("family") and _first(it.get("artist")) == _first(current.get("artist")):
                 it["family"], it["styles"] = current["family"], current.get("styles")   # same artist, same style
             it["gfit"] = style_fit(current, it)
@@ -1098,8 +1118,7 @@ class Engine:
         g = getattr(self, "genres", None)
         src = []
         try:
-            with g._lock:
-                src = (g._cache.get(g._fam_key(a)) or {}).get("src") or []
+            src = g.sources_cached(a, cur.get("title", ""))
         except Exception:  # noqa: BLE001
             pass
         tail = f" ({', '.join(src)})" if src else ""
@@ -1124,7 +1143,7 @@ class Engine:
             return
         for it in pool:
             if it.get("family") is None:
-                f, st = artist_style(g, it.get("artist", ""))
+                f, st = artist_style(g, it.get("artist", ""), it.get("title", ""))
                 if f is None and _first(it.get("artist")) == _first(cur.get("artist")):
                     f, st = cur["family"], cur.get("styles")
                 if f is not None:
@@ -1147,7 +1166,9 @@ class Engine:
         todo = [i for i in pool if i.get("family") is None]
         if cur.get("title") and cur.get("country") is None:
             todo = [cur] + todo        # the playing artist's country, for the deck
-        if (cur.get("family") is not None or not cur.get("title")) and not todo:
+        verify = bool(cur.get("title")) and hasattr(g, "song_checked") and \
+            not g.song_checked(cur.get("artist", ""), cur.get("title", ""))
+        if (cur.get("family") is not None or not cur.get("title")) and not todo and not verify:
             return
         with self._lock:
             if key in self._fam_tried or self._fam_busy:
@@ -1165,6 +1186,12 @@ class Engine:
 
         def run():
             try:
+                if verify:
+                    # who really recorded this song (two artists can share a name)
+                    mb = g.song_artist_id(cur.get("artist", ""), cur.get("isrc") or "", cur.get("title", ""))
+                    if mb:
+                        g.artist_family_by_id(mb, cur.get("artist", ""), cur.get("isrc") or "", cur.get("title", ""))
+                        refresh()
                 if not cur.get("family") and cur.get("title"):
                     # the artist's style decides (what the artist IS), the song's tag is only a fallback
                     try:
@@ -1250,7 +1277,7 @@ class Engine:
         for t in ranked:
             t["country"] = self.country_filter
             t["explored"] = True
-            fam, sts = artist_style(g, t.get("artist", ""))
+            fam, sts = artist_style(g, t.get("artist", ""), t.get("title", ""))
             if fam is None and t.get("id") in styled_ids:
                 fam = style                                     # filed under that style on Wikidata
             t["family"], t["styles"] = fam, sts
