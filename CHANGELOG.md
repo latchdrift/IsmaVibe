@@ -5,7 +5,9 @@
 - The country search says clearly what it's doing: "Looking for this country's music in this style…" (blinking) while it explores, "Checking the style of this country's songs…" (blinking) while their styles are looked up, and "I searched this country: nothing in this style. Try another country or clear the filter." when it's done.
 - The notice at the end of a country search counts what the deck really shows: "Fiji: 6 songs ready" no longer appears over an empty deck; it says how many are in this style, or that none are (or that their style is being checked).
 - When the picked country has nothing left in this style, the music goes on, and the deck says it clearly: "🌎 Nothing more from 🇫🇯 Fiji in this style. To keep the music going, Auto-DJ changed country: song – artist (🇺🇸 United States)".
-- Performance: none.
+- A namesake of another kind of music no longer wins: when the playing song can't be identified by its recording, its own genre tag is now always checked, and if it's a wholly different kind of music (pop vs death metal) the song's tag wins for that song.
+- The first line of the artist's Wikipedia article ("…is a Chinese metalcore band") now weighs more than the long genre lists of Wikidata: Yaksa is metalcore, not death metal. Artists are looked up once more.
+- Performance: one Deezer request per song that can't be identified (cached).
 
 ## 0.14.12
 

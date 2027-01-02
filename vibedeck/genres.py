@@ -134,7 +134,7 @@ def text_scores(low: str) -> dict[str, float]:
     return {f: v / tot for f, v in score.items()} if tot else {}
 
 
-SOURCE_WEIGHT = {"Wikidata": 3.0, "Wikipedia": 2.5, "MusicBrainz": 2.0, "Gemini": 2.5}
+SOURCE_WEIGHT = {"Wikipedia": 3.5, "Wikidata": 2.5, "MusicBrainz": 2.0, "Gemini": 2.5}   # the article's first line says what the artist IS; infobox lists are long
 
 
 def best(shares: dict[str, float]) -> str:
@@ -387,7 +387,7 @@ class Genres:
 
     @staticmethod
     def _valid(hit) -> bool:
-        return bool(hit) and hit.get("v") == 5 and not (not hit.get("fam") and time.time() - hit.get("at", 0) >= MISS_RETRY)
+        return bool(hit) and hit.get("v") == 6 and not (not hit.get("fam") and time.time() - hit.get("at", 0) >= MISS_RETRY)
 
     @staticmethod
     def _rec_key(artist: str, title: str) -> str:
@@ -547,7 +547,7 @@ class Genres:
         fam = ST.FAMILY[styles[0]] if styles else ""
         with self._lock:
             self._cache[key] = {"fam": fam, "styles": styles, "cc": cc, "src": srcs, "mb": mb,
-                                "at": int(time.time()), "v": 5}
+                                "at": int(time.time()), "v": 6}
             self._save()
         return fam
 
@@ -617,7 +617,7 @@ class Genres:
         fam = ST.FAMILY[styles[0]] if styles else ""
         with self._lock:
             self._cache[self._fam_key(artist)] = {"fam": fam, "styles": styles, "cc": cc, "src": srcs, "mb": mb_id,
-                                                  "at": int(time.time()), "v": 5}
+                                                  "at": int(time.time()), "v": 6}
             self._save()
         return fam
 

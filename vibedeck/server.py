@@ -176,7 +176,8 @@ def song_style(g, cur: dict) -> tuple[str | None, list | None]:
             hit = g.cached(cur.get("isrc") or "", cur.get("title", ""), cur.get("artist", "")) \
                 or g.cached("", cur.get("title", ""), cur.get("artist", ""))
             k = ST.key_of((hit or {}).get("main") or "")
-            if k and ST.FAMILY.get(k) not in ("Pop", "Música latina") and ST.profile_fit(st, [k]) == 0:
+            # (Deezer files Latin rock under "Latin music", so that one tag can't overrule)
+            if k and ST.FAMILY.get(k) != "Música latina" and ST.profile_fit(st, [k]) == 0:
                 return ST.FAMILY[k], [k]
     if f:
         return f, st
@@ -1192,7 +1193,10 @@ class Engine:
                     mb = g.song_artist_id(cur.get("artist", ""), cur.get("isrc") or "", cur.get("title", ""))
                     if mb:
                         g.artist_family_by_id(mb, cur.get("artist", ""), cur.get("isrc") or "", cur.get("title", ""))
-                        refresh()
+                    elif hasattr(g, "get"):
+                        # not identified: the song's own tag, to catch a namesake of another kind of music
+                        g.get(cur.get("isrc") or "", cur.get("title", ""), cur.get("artist", ""))
+                    refresh()
                 if not cur.get("family") and cur.get("title"):
                     # the artist's style decides (what the artist IS), the song's tag is only a fallback
                     try:

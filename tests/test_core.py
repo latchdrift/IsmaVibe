@@ -2864,7 +2864,7 @@ def test_two_artists_with_one_name_are_told_apart_by_the_song():
     g = G.Genres()
     # what the name alone gives: the thrash guitarist
     g._cache[g._fam_key("ANTONIO ROMANO")] = {"fam": "Metal", "styles": ["thrash metal"], "cc": "AR", "src": ["Wikidata"],
-                                              "mb": "thrash-id", "at": int(__import__("time").time()), "v": 5}
+                                              "mb": "thrash-id", "at": int(__import__("time").time()), "v": 6}
     assert g.styles_cached("ANTONIO ROMANO") == ["thrash metal"]
     # the song "Private Jet" was recorded by another Antonio Romano
     g._mb = lambda path, params: {"recordings": [{"score": 100, "artist-credit": [{"artist": {"id": "dj-id", "name": "Antonio Romano"}}]}]} \
@@ -2876,3 +2876,25 @@ def test_two_artists_with_one_name_are_told_apart_by_the_song():
     assert g.styles_cached("ANTONIO ROMANO", "Private Jet") == ["house"]
     assert g.country_cached("ANTONIO ROMANO", "Private Jet") == "IT"
     assert g.styles_cached("ANTONIO ROMANO") == ["thrash metal"]              # the guitarist keeps his own
+
+
+def test_a_namesake_of_another_kind_of_music_loses_to_the_songs_own_tag():
+    from vibedeck import server
+    class G:
+        def cached(self, isrc, title, artist): return {"main": "Pop"}
+        def family_cached(self, artist, title=""): return "Metal"
+        def styles_cached(self, artist, title=""): return ["death metal", "metalcore"]
+        def song_identified(self, artist, title): return False
+    fam, st = server.song_style(G(), {"title": "Take It Back", "artist": "Yaksa"})
+    assert fam == "Pop" and st == ["pop"]
+    class H(G):
+        def song_identified(self, artist, title): return True       # the recording says it's the metal band
+    assert server.song_style(H(), {"title": "Take It Back", "artist": "Yaksa"})[1] == ["death metal", "metalcore"]
+
+
+def test_the_articles_first_line_leads_over_a_long_genre_list():
+    from vibedeck import genres as G, styles as ST
+    wd = ST.from_names([("nu metal", 1), ("metalcore", 1), ("death metal", 1)])
+    wp = ST.from_text("yaksa is a chinese metalcore band that became active in beijing's rock scene in 1997.")
+    mb = ST.from_names([("death metal", 2), ("rock", 1)])
+    assert G.vote({"Wikidata": wd, "Wikipedia": wp, "MusicBrainz": mb})[0][0] == "metalcore"
