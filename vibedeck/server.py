@@ -1698,15 +1698,24 @@ class Engine:
             out["message"] = "Buscando discos con la misma vibra…"   # styles still being looked up
         return out
 
-    def reset_filters(self) -> dict:
+    def new_radio(self, country: str, style: str) -> dict:
+        """📻 New radio: every filter off, the music paused, then this country (or the whole
+        world) and this style; the deck waits for a song to start from."""
+        self.reset_filters()
+        cc = self.set_country(country) if country else ""
+        st = self.set_style(style) if style else ""
+        return {"country": cc, "style": st, "fresh": True}
+
+    def reset_filters(self, fresh: bool = True) -> dict:
         """Start from zero: every filter off (vibe, tone, anthems, country, style) at once, the
         music paused and nothing in the middle: the deck shows only what the style and the
         country picked next bring, waiting for a song to be chosen (a new round)."""
-        try:
-            self.bridge.control("pause", None)
-        except Exception as e:  # noqa: BLE001
-            log.info("pause on reset failed: %s", e)
-        self.fresh, self._fresh_at = True, time.time()
+        if fresh:
+            try:
+                self.bridge.control("pause", None)
+            except Exception as e:  # noqa: BLE001
+                log.info("pause on reset failed: %s", e)
+        self.fresh, self._fresh_at = bool(fresh), time.time()
         self.filter, self.tone_filter, self.epic_on = "all", "", False
         self.country_filter, self.style_filter = "", ""
         for k, v in (("filter", "all"), ("tone_filter", ""), ("epic", False), ("country_filter", ""), ("style_filter", "")):
@@ -2087,7 +2096,9 @@ def make_handler(engine: Engine):
                 if u.path == "/api/epic":
                     return self._json({"epic": engine.set_epic(b.get("on") is True)})
                 if u.path == "/api/reset":
-                    return self._json(engine.reset_filters())
+                    return self._json(engine.reset_filters(b.get("fresh") is not False))
+                if u.path == "/api/newradio":
+                    return self._json(engine.new_radio(str(b.get("country") or ""), str(b.get("style") or "")))
                 if u.path == "/api/filter":
                     return self._json({"filter": engine.set_filter(str(b.get("filter", "")))})
                 if u.path == "/api/android":

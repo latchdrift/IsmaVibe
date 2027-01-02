@@ -2,8 +2,9 @@
 
 ## 0.15.6
 
-- **↺ From zero starts a new session.** The button now also pauses the music and empties the middle: the record shows "▶ Play one of these songs to start a new session with this vibe", and the deck shows only what the style (🎸) and country (🌎) you pick next bring: a country's artists in that style, or, with only a style, the world's best known. Nothing else, no playing song to follow. Play one of them and a new round starts from it, with those filters on (Auto-DJ follows them).
-- Performance: none on screen; choosing a style and a country starts that search once (kept two weeks).
+- **📻 New radio, all in one place.** The country menu, the style menu and "From zero" are now one button in the filter bar, showing what's on (🇨🇴 Colombia · Rap en español) or "New radio". It opens a panel with the country (or 🌎 the whole world) and the style, both with the search box, and "▶ Start radio": every other filter goes off, the music pauses, the middle record says "Pick a track to start this radio: Rap en español · 🇨🇴 Colombia", and the deck shows only that — a country's artists in that style, or the world's best known of that style. Tap a song and the radio starts from it; Auto-DJ keeps to that country and style. "Follow the playing song" in the same panel clears them without pausing.
+- RADIO (the narrator) is back to its own button, without the style menu under it.
+- Performance: none on screen; starting a radio starts that search once (kept two weeks).
 
 ## 0.15.5
 
