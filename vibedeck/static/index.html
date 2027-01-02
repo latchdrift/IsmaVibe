@@ -1753,8 +1753,9 @@ $("#picker").addEventListener("keydown", e => {
 });
 // the two long menus open the searchable list instead of the native one
 function searchable(sel, title){
-  const open = e => { e.preventDefault(); sel.focus(); openPicker(sel, title()); };
+  const open = e => { e.preventDefault(); if ($("#picker").classList.contains("on")) return; sel.focus(); openPicker(sel, title()); };
   sel.addEventListener("mousedown", open);
+  sel.addEventListener("click", open);          // Android TV: the remote's OK arrives as a click
   sel.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " "){ open(e); } });
   sel.addEventListener("touchend", e => { if (e.cancelable) open(e); });
 }
