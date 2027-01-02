@@ -134,6 +134,11 @@ def style_only(items: list, cur: dict) -> list:
     return [i for i in items if (i.get("gfit") or 0) >= 0.7]
 
 
+def radio_pending(items: list) -> list:
+    """The song's own radio songs whose style isn't known yet (never a country's explored list)."""
+    return [i for i in items if i.get("gfit") is None and not i.get("explored")]
+
+
 def style_fit(cur: dict, it: dict) -> float | None:
     """How well a pick follows the playing song: by fine styles (deathcore →
     metalcore yes, heavy metal ballad no) when both are known, else by family."""
@@ -245,7 +250,7 @@ class Engine:
         self.match_on = False
         self.auto_match = False     # apply_config turns it on: estimate unmatched songs without a tap
         self.match_rev = 0          # bumps when new estimates are ready
-        self._fam_tried: set = set()  # songs whose families were already looked up
+        self._fam_tried: dict = {}    # songs whose families were looked up → when (retried if some stay unknown)
         self._fam_busy = False
         self.filter = "all"         # Todo / Mantener / Subir / Bajar, shared by every deck
         self.country_filter = ""    # "" = every country; "CO", "PR"… = only artists from there
@@ -1214,11 +1219,12 @@ class Engine:
         if (cur.get("family") is not None or not cur.get("title")) and not todo and not verify:
             return
         with self._lock:
-            if key in self._fam_tried or self._fam_busy:
+            # sources can be slow or resting (MusicBrainz 503): try again after a while, not never
+            if self._fam_busy or time.time() - self._fam_tried.get(key, 0) < 45:
                 return
-            self._fam_tried.add(key)
+            self._fam_tried[key] = time.time()
             if len(self._fam_tried) > 300:
-                self._fam_tried = set(list(self._fam_tried)[-100:])
+                self._fam_tried = dict(list(self._fam_tried.items())[-100:])
             self._fam_busy = True
         shown = {id(i) for i in res.get("items") or []}
 
@@ -1536,6 +1542,10 @@ class Engine:
         ok = res.get("source") not in ("none", "error")
         if ok and known:
             out["items"] = pool[: self.n]
+            if len(out["items"]) < self.n:
+                # the song's own radio, whose style is still being looked up (slow sources): shown
+                # after the known fits rather than an empty deck; a country's famous list never is
+                out["items"] += radio_pending(pool_all)[: self.n - len(out["items"])]
         counts: dict[str, int] = {}
         for i in pool_all:
             if i.get("country"):
@@ -1736,7 +1746,7 @@ def make_handler(engine: Engine):
                 if u.path == "/api/styles":
                     fams = list(dict.fromkeys(d[1] for d in ST.DEFS))
                     return self._json({"current": getattr(engine, "style_filter", ""),
-                                       "families": fams,
+                                       "families": [[f, ST.family_label_of(f)] for f in fams],
                                        "styles": [[d[0], d[3], d[4], d[1]] for d in ST.DEFS]})
                 if u.path == "/api/setup/qr.svg":
                     # a phone on the same Wi-Fi opens this device's settings at one section,

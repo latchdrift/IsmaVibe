@@ -248,7 +248,9 @@ class AutoDJ:
             own = [i for i in items if i.get("gfit") is None and _first_name(i.get("artist")) == cur_a]
             # a song of unknown style is never picked in "Keep": only the playing artist's own
             pools = ([i for i in fits if ok(i) and same(i)], [i for i in fits if ok(i)],
-                     [i for i in fits if same(i)], fits, own)
+                     [i for i in fits if same(i)], fits, own,
+                     # the song's own radio while its style is being looked up (never an explored list)
+                     [i for i in items if i.get("gfit") is None and not i.get("explored") and ok(i)])
         elif (res.get("current") or {}).get("family"):
             # the playing song's style comes first, always: same style, then a
             # neighbour, then unknown; another style only when nothing else is left

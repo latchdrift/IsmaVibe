@@ -2841,7 +2841,8 @@ def test_lorna_shore_deck_only_shows_deathcore_and_kin():
         assert res["current"]["styles"] == ["deathcore"]            # the artist, not Deezer's "Rock"
         eng.filter = "keep"
         shown = [i["artist"] for i in eng.view(res)["items"]]
-        assert shown == ["Whitechapel", "Masacre", "Bring Me The Horizon"]
+        # known fits first; the radio's song whose style is still unknown after them (never another style)
+        assert shown == ["Whitechapel", "Masacre", "Bring Me The Horizon", "Nuevo"]
         assert all(i["match"] < 60 for i in items if i["artist"] in ("Alex Campos", "Shakira", "Kraken"))
     finally:
         srv.server_close()
@@ -2864,7 +2865,7 @@ def test_two_artists_with_one_name_are_told_apart_by_the_song():
     g = G.Genres()
     # what the name alone gives: the thrash guitarist
     g._cache[g._fam_key("ANTONIO ROMANO")] = {"fam": "Metal", "styles": ["thrash metal"], "cc": "AR", "src": ["Wikidata"],
-                                              "mb": "thrash-id", "at": int(__import__("time").time()), "v": 8}
+                                              "mb": "thrash-id", "at": int(__import__("time").time()), "v": 9}
     assert g.styles_cached("ANTONIO ROMANO") == ["thrash metal"]
     # the song "Private Jet" was recorded by another Antonio Romano
     g._mb = lambda path, params: {"recordings": [{"score": 100, "artist-credit": [{"artist": {"id": "dj-id", "name": "Antonio Romano"}}]}]} \
@@ -2953,3 +2954,12 @@ def test_brazilian_styles():
     assert ST.top(ST.from_text("joão gilberto foi um cantor e violonista brasileiro, um dos criadores da bossa nova.")) == ["bossa nova"]
     assert ST.profile_fit(["bossa nova"], ["mpb"]) >= 0.85 and ST.profile_fit(["bossa nova"], ["samba"]) >= 0.7
     assert ST.profile_fit(["bossa nova"], ["jazz"]) >= 0.7 and ST.profile_fit(["samba"], ["funk carioca"]) < 0.7
+
+
+def test_rap_styles():
+    from vibedeck import styles as ST
+    assert ST.key_of("rap en español") == "rap en español" and ST.key_of("Hip Hop") == "hip hop"
+    assert ST.key_of("gangsta rap") == "gangsta rap" and ST.key_of("conscious hip hop") == "boom bap"
+    assert ST.top(ST.from_text("canserbero fue un rapero venezolano, referente del rap en español.")) == ["rap en español"]
+    assert ST.profile_fit(["rap en español"], ["boom bap"]) >= 0.7 and ST.profile_fit(["rap en español"], ["reggaeton"]) < 0.7
+    assert ST.family_label_of("Hip hop") == "Hip hop / Rap"

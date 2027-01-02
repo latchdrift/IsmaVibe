@@ -155,6 +155,10 @@ select{background:var(--panel);color:var(--txt);border:1px solid var(--line);bor
 
 /* bottom */
 .qbar{flex:none;display:flex;align-items:center;gap:10px;margin-top:6px;min-height:46px;overflow:hidden}
+.selbtn{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font:inherit;
+  display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-align:left;min-width:0}
+.selbtn .st{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.selbtn .chev{flex:none;opacity:.7;font-size:.85em}
 #ctry{flex:none;max-width:190px;height:38px;border-radius:12px;padding:0 8px;font-size:14px}
 /* strict filters: major keys / any / minor keys, and only anthems */
 .seg.tone{flex:none}
@@ -1005,6 +1009,9 @@ html.djon #djbtn,html.djon #djbtn::after{animation:none}
 
 <script>
 const $ = s => document.querySelector(s);
+// the two long menus keep their <select> (value, options) but are shown and opened through a button
+// (see searchable()): on Android TV the remote's OK opened the system list, without a search box
+const CTRY = document.getElementById("ctry"), STYLEF = document.getElementById("stylef");
 const PLACE = "data:image/svg+xml;utf8," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><rect width='10' height='10' fill='#2a2a33'/><circle cx='5' cy='5' r='2.6' fill='none' stroke='#555' stroke-width='.5'/></svg>");
 let S = null, lastKey = null, sugg = {items:[], current:{}}, filter = "all";
 let MODE = "sonos";   // where the music plays: sonos | tidal | ytmusic | pear
@@ -1560,7 +1567,7 @@ let country = "", countryAt = 0;
 const ALLCC = "AD AE AF AG AI AL AM AO AR AS AT AU AW AZ BA BB BD BE BF BG BH BI BJ BM BN BO BR BS BT BW BY BZ CA CD CF CG CH CI CK CL CM CN CO CR CU CV CW CY CZ DE DJ DK DM DO DZ EC EE EG ER ES ET FI FJ FM FO FR GA GB GD GE GF GH GI GL GM GN GP GQ GR GT GU GW GY HK HN HR HT HU ID IE IL IN IQ IR IS IT JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MG MH MK ML MM MN MO MQ MR MT MU MV MW MX MY MZ NA NC NE NG NI NL NO NP NR NZ OM PA PE PF PG PH PK PL PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SI SK SL SM SN SO SR SS ST SV SY SZ TD TG TH TJ TL TM TN TO TR TT TV TW TZ UA UG US UY UZ VC VE VI VN VU WS YE ZA ZM ZW".split(" ");
 let ALLSORTED = null;
 function fillCountries(){
-  const sel = $("#ctry"), list = (sugg.countries || []).slice();
+  const sel = CTRY, list = (sugg.countries || []).slice();
   const EN = window.VDLANG === "en";
   if (!ALLSORTED) ALLSORTED = ALLCC.map(c => [c, regionName(c)]).sort((a, b) => a[1].localeCompare(b[1]));
   const here = new Set(list.map(x => x[0]));
@@ -1570,6 +1577,7 @@ function fillCountries(){
     + `<optgroup label="${EN ? "Explore a country" : "Explorar un país"}">` + ALLSORTED.filter(([c]) => !here.has(c)).map(([c]) => opt(c, 0)).join("") + `</optgroup>`;
   if (sel._h !== html){ sel.innerHTML = html; sel._h = html; }
   sel.value = country;
+  sel._sync && sel._sync();
 }
 function setCountry(c, tell){
   country = c || ""; fillCountries();
@@ -1580,7 +1588,7 @@ function setCountry(c, tell){
     exShown = "";                                     // the explore notice takes it from here
   }
 }
-$("#ctry").onchange = e => setCountry(e.target.value, true);
+CTRY.onchange = e => setCountry(e.target.value, true);
 // narrow phones: the vibe filter shows just its arrows (full name on long-press/tooltip)
 (function shortSeg(){
   const mq = matchMedia("(max-width:480px)"), btns = [...document.querySelectorAll("#seg button")];
@@ -1764,28 +1772,42 @@ $("#picker").addEventListener("keydown", e => {
 });
 // the two long menus open the searchable list instead of the native one
 function searchable(sel, title){
-  const open = e => { e.preventDefault(); if ($("#picker").classList.contains("on")) return; sel.focus(); openPicker(sel, title()); };
-  sel.addEventListener("mousedown", open);
-  sel.addEventListener("click", open);          // Android TV: the remote's OK arrives as a click
-  sel.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " "){ open(e); } });
-  sel.addEventListener("touchend", e => { if (e.cancelable) open(e); });
+  // a button takes the select's place (and its id, so the same look and layout apply);
+  // the select stays hidden with the value and the options
+  const b = document.createElement("button");
+  b.type = "button"; b.className = (sel.className + " selbtn").trim(); b.title = sel.title;
+  b.setAttribute("aria-label", sel.getAttribute("aria-label") || ""); b.setAttribute("aria-haspopup", "listbox");
+  b.innerHTML = '<span class="st"></span><span class="chev" aria-hidden="true">▾</span>';
+  b.id = sel.id; sel.id = sel.id + "-s"; sel.hidden = true; sel.tabIndex = -1;
+  sel.before(b);
+  sel._btn = b;
+  sel._sync = () => {
+    const o = sel.selectedOptions[0];
+    b.querySelector(".st").textContent = o ? o.textContent : "";
+    b.classList.toggle("on", sel.classList.contains("on"));
+  };
+  sel.addEventListener("change", sel._sync);
+  b.onclick = e => { e.preventDefault(); if ($("#picker").classList.contains("on")) return; openPicker(sel, title()); };
+  sel.focus = () => b.focus();                  // closing the list gives the focus back to the button
+  sel._sync();
 }
-searchable($("#ctry"), () => window.VDLANG === "en" ? "🌎 Country" : "🌎 País");
-searchable($("#stylef"), () => window.VDLANG === "en" ? "🎸 Style" : "🎸 Estilo");
+searchable(CTRY, () => window.VDLANG === "en" ? "🌎 Country" : "🌎 País");
+searchable(STYLEF, () => window.VDLANG === "en" ? "🎸 Style" : "🎸 Estilo");
 
 // ---- style menu (under RADIO): the suggestions in a style of your choice; with a country, that style from there
 async function loadStyles(){
   try {
-    const r = await api("/api/styles"), EN = window.VDLANG === "en", sel = $("#stylef");
+    const r = await api("/api/styles"), EN = window.VDLANG === "en", sel = STYLEF;
     const by = {}; r.styles.forEach(([k, es, en, fam]) => (by[fam] = by[fam] || []).push([k, EN ? en : es]));
     sel.innerHTML = `<option value="">🎸 ${EN ? "Style" : "Estilo"}</option>` +
-      r.families.map(f => `<optgroup label="${esc(f)}">` + by[f].map(([k, l]) => `<option value="${esc(k)}">${esc(l)}</option>`).join("") + `</optgroup>`).join("");
+      r.families.map(([f, fl]) => `<optgroup label="${esc(fl)}">` + by[f].map(([k, l]) => `<option value="${esc(k)}">${esc(l)}</option>`).join("") + `</optgroup>`).join("");
     sel.value = r.current || ""; sel.classList.toggle("on", !!r.current);
+    sel._sync && sel._sync();
   } catch(e){ setTimeout(loadStyles, 5000); }
 }
-$("#stylef").onchange = async e => {
+STYLEF.onchange = async e => {
   const v = e.target.value;
-  e.target.classList.toggle("on", !!v);
+  e.target.classList.toggle("on", !!v); STYLEF._sync();
   try { await api("/api/style", {style: v}); } catch(err){ toast(err.message); }
   toast(v ? `🎸 ${e.target.selectedOptions[0].textContent}` : (window.VDLANG === "en" ? "🎸 The song's own style" : "🎸 El estilo de la canción"), 2200);
   loadSugg(true);
@@ -1813,9 +1835,10 @@ function applyFilter(){
 }
 function renderSugg(){
   renderCur(); fillCountries();
-  if (typeof sugg.style === "string" && $("#stylef").options.length > 1 && $("#stylef").value !== sugg.style){
-    $("#stylef").value = sugg.style; $("#stylef").classList.toggle("on", !!sugg.style);   // changed on another screen
+  if (typeof sugg.style === "string" && STYLEF.options.length > 1 && STYLEF.value !== sugg.style){
+    STYLEF.value = sugg.style; STYLEF.classList.toggle("on", !!sugg.style);   // changed on another screen
   }
+  STYLEF._sync && STYLEF._sync(); CTRY._sync && CTRY._sync();
   if (window.VDColores) VDColores.onSong();
   // best vibe first: the layout puts the first ones closest to the center record
   let items = (sugg.items || []).slice().sort((a, b) => (b.match ?? 0) - (a.match ?? 0));

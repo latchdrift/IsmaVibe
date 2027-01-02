@@ -96,10 +96,17 @@ DEFS = [
     ("ambient", "Electrónica", "ambient", "Ambient", "Ambient", ["ambient", "downtempo", "chillout", "lo-fi", "trip hop"]),
     ("electronic", "Electrónica", "", "Electrónica", "Electronic", ["electronic", "electrónica", "electronica", "electro"]),
     # ---- hip hop / urban
-    ("drill", "Hip hop", "trap", "Drill", "Drill", ["drill"]),
-    ("trap", "Hip hop", "trap", "Trap", "Trap", ["trap"]),
-    ("boom bap", "Hip hop", "classic", "Boom bap", "Boom bap", ["boom bap", "conscious hip hop", "hip hop underground", "rap consciente"]),
-    ("hip hop", "Hip hop", "", "Hip hop", "Hip hop", ["hip hop", "hip-hop", "rap", "rapero"]),
+    ("drill", "Hip hop", "trap", "Drill", "Drill", ["uk drill", "drill"]),
+    ("trap", "Hip hop", "trap", "Trap", "Trap", ["cloud rap", "emo rap", "mumble rap", "trap"]),
+    ("rap en español", "Hip hop", "spanish", "Rap en español", "Spanish-language rap",
+     ["rap en español", "rap español", "hip hop en español", "rap latino", "hip hop latino", "rap argentino",
+      "rap colombiano", "rap mexicano", "rap chileno", "freestyle rap"]),
+    ("gangsta rap", "Hip hop", "gangsta", "Gangsta rap", "Gangsta rap", ["gangsta rap", "g-funk", "west coast hip hop", "horrorcore"]),
+    ("grime", "Hip hop", "uk", "Grime", "Grime", ["grime", "uk hip hop", "british hip hop"]),
+    ("boom bap", "Hip hop", "classic", "Boom bap", "Boom bap",
+     ["boom bap", "conscious hip hop", "hip hop underground", "underground hip hop", "rap consciente", "old school hip hop",
+      "golden age hip hop", "east coast hip hop", "jazz rap", "alternative hip hop"]),
+    ("hip hop", "Hip hop", "", "Hip hop / rap", "Hip hop / rap", ["hip hop", "hip-hop", "rap", "rapero", "rapper"]),
     ("latin trap", "Reggaetón", "urbano", "Trap latino", "Latin trap", ["latin trap", "trap latino"]),
     ("dembow", "Reggaetón", "urbano", "Dembow", "Dembow", ["dembow"]),
     ("reggaeton", "Reggaetón", "urbano", "Reguetón", "Reggaeton",
@@ -182,8 +189,11 @@ NEAR = {
     ("Electrónica", "edm"): {("Electrónica", "club"), ("Electrónica", "bass"), ("Pop", "dance")},
     ("Electrónica", "bass"): {("Electrónica", "edm")},
     ("Electrónica", "synth"): {("Rock", "indie"), ("Pop", "dance")},
-    ("Hip hop", "trap"): {("Hip hop", "classic"), ("Reggaetón", "urbano")},
-    ("Hip hop", "classic"): {("Hip hop", "trap")},
+    ("Hip hop", "trap"): {("Hip hop", "classic"), ("Reggaetón", "urbano"), ("Hip hop", "gangsta"), ("Hip hop", "uk")},
+    ("Hip hop", "classic"): {("Hip hop", "trap"), ("Hip hop", "spanish"), ("Hip hop", "gangsta")},
+    ("Hip hop", "spanish"): {("Hip hop", "classic"), ("Hip hop", "trap")},
+    ("Hip hop", "gangsta"): {("Hip hop", "classic"), ("Hip hop", "trap")},
+    ("Hip hop", "uk"): {("Hip hop", "trap")},
     ("Reggaetón", "urbano"): {("Hip hop", "trap")},
     ("Salsa", "salsa"): {("Merengue", "merengue"), ("Bachata", "bachata"), ("Bolero", "bolero"), ("Música latina", "caribe")},
     ("Merengue", "merengue"): {("Salsa", "salsa"), ("Bachata", "bachata"), ("Música latina", "caribe")},
@@ -326,6 +336,14 @@ def top(shares: dict[str, float], n: int = 3) -> list[str]:
         if len(out) == n:
             break
     return out
+
+
+FAMILY_LABEL = {"Hip hop": ("Hip hop / Rap", "Hip hop / Rap")}
+
+
+def family_label_of(fam: str, lang: str = "es") -> str:
+    l = FAMILY_LABEL.get(fam)
+    return (l[0] if lang == "es" else l[1]) if l else fam
 
 
 def label(key: str, lang: str = "es") -> str:

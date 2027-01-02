@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.15.4
+
+- **The deck no longer stays empty for a whole song.** With the playing song's style known, the records of its own radio whose style was still being looked up weren't shown; when the style sources were slow or resting (MusicBrainz "resting after 503"), that could last the whole song ("Looking for records with the same vibe…" over Arkona with Finland (10) in the radio). Now those radio songs show after the known fits while their style is looked up, and the lookups are retried every 45 s instead of once. A country's explored list stays strict (only known fits).
+- **The country and style menus open the searchable list on Android TV too.** The remote's OK opened the system list (without search); both menus are now buttons that open IsmaVibe's list.
+- **Hip hop / Rap.** The family is now called "Hip hop / Rap", and it has more styles: Spanish-language rap, gangsta rap, grime, boom bap (conscious, old school, underground…), trap (cloud, emo rap), drill. Artists are looked up once more.
+- Performance: none on screen.
+
 ## 0.15.3 — Minor adjustments
 
 - Phones sideways and small tablets (touch screens only; the TV keeps its look): the controls on the right of the player (RADIO, style menu, volume) slid over the play buttons and the Camelot key. On those widths the RADIO label, the speaker icon and some gaps now give way (📻 ON / OFF, like on phones), so everything fits side by side.
