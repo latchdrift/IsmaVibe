@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.6
+
+- **↺ From zero starts a new session.** The button now also pauses the music and empties the middle: the record shows "▶ Play one of these songs to start a new session with this vibe", and the deck shows only what the style (🎸) and country (🌎) you pick next bring: a country's artists in that style, or, with only a style, the world's best known. Nothing else, no playing song to follow. Play one of them and a new round starts from it, with those filters on (Auto-DJ follows them).
+- Performance: none on screen; choosing a style and a country starts that search once (kept two weeks).
+
 ## 0.15.5
 
 - **The whole world of a style, not only the song's radio.** Without a country picked, the suggestions came only from the playing song's radio (a few dozen songs), so a rare style could look like it had two songs in the world. Now, when the radio has few songs of the playing style, IsmaVibe also asks Wikidata for the world's best-known artists of that style and its close styles (folk metal: also viking, pagan, symphonic, gothic metal) and adds their songs to the deck and to Auto-DJ, closest to the playing song first. Found in the background, kept two weeks; an artist whose real style is another one is left out.

@@ -384,6 +384,14 @@ html.lite .genre .gload{animation:none}
   .vb{width:34px;height:34px;font-size:18px}
 }
 #msg.tap{cursor:pointer;pointer-events:auto}
+/* after "From zero": an empty record with the invitation in the middle */
+#freshmsg{position:absolute;inset:15%;border-radius:50%;display:flex;align-items:center;justify-content:center;text-align:center;
+  padding:6%;background:radial-gradient(circle,rgba(20,16,30,.96),rgba(20,16,30,.88));color:var(--txt);font-weight:700;
+  font-size:clamp(11px,1.6vmin,17px);line-height:1.3;border:2px solid rgb(var(--a1) / .55);z-index:2}
+#freshmsg[hidden]{display:none}
+.fresh .vinyl img{opacity:0}
+.fresh #arm{opacity:.35}
+.fresh #genre{visibility:hidden}
 #reset{flex:none;height:38px;padding:0 12px;border-radius:12px;border:1px solid rgb(var(--a1) / .6);background:rgb(var(--a1) / .14);
   color:var(--txt);font:inherit;font-size:15px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 #reset[hidden]{display:none}
@@ -779,6 +787,7 @@ html.djon #djbtn,html.djon #djbtn::after{animation:none}
       </svg>
       <div class="vinyl"><img id="art" alt="" onerror="artFallback(this)"></div>
       <div class="sheen"></div>
+      <div id="freshmsg" hidden></div>
       <svg id="arm" viewBox="0 0 40 150" preserveAspectRatio="xMidYMin meet">
         <circle cx="20" cy="13" r="11" fill="#2a2a33" stroke="#555" stroke-width="1.5"/>
         <circle cx="20" cy="13" r="4" fill="#888"/>
@@ -1462,6 +1471,21 @@ function renderState(){
   const ql = S.queue_left;
   $("#qcount").hidden = !(ql > 0); $("#qcount").textContent = ql > 0 ? ql : "";
   $("#queue").innerHTML = q || `<span style="color:var(--mut);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">${S.from_queue ? (S.autodj && S.autodj.mode !== "off" ? "Cola vacía: el Auto-DJ elige la siguiente" : "Cola vacía después de esta") : (MODE === "sonos" ? "Sonos no está usando su cola ahora (fuente externa)." : "YouTube Music no tiene cola ahora.")}</span>`;
+  // after "From zero": the invitation in the middle, nothing playing
+  const fresh = sugg && sugg.source === "fresh", EN = window.VDLANG === "en";
+  $("#app").classList.toggle("fresh", fresh);
+  $("#freshmsg").hidden = !fresh;
+  if (fresh){
+    const st = STYLEF.value ? STYLEF.selectedOptions[0].textContent : "", cn = country ? `${flag(country)} ${regionName(country)}` : "";
+    const what = [st, cn].filter(Boolean).join(" · ");
+    $("#freshmsg").textContent = what
+      ? (EN ? `▶ Play one of these songs to start a new session with this vibe: ${what}` : `▶ Dale play a una de estas canciones para iniciar una nueva sesión con este ritmo: ${what}`)
+      : (EN ? "Pick a style 🎸 and a country 🌎, then play something to start a new session"
+            : "Elige un estilo 🎸 y un país 🌎, y dale play a algo para iniciar una nueva sesión");
+    $("#title").textContent = EN ? "From zero" : "De cero";
+    $("#sub").textContent = EN ? "Nothing playing · waiting for your pick" : "Nada sonando · esperando tu elección";
+    $("#ainfo").hidden = true;
+  }
 }
 
 let adjAt = null;
@@ -1852,7 +1876,7 @@ function applyFilter(){
 $("#msg").addEventListener("click", () => { if ($("#msg").classList.contains("tap")) setFilter("all", true); });
 $("#msg").addEventListener("keydown", e => { if (e.key === "Enter" && $("#msg").classList.contains("tap")){ e.preventDefault(); setFilter("all", true); } });
 function renderSugg(){
-  renderCur(); fillCountries();
+  renderCur(); fillCountries(); renderState();
   if (typeof sugg.style === "string" && STYLEF.options.length > 1 && STYLEF.value !== sugg.style){
     STYLEF.value = sugg.style; STYLEF.classList.toggle("on", !!sugg.style);   // changed on another screen
   }

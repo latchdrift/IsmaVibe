@@ -2987,3 +2987,34 @@ def test_the_world_joins_when_the_radio_is_thin():
         assert eng._with_world(res) is res                                      # a country has its own search
     finally:
         srv.server_close()
+
+
+def test_from_zero_pauses_and_waits_for_a_pick():
+    from vibedeck import server
+    eng, srv = server.build(server.load_config(__import__("pathlib").Path("/nonexistent.json")) | {"port": 0, "host": "127.0.0.1"}, demo=True)
+    try:
+        sent = []
+        eng.bridge.control = lambda a, v=None: sent.append(a) or {}
+        class Ex:
+            def start(self, cc, refresh=False, style=""): self.key = (cc, style)
+            def start_world(self, k): pass
+            def status(self, key): return {"phase": "done"}
+            def tracks(self, key): return [{"id": "1", "title": "A", "artist": "Canserbero", "country": "VE"},
+                                           {"id": "2", "title": "B", "artist": "Karol G", "country": "CO"},
+                                           {"id": "3", "title": "C", "artist": "Kase.O", "country": "CO"}]
+        eng.explorer = Ex()
+        sty = {"Canserbero": ["rap en español"], "Karol G": ["reggaeton"], "Kase.O": ["rap en español"]}
+        eng.genres.family_cached = lambda a, t="": "Hip hop" if a in sty else None
+        eng.genres.styles_cached = lambda a, t="": sty.get(a)
+        eng.reset_filters()
+        assert sent == ["pause"] and eng.fresh
+        st = {"state": "PAUSED", "title": "Raining Blood", "artist": "Slayer"}
+        assert eng.suggestions(st)["items"] == [] and "De cero" in eng.suggestions(st)["message"]
+        eng.set_country("CO"); eng.set_style("rap en español")
+        got = eng.view(eng.suggestions(st))
+        assert [i["artist"] for i in got["items"]] == ["Kase.O"] and got["source"] == "fresh"
+        eng._fresh_at -= 10
+        eng.suggestions({"state": "PLAYING", "title": "C", "artist": "Kase.O"})
+        assert not eng.fresh                                                    # a song was chosen: new round
+    finally:
+        srv.server_close()

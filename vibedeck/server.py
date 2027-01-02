@@ -257,6 +257,7 @@ class Engine:
         self._fam_explored = set()  # explored artists whose family was already looked up
         self.tone_filter = ""       # "" = any key; "light" = only major keys, "dark" = only minor
         self.style_filter = ""      # "" = the playing song's style; "folk metal"… = that style instead
+        self.fresh, self._fresh_at = False, 0.0   # after "From zero": nothing playing until a song is chosen
         self.epic_on = False        # only anthems (see epic.py)
         self._tone_more: dict[str, list] = {}   # second-hop songs found for a song, when its radio had too few
         self._tone_tried: set = set()
@@ -651,7 +652,13 @@ class Engine:
 
     def suggestions(self, st: dict, refresh=False) -> dict:
         """The suggestions for this song; with a style picked in the style menu, scored
-        for that style instead of the playing song's (country and Auto-DJ follow it)."""
+        for that style instead of the playing song's (country and Auto-DJ follow it).
+        After "From zero", until a song plays: only the style and country picked."""
+        if getattr(self, "fresh", False):
+            if st.get("state") in ("PLAYING", "TRANSITIONING") and time.time() - self._fresh_at > 4:
+                self.fresh = False                       # a song was chosen: a new round starts
+            else:
+                return self._fresh_res()
         res = self._with_world(self._suggestions(st, refresh))
         k = getattr(self, "style_filter", "")
         if not k or k not in ST.BY_KEY or res.get("source") in ("none", "error"):
@@ -677,6 +684,52 @@ class Engine:
         else:
             out["items"] = [again(i) for i in res.get("items") or []]
         return out
+
+    def _fresh_res(self) -> dict:
+        """The deck after "From zero": no playing song, only the style and country picked.
+        A country: its artists (in that style's family); only a style: the world's best known."""
+        k, cc = getattr(self, "style_filter", ""), self.country_filter
+        target = {"title": "", "artist": "", "family": ST.FAMILY[k] if k else None, "styles": [k] if k else None}
+        res = {"source": "fresh", "fresh": True, "current": target, "items": [], "_pool": []}
+        ex = getattr(self, "explorer", None)
+        if not (k or cc):
+            res["message"] = "De cero: elige un estilo (🎸) y/o un país (🌎). Después toca una canción para empezar."
+            return res
+        if ex is None:
+            return res
+        if cc:
+            fam = ST.FAMILY[k] if k else ""
+            ex.start(cc, style=fam)
+            key = job_key(cc, fam)
+        else:
+            ex.start_world(k)
+            key = f"WW:{k}"
+        busy = ex.status(key).get("phase") not in ("done", "empty", "error", "idle")
+        g = getattr(self, "genres", None)
+        fits, pending = [], []
+        for t in self._unplayed(ex.tracks(key), {}):
+            f, sts = artist_style(g, t.get("artist", ""), t.get("title", ""))
+            if sts is None and t.get("world_style"):
+                f, sts = ST.FAMILY[t["world_style"]], [t["world_style"]]
+            t["family"], t["styles"] = f, sts
+            t["country"] = t.get("country") or _cached(g, "country_cached", t.get("artist", ""), t.get("title", ""))
+            if cc and t.get("country") and t["country"] != cc:
+                continue
+            fit = ST.profile_fit([k], sts) if k else 1.0
+            t["gfit"] = fit
+            if fit is None:
+                pending.append(t)
+            elif fit >= 0.7:
+                t["match"] = int(round(100 * fit))
+                fits.append(t)
+        if pending:
+            self._learn_families(pending)
+        fits.sort(key=lambda t: -(t.get("gfit") or 0))
+        res["items"] = res["_pool"] = fits
+        if not fits:
+            res["message"] = ("Buscando canciones de ese estilo y ese país…" if busy or pending
+                              else "Nada de ese estilo en ese país. Prueba otro país u otro estilo.")
+        return res
 
     def _with_world(self, res: dict, target: dict | None = None) -> dict:
         """When the song's own radio has few songs of its style, the world's best-known
@@ -1568,6 +1621,20 @@ class Engine:
         self._pool.submit(run)
 
     def view(self, res: dict) -> dict:
+        if res.get("source") == "fresh":
+            out = {k: v for k, v in res.items() if k != "_pool"}
+            out["items"] = (res.get("items") or [])[: self.n]
+            counts = {}
+            for i in res.get("items") or []:
+                if i.get("country"):
+                    counts[i["country"]] = counts.get(i["country"], 0) + 1
+            out["countries"] = sorted(([c, n] for c, n in counts.items()), key=lambda x: (-x[1], x[0]))
+            out["country"], out["style"] = self.country_filter, getattr(self, "style_filter", "")
+            out["tone"], out["epic"], out["tones"] = "", False, {"light": 0, "dark": 0, "unknown": 0}
+            return out
+        return self._view(res)
+
+    def _view(self, res: dict) -> dict:
         """What the deck gets: the country filter applied over the whole radio
         pool (only 6-8 records fit on screen), the countries in it, no pool.
 
@@ -1632,7 +1699,14 @@ class Engine:
         return out
 
     def reset_filters(self) -> dict:
-        """Start from zero: every filter off (vibe, tone, anthems, country, style) at once."""
+        """Start from zero: every filter off (vibe, tone, anthems, country, style) at once, the
+        music paused and nothing in the middle: the deck shows only what the style and the
+        country picked next bring, waiting for a song to be chosen (a new round)."""
+        try:
+            self.bridge.control("pause", None)
+        except Exception as e:  # noqa: BLE001
+            log.info("pause on reset failed: %s", e)
+        self.fresh, self._fresh_at = True, time.time()
         self.filter, self.tone_filter, self.epic_on = "all", "", False
         self.country_filter, self.style_filter = "", ""
         for k, v in (("filter", "all"), ("tone_filter", ""), ("epic", False), ("country_filter", ""), ("style_filter", "")):
