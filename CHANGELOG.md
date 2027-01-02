@@ -2,7 +2,7 @@
 
 ## 0.15.3 — Minor adjustments
 
-- Phones sideways and small tablets: the controls on the right of the player (RADIO, style menu, volume) slid over the play buttons and the Camelot key. On those widths the RADIO label, the speaker icon and some gaps now give way (📻 ON / OFF, like on phones), so everything fits side by side.
+- Phones sideways and small tablets (touch screens only; the TV keeps its look): the controls on the right of the player (RADIO, style menu, volume) slid over the play buttons and the Camelot key. On those widths the RADIO label, the speaker icon and some gaps now give way (📻 ON / OFF, like on phones), so everything fits side by side.
 - Performance: none.
 
 ## 0.15.2 — Minor adjustments

@@ -370,7 +370,7 @@ html.lite .genre .gload{animation:none}
 #pkl .none{padding:16px 8px;color:var(--mut);font-size:14px}
 /* phones sideways and small tablets: the RADIO label, the speaker icon and the gaps give way so the
    controls on the right never slide over the play buttons */
-@media (min-width:821px) and (max-width:1180px){
+@media (min-width:821px) and (max-width:1180px) and (pointer:coarse){   /* touch only: the TV (remote) keeps its look */
   .transport{grid-template-columns:minmax(0,1fr) minmax(300px,1.15fr) minmax(0,1fr)}
   #narr .rl{display:none}
   #narr{padding:0 8px 0 7px;gap:4px}
