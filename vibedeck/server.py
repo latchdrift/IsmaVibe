@@ -119,6 +119,18 @@ class LastFm:
         return out
 
 
+GENRE_TIER = {1.0: 0, 0.7: 1, None: 2, 0.0: 3}
+
+
+def genre_first(items: list, cur: dict) -> list:
+    """Same style as the playing song first, then neighbours, then unknown; another
+    style last. Order inside each group is kept. Nothing changes if the playing
+    song's style isn't known."""
+    if not (cur or {}).get("family"):
+        return list(items)
+    return sorted(items, key=lambda i: GENRE_TIER.get(i.get("gfit"), 2))
+
+
 def _sig(title: str, artist: str) -> tuple[str, str]:
     """Same song even across releases and artist spellings:
     'Bebete Vãobora (Remastered)' / 'Jorge Ben Jor' == 'Bebete Vãobora' / 'Jorge Ben'."""
@@ -1301,7 +1313,12 @@ class Engine:
         """What the deck gets: the country filter applied over the whole radio
         pool (only 6-8 records fit on screen), the countries in it, no pool."""
         out = {k: v for k, v in res.items() if k != "_pool"}
-        pool = res.get("_pool") or res.get("items") or []
+        cur = res.get("current") or {}
+        # the playing song's style comes before every filter: same style, then
+        # neighbours, then unknown, and another style only when nothing else is left
+        pool = genre_first(res.get("_pool") or res.get("items") or [], cur)
+        if res.get("source") not in ("none", "error") and cur.get("family"):
+            out["items"] = pool[: self.n]
         counts: dict[str, int] = {}
         for i in pool:
             if i.get("country"):
@@ -1313,7 +1330,7 @@ class Engine:
         out["tones"] = {"light": tones.count("light"), "dark": tones.count("dark"), "unknown": tones.count(None)}
         ok = res.get("source") not in ("none", "error")
         if ok and self.epic_on:
-            out["items"] = self.in_tone(self.epic_items(res))[: self.n]
+            out["items"] = genre_first(self.in_tone(self.epic_items(res)), cur)[: self.n]
             if not out["items"]:
                 busy = self.epic.status(EPIC).get("phase") in ("artists", "songs")
                 out["message"] = ("Reuniendo himnos…" if busy else "No hay himnos que cumplan con estos filtros.")
@@ -1324,14 +1341,14 @@ class Engine:
                 out["message"] = ("Buscando canciones con ese tono…" if self._tone_busy or self._match_busy
                                   else "Nada con ese tono en la radio de esta canción.")
         if self.country_filter and res.get("source") not in ("none", "error"):
-            explored = self.in_tone(self.explore_items(res))
+            explored = genre_first(self.in_tone(self.explore_items(res)), cur)
             if explored and len(explored) < self.n:
                 # few of that style found: that country's songs from this song's own radio fill in
                 have = {i.get("id") for i in explored}
                 explored += [i for i in self.in_tone(pool) if i.get("country") == self.country_filter
                              and i.get("id") not in have and i.get("gfit") != 0.0]
             if explored:
-                out["items"] = explored[: self.n]
+                out["items"] = genre_first(explored, cur)[: self.n]
             else:
                 out["items"] = self.in_tone([i for i in pool if i.get("country") == self.country_filter])[: self.n]
                 cur = res.get("current") or {}

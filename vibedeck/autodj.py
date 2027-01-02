@@ -162,6 +162,7 @@ class AutoDJ:
                 seen.add(i["id"])
                 items.append(i)
         self.last_error = ""
+        every = list(items)             # before any filter: the style can still win over them
         # strict filters (a tone, only anthems): what doesn't fit is never queued,
         # not even as a last resort; the deck shows why if nothing is left
         tone = getattr(self.engine, "tone_filter", "")
@@ -192,11 +193,20 @@ class AutoDJ:
                 mine += [i for i in found if i.get("id") and i["id"] not in in_queue and i["id"] not in have]
             pick = self._choose(st, res, mine)
             if pick:
-                return pick
+                return self._style_wins(st, res, pick, every)
             self.last_error = "" if items else self.last_error
         if not items:
             return None
-        return self._choose(st, res, items)
+        pick = self._choose(st, res, items)
+        return self._style_wins(st, res, pick, every) if pick else None
+
+    def _style_wins(self, st: dict, res: dict, pick: dict, items: list) -> dict:
+        """A filter (a country…) chose a song of another style while songs of the
+        playing song's style are waiting: the style wins."""
+        if pick.get("gfit") != 0.0 or not (res.get("current") or {}).get("family"):
+            return pick
+        better = self._choose(st, res, [i for i in items if (i.get("gfit") or 0) >= 0.7])
+        return better or pick
 
     def _choose(self, st: dict, res: dict, items: list) -> dict | None:
         if not items:
@@ -220,6 +230,16 @@ class AutoDJ:
             pools = ([i for i in fits if ok(i) and same(i)], [i for i in fits if ok(i)],
                      [i for i in unknown if ok(i) and same(i)], [i for i in unknown if ok(i)],
                      [i for i in fits if same(i)], fits)
+        elif (res.get("current") or {}).get("family"):
+            # the playing song's style comes first, always: same style, then a
+            # neighbour, then unknown; another style only when nothing else is left
+            exact = [i for i in items if i.get("gfit") == 1.0]
+            near = [i for i in items if i.get("gfit") == 0.7]
+            unknown = [i for i in items if i.get("gfit") is None]
+            pools = ([i for i in exact if ok(i) and same(i)], [i for i in exact if ok(i)],
+                     [i for i in near if ok(i) and same(i)], [i for i in near if ok(i)],
+                     [i for i in unknown if ok(i) and same(i)], [i for i in unknown if ok(i)],
+                     exact, near, unknown, [i for i in items if ok(i)], items)
         else:
             # prefer same energy, then anything, always skipping repeated artists
             pools = ([i for i in items if ok(i) and same(i)], [i for i in items if ok(i)], items)

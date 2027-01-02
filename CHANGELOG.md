@@ -2,6 +2,7 @@
 
 ## 0.14.7
 
+- **The playing song's style comes first, over every filter.** Whatever is on (a country, Light/Dark, Keep/Raise/Lower), the records on screen and the Auto-DJ's picks go in this order: the same style as the song that's playing, then its neighbours (metal → rock), then songs whose style isn't known yet, and another style only when nothing else is left. If a filter would pick a song of another style while songs of the same style are waiting, the style wins. So Cinderella never jumps to KAROL G. Performance: none (it reorders what's already there).
 - **Exploring a country keeps the style.** With a country picked, the records used to be that country's best-known artists, whatever the style: a Colombian metal song brought J Balvin and KAROL G. Now IsmaVibe also looks for that country's artists filed under the playing song's style on Wikidata (rock and metal, salsa, hip hop…), puts the same style first and its neighbours after, and leaves out the jumps (metal → reggaetón). If few are found, that country's songs from the playing song's own radio fill in. Each country + style is found once and kept two weeks. Performance: one Wikidata request and about 24 music-service searches the first time a country meets a new style, plus a few MusicBrainz lookups in the background; nothing after that.
 
 ## 0.14.6 · Minor adjustments

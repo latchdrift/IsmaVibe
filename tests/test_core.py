@@ -2689,3 +2689,21 @@ def test_country_explore_keeps_the_style_of_the_playing_song():
     finally:
         eng.country_filter = ""
         srv.server_close()
+
+
+def test_autodj_puts_the_playing_style_before_any_filter():
+    from types import SimpleNamespace
+    from vibedeck.autodj import AutoDJ
+    items = [{"id": "k", "title": "Si Antes Te Hubiera Conocido", "artist": "KAROL G", "gfit": 0.0, "match": 99, "country": "CO"},
+             {"id": "r", "title": "Round and Round", "artist": "Ratt", "gfit": 1.0, "match": 80},
+             {"id": "b", "title": "Livin' on a Prayer", "artist": "Bon Jovi", "gfit": 0.7, "match": 90}]
+    res = {"items": items, "_pool": items, "current": {"title": "Nobody's Fool", "artist": "Cinderella", "family": "Metal"}}
+    eng = SimpleNamespace(suggestions=lambda st: res, bridge=SimpleNamespace(queue_ids=lambda: []),
+                          filter="all", tone_filter="", epic_on=False, country_filter="", in_tone=lambda x: x)
+    dj = AutoDJ.__new__(AutoDJ)
+    dj.engine, dj._recent_artists, dj.last_error = eng, [], ""
+    st = {"title": "Nobody's Fool", "artist": "Cinderella"}
+    assert dj._pick(st)["artist"] == "Ratt"                 # same style beats a higher vibe score
+    eng.country_filter = "CO"
+    eng.explore_items = lambda r: [items[0]]
+    assert dj._pick(st)["artist"] == "Ratt"                 # even with Colombia picked
