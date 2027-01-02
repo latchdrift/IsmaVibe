@@ -387,7 +387,7 @@ class Genres:
 
     @staticmethod
     def _valid(hit) -> bool:
-        return bool(hit) and hit.get("v") == 7 and not (not hit.get("fam") and time.time() - hit.get("at", 0) >= MISS_RETRY)
+        return bool(hit) and hit.get("v") == 8 and not (not hit.get("fam") and time.time() - hit.get("at", 0) >= MISS_RETRY)
 
     @staticmethod
     def _rec_key(artist: str, title: str) -> str:
@@ -547,7 +547,7 @@ class Genres:
         fam = ST.FAMILY[styles[0]] if styles else ""
         with self._lock:
             self._cache[key] = {"fam": fam, "styles": styles, "cc": cc, "src": srcs, "mb": mb,
-                                "at": int(time.time()), "v": 7}
+                                "at": int(time.time()), "v": 8}
             self._save()
         return fam
 
@@ -617,7 +617,7 @@ class Genres:
         fam = ST.FAMILY[styles[0]] if styles else ""
         with self._lock:
             self._cache[self._fam_key(artist)] = {"fam": fam, "styles": styles, "cc": cc, "src": srcs, "mb": mb_id,
-                                                  "at": int(time.time()), "v": 7}
+                                                  "at": int(time.time()), "v": 8}
             self._save()
         return fam
 

@@ -2864,7 +2864,7 @@ def test_two_artists_with_one_name_are_told_apart_by_the_song():
     g = G.Genres()
     # what the name alone gives: the thrash guitarist
     g._cache[g._fam_key("ANTONIO ROMANO")] = {"fam": "Metal", "styles": ["thrash metal"], "cc": "AR", "src": ["Wikidata"],
-                                              "mb": "thrash-id", "at": int(__import__("time").time()), "v": 7}
+                                              "mb": "thrash-id", "at": int(__import__("time").time()), "v": 8}
     assert g.styles_cached("ANTONIO ROMANO") == ["thrash metal"]
     # the song "Private Jet" was recorded by another Antonio Romano
     g._mb = lambda path, params: {"recordings": [{"score": 100, "artist-credit": [{"artist": {"id": "dj-id", "name": "Antonio Romano"}}]}]} \
@@ -2944,3 +2944,12 @@ def test_style_menu_scores_for_the_chosen_style():
             pass
     finally:
         srv.server_close()
+
+
+def test_brazilian_styles():
+    from vibedeck import styles as ST
+    assert ST.key_of("bossa nova") == "bossa nova" and ST.key_of("MPB") == "mpb" and ST.key_of("pagode") == "samba"
+    assert ST.key_of("funk carioca") == "funk carioca" and ST.key_of("funk") == "funk"
+    assert ST.top(ST.from_text("joão gilberto foi um cantor e violonista brasileiro, um dos criadores da bossa nova.")) == ["bossa nova"]
+    assert ST.profile_fit(["bossa nova"], ["mpb"]) >= 0.85 and ST.profile_fit(["bossa nova"], ["samba"]) >= 0.7
+    assert ST.profile_fit(["bossa nova"], ["jazz"]) >= 0.7 and ST.profile_fit(["samba"], ["funk carioca"]) < 0.7

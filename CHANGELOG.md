@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.15.1 — Minor adjustments
+
+- New styles: **bossa nova, MPB, samba (pagode, choro), axé, forró, sertanejo, funk carioca, flamenco and fado**, in the 🎸 menu and in the artists' styles. Bossa nova was filed under jazz and samba wasn't known at all. Bossa nova sits next to MPB, samba and jazz; forró next to sertanejo; funk carioca next to trap and reggaeton.
+- The country search for these styles also finds them on Wikidata (Brazil + samba, Spain + flamenco…).
+- Artists are looked up once more with the new styles.
+- Performance: none.
+
 ## 0.15.0
 
 - **Style menu.** Under the RADIO button (now a bit shorter) there's a 🎸 menu with every style IsmaVibe knows, grouped by family (folk metal, nu metal, heavy metal, Asian pop, salsa…). Pick one and the deck and Auto-DJ follow that style instead of the playing song's. **With a country picked too, you get that style from that country** (e.g. Japan + Asian pop, Bolivia + heavy metal). "🎸 Style" goes back to the playing song's own style. The choice is kept and shared by every screen.
