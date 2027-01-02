@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.11 — Minor adjustments
+
+- The ♥ next to the playing song now also shows for songs playing on the speaker without a catalog match ("manual matching"): when you save one, IsmaVibe finds it in the catalog so it can be played again from Favorites. If it can't be found, it says so.
+- Performance: none; one catalog search only when you tap ♥ on such a song.
+
 ## 0.14.10
 
 - **Exact styles, not broad families.** The genre module was rebuilt around ~90 real styles (symphonic deathcore, deathcore, metalcore, death metal, pop punk, hardcore punk, post-hardcore, rock en español, salsa, latin pop, Christian music…), each in a cluster of close styles. "Keep" only follows the same style, its cluster or a neighbour cluster: Lorna Shore → Whitechapel, Masacre, Bring Me The Horizon yes; Kraken's heavy metal, Shakira or Alex Campos never.

@@ -1442,24 +1442,28 @@ async function loadFavs(){
   renderFavBtn();
   if ($("#fpanel").classList.contains("on")) renderFavs();
 }
+const favAlias = {};     // songs saved while playing without a catalog id: artist|title → id
 function curTrack(){
   if (!S || !S.title) return null;
   const k = S.tidal_id || (S.artist + "|" + S.title), c = sugg._key === k ? (sugg.current || {}) : {};
-  return {id: S.tidal_id || "", title: S.title, artist: S.artist, album: S.album || "", cover: c.cover || S.art || "",
+  const saved = !S.tidal_id && (favAlias[S.artist + "|" + S.title] ||
+    (favList.find(f => f.title === S.title && f.artist === S.artist) || {}).id);
+  return {id: S.tidal_id || saved || "", title: S.title, artist: S.artist, album: S.album || "", cover: c.cover || S.art || "",
           bpm: c.bpm || null, camelot: c.camelot || "", country: c.country || ""};
 }
 function renderFavBtn(){
   const t = curTrack(), b = $("#fav");
-  b.hidden = !t || !t.id;
+  b.hidden = !t;   // also without a catalog id: the server finds the song when it's saved
   const on = !!(t && favIds.has(t.id));
   b.setAttribute("aria-pressed", on); b.title = on ? "Quitar de favoritas" : "Guardar en favoritas";
 }
 async function toggleFav(t, el){
-  if (!t || !t.id){ toast("Esta canción no se puede guardar: no tiene un número para volver a ponerla"); return; }
-  const on = favIds.has(t.id);
+  if (!t){ return; }
+  const on = !!t.id && favIds.has(t.id);
   try {
     const r = await api("/api/favorites", on ? {action: "remove", id: t.id} : {action: "add", track: t});
     favIds = new Set(r.ids || []); favRev = r.rev;
+    if (!on && r.id && !t.id) favAlias[t.artist + "|" + t.title] = r.id;
     toast(on ? "Quitada de favoritas" : `♥ Guardada en favoritas: ${t.title}`);
     if (el && !on){ el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); }
   } catch(e){ toast("No se pudo guardar: " + e.message); }

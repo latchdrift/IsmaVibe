@@ -1799,7 +1799,19 @@ def make_handler(engine: Engine):
                 if u.path == "/api/favorites":
                     act = b.get("action")
                     if act == "add":
-                        engine.favorites.add(b.get("track") or {})
+                        t = dict(b.get("track") or {})
+                        if not t.get("id") and t.get("title"):
+                            # playing from the speaker without a catalog match: find it, so it can be played again
+                            hit = None
+                            cat = getattr(engine, "tidal", None)
+                            if cat is not None and getattr(cat, "enabled", True) and hasattr(cat, "search_track"):
+                                hit = cat.search_track(t.get("artist", ""), t.get("title", ""))
+                            if not hit or not hit.get("id"):
+                                raise ValueError("no la encontré en el catálogo para poder volver a ponerla")
+                            t["id"] = str(hit["id"])
+                            t["cover"] = t.get("cover") or hit.get("cover") or ""
+                        engine.favorites.add(t)
+                        return self._json({"ids": engine.favorites.ids(), "rev": engine.favorites.rev, "id": t.get("id", "")})
                     elif act == "remove":
                         engine.favorites.remove(b.get("id", ""))
                     else:
